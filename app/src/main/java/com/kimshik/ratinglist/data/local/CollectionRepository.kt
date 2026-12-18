@@ -1,10 +1,20 @@
 package com.kimshik.ratinglist.data.local
 
 import androidx.room.withTransaction
+import com.kimshik.ratinglist.data.backup.ProfileBackup
+import com.kimshik.ratinglist.data.backup.ProfileBackupValidation
+import com.kimshik.ratinglist.data.backup.withUnifiedDates
+import com.kimshik.ratinglist.data.preferences.AppPreferences
 import com.kimshik.ratinglist.domain.CollectionRules as Rules
 import com.kimshik.ratinglist.domain.FieldDraft
+import com.kimshik.ratinglist.domain.PartialDate
+import com.kimshik.ratinglist.domain.PartialPeriod
 import com.kimshik.ratinglist.domain.FieldType
 import com.kimshik.ratinglist.domain.FieldValue
+import com.kimshik.ratinglist.domain.ItemStatus
+import com.kimshik.ratinglist.domain.TemplateCreationDraft
+import com.kimshik.ratinglist.domain.FieldRemoval
+import com.kimshik.ratinglist.domain.RatingScaleEdit
 
 /** Persist only confirmed edits. All multi-table writes and validation are atomic. */
 class CollectionRepository(private val db: RatingListDatabase) {
@@ -14,6 +24,32 @@ class CollectionRepository(private val db: RatingListDatabase) {
     suspend fun snapshot(id: String): CollectionSnapshot? = db.withTransaction {
         val collection = dao.collection(id) ?: return@withTransaction null
         CollectionSnapshot(collection, dao.fields(id), dao.cards(id), dao.values(id), dao.options(id))
+    }
+
+    /** A coherent snapshot of every row, including archives, under a single read transaction. */
+    suspend fun exportProfile(preferences: AppPreferences): ProfileBackup = db.withTransaction {
+        ProfileBackup(preferences, dao.allCollections().map { c ->
+            CollectionSnapshot(c, dao.fields(c.id), dao.cards(c.id), dao.values(c.id), dao.options(c.id))
+        })
+    }
+
+    /** Validate before any deletion; a failed write rolls back the complete old profile. */
+    suspend fun replaceProfile(profile: ProfileBackup) {
+        ProfileBackupValidation.validate(profile)
+        val unified = profile.withUnifiedDates()
+        ProfileBackupValidation.validate(unified)
+        db.withTransaction {
+            // Remove values first so rating-option NO ACTION foreign keys cannot obstruct cascades.
+            dao.deleteAllValues()
+            dao.deleteAllCollections()
+            for (snapshot in unified.collections) {
+                dao.insertCollection(snapshot.collection)
+                dao.insertFields(snapshot.fields)
+                if (snapshot.ratingOptions.isNotEmpty()) dao.insertOptions(snapshot.ratingOptions)
+                snapshot.cards.forEach { dao.insertCard(it) }
+                snapshot.values.forEach { dao.upsertValue(it) }
+            }
+        }
     }
 
     suspend fun createCollection(name: String, drafts: List<FieldDraft>, secondaryFieldIndex: Int? = null): String = db.withTransaction {
@@ -32,10 +68,104 @@ class CollectionRepository(private val db: RatingListDatabase) {
             require(labels.map(Rules::nameKey).distinct().size == labels.size) { "Duplicate rating labels" }
             labels.mapIndexed { index, label -> RatingOptionEntity(Rules.newId(), field.id, Rules.name(label), Rules.nameKey(label), index) }
         }
-        dao.insertCollection(CollectionEntity(id, Rules.name(name), Rules.nameKey(name), sortFieldId = fields.single { it.isPrimary }.id, secondaryFieldId = secondaryFieldIndex?.let { fields[it].id }))
+        dao.insertCollection(CollectionEntity(id, Rules.name(name), Rules.nameKey(name), sortFieldId = fields.single { it.isPrimary }.id, secondaryFieldId = secondaryFieldIndex?.let { fields[it].id }, creationOrder = dao.nextCreationOrder()))
         dao.insertFields(fields)
         if (options.isNotEmpty()) dao.insertOptions(options)
         id
+    }
+
+    /** A rename is separate from template editing and never merges archived collections. */
+    suspend fun renameCollection(id: String, name: String) = db.withTransaction {
+        val current = activeCollection(id)
+        dao.updateCollection(current.copy(name = Rules.name(name), nameKey = Rules.nameKey(name)))
+    }
+
+    /** Confirm all staged edits in one transaction. Old field/option IDs and values survive. */
+    suspend fun updateTemplate(original: CollectionSnapshot, draft: TemplateCreationDraft) = db.withTransaction {
+        val id = original.collection.id
+        val current = activeCollection(id)
+        val stored = dao.fields(id)
+        val options = dao.options(id)
+        val cards = dao.cards(id)
+        val values = dao.values(id)
+        // Refuse to apply an outdated edit, including stale deletion counts.
+        require(current == original.collection && stored == original.fields && options == original.ratingOptions &&
+            cards == original.cards && values.toSet() == original.values.toSet()) { "Template changed while editing" }
+        val rules = original.templateEditRules()
+        require(rules.isValid(draft)) { "Invalid template" }
+        val resolved = rules.resolve(draft)
+        val originalById = stored.associateBy { it.id }
+        val resolvedIds = resolved.associate { row -> row.draftId to (row.stored?.field?.id ?: Rules.newId()) }
+        val activeIds = resolvedIds.values.toSet()
+        val active = resolved.mapIndexed { position, row ->
+            val f = row.field
+            FieldEntity(requireNotNull(resolvedIds[row.draftId]), id, Rules.name(f.name), Rules.nameKey(f.name),
+                f.type.name, position, f.sortable, f.primary, archived = false)
+        }
+        val archived = stored.filter { it.id !in activeIds && draft.removals[it.id] != FieldRemoval.DELETE }
+            .mapIndexed { index, f -> f.copy(archived = true, position = active.size + index) }
+        val finalFields = active + archived
+        require(finalFields.map { it.nameKey }.distinct().size == finalFields.size) { "Duplicate field names" }
+        val primary = active.single { it.isPrimary }
+        val sort = active.firstOrNull { it.id == current.sortFieldId && it.sortable } ?: primary
+        val secondary = draft.secondaryId?.let { requireNotNull(resolvedIds[it]) }
+        require(secondary == null || secondary != primary.id)
+        // Collection-name conflicts (including archived records) are enforced by Room.
+        dao.updateCollection(current.copy(name = Rules.name(draft.name), nameKey = Rules.nameKey(draft.name),
+            sortFieldId = sort.id, descending = current.descending && sort.id == current.sortFieldId, secondaryFieldId = secondary,
+            sortStatus = current.sortStatus.takeIf { sort.id == current.sortFieldId && sort.type == FieldType.STATUS.name }))
+        stored.filter { draft.removals[it.id] == FieldRemoval.DELETE }.forEach { dao.deleteField(it.id) }
+        // Park changed keys before applying final names, allowing safe name swaps without deleting IDs.
+        val usedKeys = (stored + finalFields).map { it.nameKey }.toMutableSet()
+        finalFields.forEach { final -> originalById[final.id]?.let { old ->
+            if (old.nameKey != final.nameKey) dao.updateField(old.copy(nameKey = temporaryKey(usedKeys)))
+        } }
+        finalFields.filter { it.id in originalById }.forEach { dao.updateField(it) }
+        val added = finalFields.filter { it.id !in originalById }
+        if (added.isNotEmpty()) dao.insertFields(added)
+        resolved.forEach { row ->
+            val f = row.field
+            val fieldId = requireNotNull(resolvedIds[row.draftId])
+            if (f.type == FieldType.RATING) {
+                val oldOptions = options.filter { it.fieldId == fieldId }
+                if (row.stored == null) {
+                    dao.insertOptions(f.ratingLabels.mapIndexed { index, label ->
+                        RatingOptionEntity(Rules.newId(), fieldId, Rules.name(label), Rules.nameKey(label), index)
+                    })
+                } else applyRatingEdit(fieldId, oldOptions, requireNotNull(f.ratingEdit))
+            }
+        }
+    }
+
+    private fun temporaryKey(used: MutableSet<String>): String {
+        var key: String
+        do { key = "__ratinglist_staged__" + Rules.newId() } while (!used.add(key))
+        return key
+    }
+
+    private suspend fun applyRatingEdit(fieldId: String, old: List<RatingOptionEntity>, edit: RatingScaleEdit) {
+        val unchanged = edit.replacements.isEmpty() && edit.options.map { it.id to it.label } == old.map { it.id to it.label }
+        if (unchanged) return
+        require(old.none { dao.ratingUsage(fieldId, it.id) > 0 }) { "Rating scale is in use" }
+        val oldById = old.associateBy { it.id }
+        val final = edit.options.mapIndexed { index, option ->
+            RatingOptionEntity(option.id, fieldId, Rules.name(option.label), Rules.nameKey(option.label), index)
+        }
+        val keys = (old + final).map { it.labelKey }.toMutableSet()
+        val finalById = final.associateBy { it.id }
+        // Park changed keys to permit label swaps, then remove only unused options.
+        old.forEach { before ->
+            if (finalById[before.id]?.labelKey != before.labelKey)
+                dao.updateOption(before.copy(labelKey = temporaryKey(keys)))
+        }
+        final.filter { it.id in oldById }.forEach { dao.updateOption(it) }
+        val newOptions = final.filter { it.id !in oldById }
+        if (newOptions.isNotEmpty()) dao.insertOptions(newOptions)
+        old.filter { it.id !in finalById }.forEach { removed ->
+            require(edit.replacements.containsKey(removed.id) && edit.replacements[removed.id] == null)
+            require(dao.ratingUsage(fieldId, removed.id) == 0) { "Rating option is in use" }
+            dao.deleteOption(removed.id)
+        }
     }
 
     suspend fun createCard(collectionId: String, name: String, values: Map<String, FieldValue?> = emptyMap()): String = db.withTransaction {
@@ -60,6 +190,13 @@ class CollectionRepository(private val db: RatingListDatabase) {
         dao.updateCollection(collection.copy(archived = archived))
     }
 
+    suspend fun updateSorting(id: String, sortFieldId: String, descending: Boolean, status: ItemStatus? = null) = db.withTransaction {
+        val collection = activeCollection(id)
+        val field = requireNotNull(dao.fields(id).firstOrNull { it.id == sortFieldId && !it.archived && it.sortable }) { "Invalid sorting field" }
+        require(status == null || field.type == FieldType.STATUS.name) { "Status filter requires a Status field" }
+        dao.updateCollection(collection.copy(sortFieldId = sortFieldId, descending = descending, sortStatus = status?.name))
+    }
+
     suspend fun updateCollectionSettings(id: String, sortFieldId: String?, descending: Boolean, secondaryFieldId: String?) = db.withTransaction {
         val collection = activeCollection(id)
         val fields = dao.fields(id).filterNot { it.archived }
@@ -67,7 +204,8 @@ class CollectionRepository(private val db: RatingListDatabase) {
         val sort = if (sortFieldId == null) primary else fields.singleOrNull { it.id == sortFieldId && it.sortable }
         requireNotNull(sort) { "Invalid sorting field" }
         require(secondaryFieldId == null || fields.any { it.id == secondaryFieldId && !it.isPrimary }) { "Invalid secondary field" }
-        dao.updateCollection(collection.copy(sortFieldId = sort.id, descending = descending, secondaryFieldId = secondaryFieldId))
+        dao.updateCollection(collection.copy(sortFieldId = sort.id, descending = descending, secondaryFieldId = secondaryFieldId,
+            sortStatus = collection.sortStatus.takeIf { sort.id == collection.sortFieldId && sort.type == FieldType.STATUS.name }))
     }
 
     suspend fun setFieldArchived(collectionId: String, fieldId: String, archived: Boolean) = db.withTransaction {
@@ -123,6 +261,7 @@ class CollectionRepository(private val db: RatingListDatabase) {
         if (sortRemoved || secondaryRemoved) dao.updateCollection(collection.copy(
             sortFieldId = if (sortRemoved) fields.single { it.isPrimary }.id else collection.sortFieldId,
             descending = if (sortRemoved) false else collection.descending,
+            sortStatus = if (sortRemoved) null else collection.sortStatus,
             secondaryFieldId = if (secondaryRemoved) null else collection.secondaryFieldId,
         ))
     }
@@ -138,6 +277,23 @@ class CollectionRepository(private val db: RatingListDatabase) {
                 dao.clearValue(card.id, fieldId)
                 continue
             }
+            // YEARS uses the existing textValue column for a canonical list;
+            // it is a separate typed payload, never accepted for Text fields.
+            if (value is FieldValue.Years && value.values.isEmpty()) {
+                require(field.type == FieldType.YEARS.name)
+                dao.clearValue(card.id, fieldId)
+                continue
+            }
+            if (value is FieldValue.Dates && value.values.isEmpty()) {
+                require(field.type in listOf(FieldType.DATE.name, FieldType.DATES.name))
+                dao.clearValue(card.id, fieldId)
+                continue
+            }
+            if (value is FieldValue.Periods && value.values.isEmpty()) {
+                require(field.type in listOf(FieldType.PERIOD.name, FieldType.PERIODS.name))
+                dao.clearValue(card.id, fieldId)
+                continue
+            }
             val empty = FieldValueEntity(card.id, fieldId, card.collectionId)
             val entity = when (value) {
                 is FieldValue.Text -> {
@@ -147,6 +303,30 @@ class CollectionRepository(private val db: RatingListDatabase) {
                 }
                 is FieldValue.Number -> { require(field.type == FieldType.NUMBER.name); empty.copy(numberValue = Rules.number(value.value)) }
                 is FieldValue.Year -> { require(field.type == FieldType.YEAR.name); empty.copy(firstYear = Rules.year(value.value)) }
+                is FieldValue.MonthYear -> {
+                    require(field.type == FieldType.MONTH_YEAR.name)
+                    empty.copy(textValue = Rules.encodeMonthYear(value.year, value.month))
+                }
+                is FieldValue.Years -> {
+                    require(field.type == FieldType.YEARS.name)
+                    empty.copy(textValue = Rules.encodeYears(value.values))
+                }
+                is FieldValue.Date -> {
+                    require(field.type == FieldType.DATE.name)
+                    empty.copy(textValue = value.value.encode())
+                }
+                is FieldValue.Dates -> {
+                    require(field.type in listOf(FieldType.DATE.name, FieldType.DATES.name))
+                    empty.copy(textValue = PartialDate.encodeList(value.values))
+                }
+                is FieldValue.Period -> {
+                    require(field.type == FieldType.PERIOD.name)
+                    empty.copy(textValue = value.value.encode())
+                }
+                is FieldValue.Periods -> {
+                    require(field.type in listOf(FieldType.PERIOD.name, FieldType.PERIODS.name))
+                    empty.copy(textValue = PartialPeriod.encodeList(value.values))
+                }
                 is FieldValue.YearPeriod -> {
                     require(field.type == FieldType.YEAR_PERIOD.name && value.latest >= value.first)
                     empty.copy(firstYear = Rules.year(value.first), latestYear = Rules.year(value.latest))

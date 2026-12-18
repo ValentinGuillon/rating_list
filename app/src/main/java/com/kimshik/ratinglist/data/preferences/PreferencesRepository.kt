@@ -40,6 +40,15 @@ class PreferencesRepository(private val store: DataStore<Preferences>) {
             true
         }
 
+    suspend fun restore(preferences: AppPreferences) {
+        require(!preferences.readFailed)
+        store.edit { stored ->
+            stored[LANGUAGE] = preferences.language.tag
+            val dark = preferences.darkTheme
+            if (dark == null) stored.remove(DARK_THEME) else stored[DARK_THEME] = dark
+        }
+    }
+
     // Resolve toggles inside the transaction so rapid taps cannot lose an update.
     suspend fun toggleTheme(systemDark: Boolean) {
         store.edit { stored -> stored[DARK_THEME] = !(stored[DARK_THEME] ?: systemDark) }

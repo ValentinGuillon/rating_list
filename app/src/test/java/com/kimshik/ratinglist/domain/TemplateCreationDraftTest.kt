@@ -5,7 +5,7 @@ import org.junit.Test
 
 class TemplateCreationDraftTest {
     @Test fun initialAndNames() {
-        val initial = TemplateCreationDraft.initial("Name")
+        val initial = TemplateCreationDraft.initial("Name", "Rating")
         assertFalse(initial.isValid())
         val named = initial.copy(name = "Anime")
         assertTrue(named.isValid())
@@ -17,13 +17,12 @@ class TemplateCreationDraftTest {
         assertEquals(setOf("primary", field.id), duplicate.duplicateFieldIds())
         assertFalse(duplicate.isValid())
         assertEquals(named, duplicate.remove(field.id))
-        assertFalse(named.replace(named.fields.single().copy(sortable = false)).isValid())
+        assertFalse(named.replace(named.fields.first().copy(sortable = false)).isValid())
     }
 
     @Test fun ratingScaleAndPreviewFollowFieldIdentity() {
-        var draft = TemplateCreationDraft.initial("Name").copy(name = "Anime").add()
-        val field = draft.fields.last().copy(name = "Rating", type = FieldType.RATING)
-        draft = draft.replace(field).copy(secondaryId = field.id)
+        var draft = TemplateCreationDraft.initial("Name", "Rating").copy(name = "Anime")
+        val field = draft.fields[1]
         assertTrue(draft.isValid())
         assertEquals(1, draft.secondaryIndex())
         draft = draft.add().let { it.replace(it.fields.last().copy(name = "Episodes")) }
@@ -64,6 +63,29 @@ class TemplateCreationDraftTest {
         assertFalse(validRatingLabels(listOf(" ")))
         assertFalse(validRatingLabels(listOf("a", "A")))
         assertTrue(validRatingLabels(listOf("S", "A+", "A")))
-        assertFalse(TemplateCreationDraft.initial("Name").copy(name = "Films", secondaryId = "primary").isValid())
+        assertFalse(TemplateCreationDraft.initial("Name", "Rating").copy(name = "Films", secondaryId = "primary").isValid())
     }
+    @Test fun defaultsAreLocalizedAndRatingRemainsOptional() {
+        val draft = TemplateCreationDraft.initial("Nom", "Note").copy(name = "Films")
+        assertEquals(listOf("Nom", "Note"), draft.fields.map { it.name })
+        val rating = draft.fields[1]
+        assertEquals(FieldType.RATING, rating.type)
+        assertTrue(rating.sortable)
+        assertFalse(rating.primary)
+        assertEquals(CollectionRules.defaultRatings, rating.ratingLabels)
+        assertEquals(rating.id, draft.secondaryId)
+        assertEquals(1, draft.secondaryIndex())
+        assertTrue(draft.isValid())
+        assertEquals(draft, decodeCreationDraft(draft.encode()))
+        val changed = draft.replace(rating.copy(name = "Release years", type = FieldType.YEARS, sortable = false))
+        assertTrue(changed.isValid())
+        assertEquals(FieldType.YEARS, changed.fields[1].toFieldDraft().type)
+        assertTrue(changed.fields[1].toFieldDraft().ratingLabels.isEmpty())
+        assertEquals(changed, decodeCreationDraft(changed.encode()))
+        val removed = draft.remove(rating.id)
+        assertTrue(removed.isValid())
+        assertNull(removed.secondaryId)
+        assertEquals(1, removed.fields.size)
+    }
+
 }

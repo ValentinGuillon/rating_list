@@ -13,3 +13,6 @@
 .externalNativeBuild
 .cxx
 local.properties
+
+# Personal portable backups (keep them outside the repository).
+RatingList-*.json

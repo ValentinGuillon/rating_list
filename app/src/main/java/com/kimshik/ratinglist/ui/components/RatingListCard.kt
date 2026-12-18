@@ -16,6 +16,7 @@ import com.kimshik.ratinglist.ui.theme.RatingListTokens
 fun RatingListCard(
     modifier: Modifier = Modifier,
     onClick: (() -> Unit)? = null,
+    detail: Boolean = false,
     content: @Composable BoxScope.() -> Unit,
 ) {
     val colors = RatingListTokens.colors
@@ -28,7 +29,7 @@ fun RatingListCard(
         Surface(
             modifier = modifier,
             shape = shape,
-            color = colors.card,
+            color = if (detail) colors.detailPanel else colors.card,
             contentColor = colors.text,
             border = border,
             content = body,
@@ -38,7 +39,7 @@ fun RatingListCard(
             onClick = onClick,
             modifier = modifier,
             shape = shape,
-            color = colors.card,
+            color = if (detail) colors.detailPanel else colors.card,
             contentColor = colors.text,
             border = border,
             content = body,

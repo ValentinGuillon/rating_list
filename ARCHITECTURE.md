@@ -18,7 +18,7 @@ The initial project built and ran on the user's phone. Keep its known-working bu
 
 ## Architecture direction
 
-One application module initially. Use Kotlin and Jetpack Compose, Material 3, a local Room database, ViewModels and StateFlow, Navigation Compose, DataStore for global preferences, and Kotlin Serialization for versioned profile backups. Preferences DataStore 1.1.7 is now installed (conservative stable release); Room 2.8.5 and KSP 2.3.16 are added in increment 03; Navigation Compose 2.9.7 is added in increment 04; full ViewModel integration and Kotlin Serialization remain planned. Add them in compatible versions at the milestone where they are needed.
+One application module initially. Use Kotlin and Jetpack Compose, Material 3, a local Room database, ViewModels and StateFlow, Navigation Compose, DataStore for global preferences, and Android’s built-in JSON API for versioned profile backups. Preferences DataStore 1.1.7 is now installed (conservative stable release); Room 2.8.5 and KSP 2.3.16 are added in increment 03; Navigation Compose 2.9.7 is added in increment 04; full ViewModel integration remains planned. Profile backup uses the platform JSON API instead of a new serialization dependency.
 
 ```text
 com.kimshik.ratinglist/
@@ -29,14 +29,16 @@ com.kimshik.ratinglist/
     development/                  Temporary diagnostic screen
     navigation/                   Navigation graph and stable route IDs
     screens/home/                 Home shell, collection tile projection and menu
-    screens/template/             Staged new-collection template editor
-    screens/collection/           Collection browser and archived collections
+    screens/template/             Shared staged creation and editing; rating scale editor
+    screens/collection/           Collection browser, rename dialog and archived collections
+    screens/card/                 Staged card editor, full card view and value selectors
+    screens/backup/               Import/export document pickers and confirmation flow
     localization/                 Localized Compose resource provider
-  domain/                         Field types, typed values, normalization; sorting planned
+  domain/                         Field types, typed values, normalization and typed sorting/search
   data/                           Planned repositories
     local/                        Room entities, DAO, repository and database
     preferences/                  DataStore and preference model
-    backup/                       Planned backup codec and validation
+    backup/                       Portable profile codec and validation
 ```
 
 Implemented directories coexist with planned directories listed for orientation. Future directories are a proposed organization, subject to adjustment as features are implemented. Keep one-way data flow: immutable UI state down, user actions up, repository operations executed via ViewModel/application logic. Room is the source of truth for collection data; edit drafts are separate from persisted data. Template changes and destructive operations must be atomic, with validation at the persistence boundary as well as in UI. Avoid adding unnecessary dependency injection or extra Gradle modules at this early stage.
@@ -55,4 +57,12 @@ Build and run each increment on the actual device before committing it. Add unit
 
 ## Navigation and staged creation (04)
 
-Navigation Compose 2.9.7 uses stable UUID arguments for collection destinations. The Home entry remains on the stack; confirmed creation and restoration remove the creation/archive route before opening the collection. Home summaries stay reactive. A collection currently loads a transactionally consistent snapshot on entry; reactive card browsing will be implemented with card editing. The initial creation draft is an immutable Kotlin model separate from Room, with stable temporary field IDs, a saveable encoding and validation. Compose owns the draft and invokes a suspend repository action only on explicit confirmation. No partial template is written on Cancel. Existing field editing and full ViewModels remain future work. Rating option order and secondary preview selection are persisted atomically with initial creation; no schema migration is necessary. Reorder buttons keep the moved row anchored at its previous viewport offset, subject to scroll bounds, via a same-remeasure lazy-list scroll request. Both draft validation and repository creation lock the primary field at position zero. Previously saved templates are not rewritten; restoring older in-progress drafts moves their primary field to the top without changing other fields' relative order.
+Navigation Compose 2.9.7 uses stable UUID arguments for collection destinations. The Home entry remains on the stack; confirmed creation and restoration remove the creation/archive route before opening the collection. Home summaries stay reactive. A collection currently loads a transactionally consistent snapshot on entry; reactive card browsing will be implemented with card editing. The initial creation draft is an immutable Kotlin model separate from Room, with stable temporary field IDs, a saveable encoding and validation. Compose owns the draft and invokes a suspend repository action only on explicit confirmation. No partial template is written on Cancel. Full ViewModel integration remains future work. Increment 11 reuses the creation editor for existing templates; a frozen snapshot and the pure TemplateEditRules resolver describe the proposed operations. Only Confirm calls the atomic repository update. Existing field and option identities are preserved, and navigation refreshes the collection snapshot after confirmation. Field archives and removal decisions are staged in the shared draft, including across saved-instance-state restoration. Rating option order and secondary preview selection are persisted atomically with initial creation; no schema migration is necessary. Reorder buttons keep the moved row anchored at its previous viewport offset, subject to scroll bounds, via a same-remeasure lazy-list scroll request. Both draft validation and repository creation lock the primary field at position zero. Previously saved templates are not rewritten; restoring older in-progress drafts moves their primary field to the top without changing other fields' relative order.
+
+## Card management and creation order (15)
+
+The card editor keeps saveable raw input strings keyed by stable field ID; `CardValueDraft` parses and validates them into typed `FieldValue` objects. `CardSnapshot` adapts stored values to the editor and card displays. Confirm writes only changed active fields through the repository; archived values are not included. Card creation replaces the creation route with Card View, and existing card edits pop back to Card View. The navigation refresh token reloads collection and card snapshots after writes. The database uses an explicit non-destructive 1-to-2 migration for collection creation order; previously stored IDs and related records remain unchanged.
+
+## Profile backup (19)
+
+`ProfileBackupHost` registers Activity Result document pickers at the root, using Android’s Storage Access Framework; no broad storage permission or server is required. `ProfileBackupCodec` encodes a UTF-8 JSON format independent of Room schema versions. `ProfileBackupValidation` checks the complete snapshot, stable IDs, name uniqueness, relationships, archive flags, typed values, scales, and preview/sort references. The repository exports a consistent database snapshot under a read transaction. Import reads and validates off the main thread, shows the incoming counts and allows exporting the current profile first. A confirmed replacement deletes and reinserts rows in a single Room transaction; any database failure rolls back the full replacement. Language and theme are optional to restore and use a separate atomic DataStore edit after the Room commit. A settings-write failure is reported separately. An interrupted or dismissed pre-confirmation import never replaces data. Backup files are private user data, not Git artifacts. The initial format supports files up to 32 MiB; no new Gradle dependencies or Room migration.

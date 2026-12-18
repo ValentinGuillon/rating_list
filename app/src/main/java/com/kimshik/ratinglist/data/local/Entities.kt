@@ -1,5 +1,6 @@
 package com.kimshik.ratinglist.data.local
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
@@ -14,6 +15,8 @@ data class CollectionEntity(
     val sortFieldId: String? = null,
     val descending: Boolean = false,
     val secondaryFieldId: String? = null,
+    @ColumnInfo(defaultValue = "0") val creationOrder: Long = 0,
+    val sortStatus: String? = null,
 )
 
 @Entity(

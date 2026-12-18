@@ -1,5 +1,6 @@
 package com.kimshik.ratinglist
 
+import com.kimshik.ratinglist.ui.components.RatingListDialogButton
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -16,10 +17,10 @@ import androidx.compose.foundation.layout.padding
 import com.kimshik.ratinglist.data.local.CollectionRepository
 import com.kimshik.ratinglist.data.local.RatingListDatabase
 import com.kimshik.ratinglist.ui.navigation.RatingListNavigation
+import com.kimshik.ratinglist.ui.screens.backup.ProfileBackupHost
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.catch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -78,24 +79,27 @@ class MainActivity : ComponentActivity() {
                                 }
                             } else {
                                 val rows = loaded.getOrThrow()
-                                RatingListNavigation(
-                                    repository = collectionRepository,
-                                    collections = rows,
-                                    darkTheme = darkTheme,
-                                    preferencesAvailable = !current.readFailed,
-                                    onToggleTheme = {
-                                        scope.launch {
-                                            try { repository.toggleTheme(systemDark) }
-                                            catch (_: IOException) { writeFailed = true }
-                                        }
-                                    },
-                                    onToggleLanguage = {
-                                        scope.launch {
-                                            try { repository.toggleLanguage() }
-                                            catch (_: IOException) { writeFailed = true }
-                                        }
-                                    },
-                                )
+                                ProfileBackupHost(collectionRepository, repository) { onImport, onExport ->
+                                    RatingListNavigation(
+                                        repository = collectionRepository,
+                                        onImport = onImport, onExport = onExport,
+                                        collections = rows,
+                                        darkTheme = darkTheme,
+                                        preferencesAvailable = !current.readFailed,
+                                        onToggleTheme = {
+                                            scope.launch {
+                                                try { repository.toggleTheme(systemDark) }
+                                                catch (_: IOException) { writeFailed = true }
+                                            }
+                                        },
+                                        onToggleLanguage = {
+                                            scope.launch {
+                                                try { repository.toggleLanguage() }
+                                                catch (_: IOException) { writeFailed = true }
+                                            }
+                                        },
+                                    )
+                                }
                             }
                             if (writeFailed) {
                                 AlertDialog(
@@ -103,7 +107,7 @@ class MainActivity : ComponentActivity() {
                                     title = { Text(stringResource(R.string.settings_error_title)) },
                                     text = { Text(stringResource(R.string.settings_write_error)) },
                                     confirmButton = {
-                                        TextButton(onClick = { writeFailed = false }) {
+                                        RatingListDialogButton(onClick = { writeFailed = false }) {
                                             Text(stringResource(R.string.action_close))
                                         }
                                     },

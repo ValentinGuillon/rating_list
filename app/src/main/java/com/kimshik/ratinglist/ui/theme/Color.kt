@@ -10,6 +10,7 @@ data class RatingListColors(
     val secondary: Color,
     val background: Color,
     val card: Color,
+    val detailPanel: Color,
     val standardButton: Color,
     val input: Color,
     val bar: Color,
@@ -18,7 +19,9 @@ data class RatingListColors(
     val muted: Color,
     val onPrimary: Color,
     val duplicate: Color,
+    val onDestructive: Color,
     val archive: Color,
+    val dialogAction: Color,
 )
 
 internal val LightRatingListColors = RatingListColors(
@@ -26,6 +29,7 @@ internal val LightRatingListColors = RatingListColors(
     secondary = Color(0xFFE5A52C),
     background = Color(0xFFFFF0C2),
     card = Color(0xFFFFE29A),
+    detailPanel = Color(0xFFFFE29A),
     standardButton = Color(0xFFFFE29A),
     input = Color(0xFFFFF8DE),
     bar = Color(0xFFF5D17A),
@@ -34,7 +38,9 @@ internal val LightRatingListColors = RatingListColors(
     muted = Color(0xFF806333),
     onPrimary = Color(0xFF382700),
     duplicate = Color(0xFFA92C38),
+    onDestructive = Color(0xFFFFF0C2),
     archive = Color(0xFF1D5A9C),
+    dialogAction = Color(0xFF3D2B13),
 )
 
 internal val DarkRatingListColors = RatingListColors(
@@ -42,6 +48,7 @@ internal val DarkRatingListColors = RatingListColors(
     secondary = Color(0xFFC99529),
     background = Color(0xFF2C2116),
     card = Color(0xFF80602F),
+    detailPanel = Color(0xFF4D3B20),
     standardButton = Color(0xFF4D3B20),
     input = Color(0xFF392B19),
     bar = Color(0xFF3E301B),
@@ -50,5 +57,7 @@ internal val DarkRatingListColors = RatingListColors(
     muted = Color(0xFFDCC18A),
     onPrimary = Color(0xFF382700),
     duplicate = Color(0xFFFF9994),
+    onDestructive = Color(0xFF382700),
     archive = Color(0xFF8FCBFF),
+    dialogAction = Color(0xFFFFCB05),
 )

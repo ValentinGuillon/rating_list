@@ -1,0 +1,63 @@
+package com.kimshik.ratinglist.domain
+
+import java.text.Normalizer
+import java.util.Locale
+
+/** Search ignores case and diacritics; names/values themselves are never changed. */
+fun browseTextKey(text: String): String = Normalizer.normalize(text.lowercase(Locale.ROOT), Normalizer.Form.NFD)
+    .replace(Regex("\\p{M}+"), "")
+
+data class BrowsableCard(val id: String, val primary: String, val value: FieldValue?)
+
+/** Typed sort and optional Status filtering. Missing sort values are excluded.
+ * Only the chosen field is reversed, never the alphabetical tie-breaker. */
+object CardBrowsing {
+    private data class Row(val card: BrowsableCard, val primaryKey: String, val sortKey: Comparable<*>)
+
+    private fun key(value: FieldValue?, ratingPositions: Map<String, Int>): Comparable<*>? = when (value) {
+        null -> null
+        is FieldValue.Text -> value.value.takeUnless { it.isBlank() }?.let(::browseTextKey)
+        is FieldValue.Number -> value.value
+        is FieldValue.Year -> value.value
+        is FieldValue.MonthYear -> value.year * 12 + value.month
+        is FieldValue.Years -> value.values.minOrNull()
+        is FieldValue.Date -> value.value.orderKey
+        is FieldValue.Dates -> value.values.minOrNull()?.orderKey
+        is FieldValue.YearPeriod -> value.first
+        is FieldValue.Period -> value.value.first.orderKey
+        is FieldValue.Periods -> value.values.minOfOrNull { it.first.orderKey }
+        is FieldValue.Rating -> ratingPositions[value.optionId]
+        is FieldValue.Status -> when (value.value) {
+            ItemStatus.CANCELED -> 0
+            ItemStatus.COMPLETED -> 1
+            ItemStatus.ONGOING -> 2
+        }
+    }
+
+    // All non-null keys in a collection come from a single validated field type.
+    @Suppress("UNCHECKED_CAST")
+    private fun compare(a: Comparable<*>, b: Comparable<*>): Int = (a as Comparable<Any>).compareTo(b)
+
+    fun ordered(cards: List<BrowsableCard>, query: String, descending: Boolean,
+        ratingPositions: Map<String, Int> = emptyMap(), statusFilter: ItemStatus? = null): List<BrowsableCard> {
+        val needle = browseTextKey(query.trim())
+        val rows = cards.mapNotNull { card ->
+            val primaryKey = browseTextKey(card.primary)
+            val sortKey = key(card.value, ratingPositions)
+            if (needle !in primaryKey || sortKey == null ||
+                (statusFilter != null && (card.value as? FieldValue.Status)?.value != statusFilter)) null
+            else Row(card, primaryKey, sortKey)
+        }
+        return rows.sortedWith { a, b ->
+            val x = a.sortKey; val y = b.sortKey
+            val main = if (descending) compare(y, x) else compare(x, y)
+            if (main != 0) main else {
+                val primary = a.primaryKey.compareTo(b.primaryKey)
+                if (primary != 0) primary else {
+                    val original = CollectionRules.nameKey(a.card.primary).compareTo(CollectionRules.nameKey(b.card.primary))
+                    if (original != 0) original else a.card.id.compareTo(b.card.id)
+                }
+            }
+        }.map { it.card }
+    }
+}

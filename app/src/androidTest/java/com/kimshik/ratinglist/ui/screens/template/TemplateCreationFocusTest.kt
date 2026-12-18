@@ -15,8 +15,13 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.kimshik.ratinglist.data.local.CollectionSummary
+import com.kimshik.ratinglist.data.local.CollectionEntity
+import com.kimshik.ratinglist.data.local.CollectionSnapshot
+import com.kimshik.ratinglist.data.local.FieldEntity
 import com.kimshik.ratinglist.data.preferences.AppLanguage
 import com.kimshik.ratinglist.domain.CollectionRules
+import com.kimshik.ratinglist.domain.FieldType
+import com.kimshik.ratinglist.domain.TemplateCreationDraft
 import com.kimshik.ratinglist.ui.localization.RatingListLanguage
 import com.kimshik.ratinglist.ui.theme.RatingListTheme
 import org.junit.Assert.assertEquals
@@ -31,9 +36,10 @@ class TemplateCreationFocusTest {
     private var saves = 0
     private var backs = 0
     private var savedId: String? = null
+    private var savedDraft: TemplateCreationDraft? = null
     private var editorView: View? = null
 
-    private fun openEditor(initialCollections: List<CollectionSummary> = emptyList()) {
+    private fun openEditor(initialCollections: List<CollectionSummary> = emptyList(), editing: CollectionSnapshot? = null) {
         var collections by mutableStateOf(initialCollections)
         compose.setContent {
             RatingListTheme(darkTheme = false) {
@@ -42,17 +48,28 @@ class TemplateCreationFocusTest {
                     TemplateCreationScreen(collections, onBack = { backs++ },
                         onCreate = { draft ->
                             saves++
+                            savedDraft = draft
                             // Emulate Room's live summaries updating while the editor is still mounted.
-                            collections = collections + CollectionSummary("new-collection", draft.name,
+                            val id = editing?.collection?.id ?: "new-collection"
+                            collections = collections.filterNot { it.id == id } + CollectionSummary(id, draft.name,
                                 CollectionRules.nameKey(draft.name), false, 0)
-                            "new-collection"
+                            id
                         }, onRestore = { id ->
                             collections = collections.map { if (it.id == id) it.copy(archived = false) else it }
-                        }, onSaved = { savedId = it })
+                        }, onSaved = { savedId = it }, editing = editing)
                 }
             }
         }
         compose.waitForIdle()
+    }
+
+    @Test fun secondaryPreviewAppearsBeforePrimaryField() {
+        openEditor()
+        compose.onNodeWithTag("collectionName").assertIsFocused().performTextInput("Anime")
+        compose.onNodeWithText("Secondary preview").assertExists()
+        val selector = compose.onNodeWithTag("secondaryPreview").getUnclippedBoundsInRoot()
+        val primary = compose.onNodeWithText("Primary field").getUnclippedBoundsInRoot()
+        org.junit.Assert.assertTrue(selector.bottom <= primary.top)
     }
 
     @Test fun collectionNameAutofocusAndConfirmationRevealsRequiredError() {
@@ -161,10 +178,7 @@ class TemplateCreationFocusTest {
     @Test fun primaryHasNoActionsAndFirstOptionalFieldCannotMoveUp() {
         openEditor()
         compose.onNodeWithTag("collectionName").performTextInput("Anime")
-        compose.onNodeWithText("+ Field").performClick()
-        val name = compose.onNode(isFocused() and hasSetTextAction())
-        val id = name.fetchSemanticsNode().config[SemanticsProperties.TestTag].removePrefix("fieldName-")
-        name.performTextInput("Rating")
+        val id = "default-rating"
         compose.onNodeWithTag("templateFields").performScrollToKey("primary")
         compose.onNodeWithTag("fieldMoveUp-primary").assertDoesNotExist()
         compose.onNodeWithTag("fieldMoveDown-primary").assertDoesNotExist()
@@ -308,4 +322,121 @@ class TemplateCreationFocusTest {
         compose.runOnIdle { assertEquals(0, backs); assertEquals(0, saves) }
     }
 
+    @Test fun newCollectionDefaultsToRatingAndSecondaryPreview() {
+        openEditor()
+        compose.onNodeWithTag("collectionName").performTextInput("Films")
+        compose.onNodeWithText("Confirm").performClick()
+        compose.runOnIdle {
+            val draft = requireNotNull(savedDraft)
+            assertEquals(listOf("Name", "Rating"), draft.fields.map { it.name })
+            assertEquals(FieldType.RATING, draft.fields[1].type)
+            org.junit.Assert.assertTrue(draft.fields[1].sortable)
+            assertEquals(draft.fields[1].id, draft.secondaryId)
+        }
+    }
+
+    @Test fun newFieldCanUseIndependentYears() {
+        openEditor()
+        compose.onNodeWithTag("collectionName").performTextInput("Films")
+        compose.onNodeWithText("+ Field").performClick()
+        compose.onNode(isFocused() and hasSetTextAction()).performTextInput("Release years")
+        compose.onNode(hasText("Text") and hasClickAction() and isEnabled()).performClick()
+        compose.onNodeWithText("Date", substring = false).performClick()
+        compose.onNodeWithText("Confirm").performClick()
+        compose.runOnIdle { assertEquals(FieldType.DATE, requireNotNull(savedDraft).fields.last().type) }
+    }
+
+    private fun existingEditor() {
+        val collection = CollectionEntity("films", "Films", "films")
+        val snapshot = CollectionSnapshot(collection, listOf(
+            FieldEntity("name", "films", "Name", "name", FieldType.TEXT.name, 0, true, isPrimary = true),
+            FieldEntity("review", "films", "Review", "review", FieldType.LONG_TEXT.name, 1, true),
+            FieldEntity("release", "films", "Release", "release", FieldType.YEAR.name, 2, true, archived = true),
+        ), emptyList(), emptyList(), emptyList())
+        openEditor(listOf(CollectionSummary("films", "Films", "films", false, 0)), editing = snapshot)
+    }
+
+    @Test fun sortableTogglesDirectlyAndPrimaryRemainsLocked() {
+        openEditor()
+        compose.onNodeWithTag("collectionName").performTextInput("Films")
+        compose.onNodeWithTag("templateFields").performScrollToKey("primary")
+        compose.onNodeWithTag("fieldSortable-primary").assertIsNotEnabled()
+        compose.onNodeWithTag("templateFields").performScrollToKey("default-rating")
+        val toggle = compose.onNodeWithTag("fieldSortable-default-rating")
+        toggle.assertTextEquals("Yes").performClick()
+        toggle.assertTextEquals("No").performClick()
+        toggle.assertTextEquals("Yes").performClick()
+        toggle.assertTextEquals("No")
+        compose.onNodeWithTag("templateConfirm").performClick()
+        compose.runOnIdle {
+            assertEquals(false, requireNotNull(savedDraft).fields.last().sortable)
+            assertEquals(true, requireNotNull(savedDraft).fields.first().sortable)
+        }
+    }
+
+    @Test fun modifiedTemplateRequiresConfirmationAndCanKeepEditing() {
+        existingEditor()
+        compose.onNodeWithTag("templateFields").performScrollToKey("review")
+        compose.onNodeWithTag("fieldSortable-review").performClick().assertTextEquals("No")
+        compose.onNodeWithTag("templateConfirm").performClick()
+        compose.onNodeWithText("Save template changes?").assertExists()
+        compose.runOnIdle { assertEquals(0, saves) }
+        compose.onNodeWithTag("cancelTemplateChanges").performClick()
+        compose.onNodeWithTag("fieldSortable-review").assertTextEquals("No")
+        compose.runOnIdle { assertEquals(0, saves) }
+        compose.onNodeWithTag("templateConfirm").performClick()
+        compose.onNodeWithTag("confirmTemplateChanges").performClick()
+        compose.runOnIdle {
+            assertEquals(1, saves)
+            assertEquals(false, requireNotNull(savedDraft).fields.last().sortable)
+        }
+    }
+
+    @Test fun revertedTemplateClosesWithoutPromptOrWrite() {
+        existingEditor()
+        compose.onNodeWithTag("templateFields").performScrollToKey("review")
+        compose.onNodeWithTag("fieldSortable-review").performClick().performClick()
+        compose.onNodeWithTag("templateConfirm").performClick()
+        compose.onNodeWithText("Save template changes?").assertDoesNotExist()
+        compose.runOnIdle { assertEquals(0, saves); assertEquals(1, backs) }
+    }
+
+    @Test fun fieldRecoveryUsesSingleFinalConfirmation() {
+        existingEditor()
+        compose.onNodeWithTag("fieldArchives").performClick()
+        compose.onNodeWithText("Changes take effect only when you confirm the template.").assertDoesNotExist()
+        compose.onNodeWithText("Restore").performClick()
+        compose.onNodeWithText("Close").performClick()
+        compose.onNodeWithTag("templateConfirm").performClick()
+        compose.onNodeWithText("Save template changes?").assertExists()
+        compose.onNodeWithText("Fields to restore:").assertExists()
+        compose.runOnIdle { assertEquals(0, saves) }
+        compose.onNodeWithTag("confirmTemplateChanges").performClick()
+        compose.runOnIdle {
+            assertEquals(1, saves)
+            assertEquals(listOf("name", "review", "release"), requireNotNull(savedDraft).fields.map { it.id })
+        }
+    }
+
+    @Test fun newRatingScaleUsesRowEditorAndReturnsOrderedLabels() {
+        openEditor()
+        compose.onNodeWithTag("collectionName").performTextInput("Films")
+        compose.onNodeWithTag("templateFields").performTouchInput { click(Offset(2f, center.y)) }
+        compose.onNodeWithTag("templateFields").performScrollToKey("default-rating")
+        compose.onNodeWithText("Rating scale (16)").performClick()
+        compose.onNodeWithTag("addRating").performTouchInput { click() }
+        compose.waitUntil(timeoutMillis = 5_000) {
+            compose.onAllNodes(isFocused() and hasSetTextAction()).fetchSemanticsNodes().any {
+                it.config[SemanticsProperties.TestTag].startsWith("ratingLabel-")
+            }
+        }
+        compose.onNode(isFocused() and hasSetTextAction()).performTextInput("F")
+        compose.onNodeWithTag("confirmRatingScale").performClick()
+        compose.onNodeWithTag("templateConfirm").performClick()
+        compose.runOnIdle {
+            val field = requireNotNull(savedDraft).fields.last()
+            assertEquals(CollectionRules.defaultRatings + "F", field.ratingLabels)
+            assertEquals(null, field.ratingEdit)
+        }
+    }
 }

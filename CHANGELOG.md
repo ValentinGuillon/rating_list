@@ -1,5 +1,103 @@
 # Changelog
 
+## Fading scroll edges 24
+
+- Replace directional chevrons with passive 24 dp fading edges, only in directions with more content. Reveal the actual underlying surface using an isolated alpha mask. Remove the chevron gutter from dialogs.
+- Retain scroll state, input focus and fixed bars. Update Android pixel regression tests for both themes. No schema or dependency changes; Android build and device validation pending.
+
+## Scroll direction hints 23
+
+- Add persistent passive up/down chevrons at the trailing edge of scrollable lists and forms. Each is visible only when more content is available in that direction. Reuse existing screen margins; reserve a narrow fixed gutter for selector dialogs without a margin.
+- Use muted theme colours, preserve all scroll states and touch behavior, and avoid layout shifts when hints appear or disappear.
+- Add Light/Dark Android rendering and scrolling regression tests. No schema or dependency changes; Android build and device validation pending.
+
+## Unified date and period fields 22
+
+- Merge Date/Dates and Period/Periods into two multi-entry types, leaving seven selectable types. New values start empty; the first date picker preselects the current year.
+- Preserve all existing and archived values with Room migration 5 to 6, changing only plural field-type tags. Profile format v4 reads v1–v3.
+- 37 standalone Kotlin methods / 356 assertions passed; SQLite migrations and bilingual resource checks passed. Android compile and device verification pending.
+
+## Flexible periods 21
+
+- Replace Year Period with Period and add Periods; independently selectable date precision for both endpoints. Validate calendar ranges, canonical lists and exact duplicates.
+- Render each date or period on a separate line in Card View; preserve compact previews. Sort by earliest start date, then Primary.
+- Preserve existing and archived year-period values via Room migration 4 to 5; backup format v3 reads v1/v2.
+- 37 standalone Kotlin methods / 351 assertions passed; SQLite migrations 3-to-5 and 4-to-5 and bilingual resource checks passed. Android compile and device tests pending.
+
+## Unified dates 20
+
+- Replace Year, Month Year and Years in the type picker with Date and Dates. Optional month/day precision, chronological lists, valid days and duplicate protection. Year Period remains unchanged.
+- Preserve IDs, values and archives with a content-only Room migration (3 to 4). Version 2 profile backups remain able to import version 1.
+- Display Rating List at the upper left of Home.
+- 34 standalone Kotlin test methods / 303 assertions passed. Android compile and device tests pending; full repository stub check timed out.
+
+## Profile backup 19 (2026-12-18)
+
+- Move Secondary preview directly below Collection name, before the Primary field; retain scrolling and focus/reordering offsets.
+- Implement versioned JSON profile export/import using the system file picker and platform JSON API. Include all active and archived data, typed values, stable IDs, scales, creation order, sorting, secondary preview and preferences.
+- Validate before destructive replacement; show counts and offer a current-profile backup. Replace all data transactionally (no merge); optionally restore language and theme.
+- Add isolated profile round-trip and invalid-import Android tests, DataStore restoration and template layout regression tests. Standalone Kotlin tests passed (30 methods, 243 assertions); actual Android compile, JSON implementation and on-device tests pending. No new dependencies or database migrations.
+
+## Unreleased — Browsing refinements 18
+
+- Immediate sort selection and direction changes; hide cards with missing sort values; individual Status filters persisted in schema 3.
+- Search expands and focuses from a magnifier left of Sort, collapses and clears on a second tap; preserve expanded state on navigation.
+- Red permanent-delete buttons for collections and fields; labels above Card View panels; only the Primary field keeps its template header label.
+- Non-destructive 2-to-3 migration adds only nullable `sortStatus`.
+
+## Unreleased — Collection browsing 17
+
+- Enable live case/accent-insensitive Primary-field search with clear and count; Random selects uniformly from matches.
+- Sort by any active sortable field, persist direction, compare typed values and put missing values last. Use the Primary field as the ascending tie-breaker, including first-year ties. Show distinct selected sort values in previews.
+- Keep query and lazy-list state in the collection navigation destination; reset scroll on explicit search/sort changes.
+- Lock entire rating scales while used; open read-only scale dialogs. Capitalize localized month names; clarify field removal counts. Try original pre-bronze colors for Card View only. Exact Figma fill verification blocked by tool rate limit.
+- 26 standalone Kotlin tests, 210 assertions passed. New UI and Room tests included; Android build and device checks pending. No new dependencies or database migrations.
+
+## Unreleased — Card view and field refinements 16
+
+- Present each Card View field on a rounded content panel and centre the field stack in the available content area when it fits.
+- Add optional Month Year with localized month labels and canonical ISO year-month storage. No schema migration.
+- Prefill new-card Year Period endpoints with the current year; save untouched defaults and leave existing absent values unchanged.
+- Prevent removal of rating options that are used by cards, in both the editor and transactional repository. Unused options remain removable; at least one option remains.
+- Show field name and value count on separate lines in the removal dialog, with a preservation warning only for a nonzero count.
+- Standalone Kotlin checks: 20 test methods, 188 assertions. Android build and device checks pending.
+
+## Unreleased — Cards and collection creation order 15
+
+- Order collections by original creation sequence, including restored collections. Version 2 migration adds a stable creationOrder column and initializes legacy rows from SQLite row IDs. No destructive fallback.
+- Enable Add Card, full Card View, Edit and confirmed permanent Delete, with all eight field types, optional values and ID-based rating selection.
+- Display secondary preview values; stage edits, show live duplicate Primary feedback and delayed empty validation, and preserve archived values.
+- Add isolated Room ordering/migration tests and card value tests. Standalone domain checks: 19 methods, 161 assertions; repository type-checked against Room API stubs; SQLite migration SQL verified locally. Full Android compilation, instrumentation, keyboard and layout verification pending.
+- No dependency changes. Full sorting, search, random and backup remain pending.
+
+## Unreleased — Dialog contrast and year sorting rule 14
+
+- Use dark brown text for enabled Light Mode dialog actions, including rating-scale reset, cancel, confirm and restore. Preserve Dark Mode yellow actions and explicit destructive colors. Use a shared dialog button component.
+- Specify that Year, Years and Year Period sort by the first year only, then the Primary field alphabetically, independently of its display label. Missing values remain last. Full collection sorting is pending.
+- No database or dependency changes. Device validation pending.
+
+## Unreleased — Template and rating interaction refinements 13
+
+- Toggle Sortable directly between Yes and No; keep the primary field locked.
+- Use one row-based rating-scale editor for new and existing fields. Add Rating transfers focus to its new label without explicitly restarting the keyboard; moving a rating anchors its row at its prior viewport offset when the list can scroll that far. New scales retain a reset-to-default action; existing scales preserve option IDs and used-rating replacement choices.
+- Ask for confirmation before committing a changed existing template; unchanged or reverted drafts close without a write. Include recovered field names in this single final confirmation and remove the redundant staging notice from the archived-fields list.
+- Add Compose regression tests for direct toggles, save/cancel/no-op confirmation, recovery, new rating labels, real-touch focus transfer and scroll anchoring. No schema or dependency changes. Device validation pending.
+
+## Unreleased — Default Rating and independent Years 12
+
+- New collection drafts include a localized, editable Rating field (sortable, default scale) selected as the secondary preview. Existing templates and archived recovery are unchanged.
+- Add Years (`YEARS`) alongside Year and Year Period. Canonical unique chronological lists use the existing typed value storage; no migration or dependencies. The multi-year card editor is planned with other value editors.
+- Update domain, repository and UI regression tests for the new default and year type. Standalone domain tests: 16 methods, 124 assertions passed. The repository type-check attempt timed out; Android compilation and instrumentation tests remain pending.
+
+## Unreleased — Existing template editing 11
+
+- Enable Edit template and Rename collection in the collection menu. Reuse the validated creation editor and keep all template operations staged until Confirm.
+- Lock saved field types and primary position; preserve stable IDs and values through renames and reordering.
+- Add field removal choices with nonempty-card counts, confirmation for permanent deletion, staged archive browsing, and blue archived-name recovery for new fields. Reject renames that would merge two stored objects.
+- Preserve rating option identities during rename/reorder; removing a used option explicitly replaces or clears its values. Rating changes remain staged, and recovered scales are locked until save.
+- Add transactional stale-snapshot checks, safe name swaps, reference repair and isolated Room integration tests. No dependencies or schema changes.
+- Local checks: 14 pure-domain test methods (97 assertions) passed with a standalone assertion harness; repository and DAO type-checked with Room API stubs. EN/FR resource names and format placeholders verified. Actual Android build and Room/Compose tests pending.
+
 ## Unreleased — New-field focus transfer 10
 
 - Treat Add Field as a focus-transfer action rather than an outside tap. Do not explicitly hide the IME or request a duplicate show when focusing the new row.

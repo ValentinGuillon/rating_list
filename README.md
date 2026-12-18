@@ -21,7 +21,7 @@ The Gradle wrapper and version catalog are checked in. Do not independently upgr
 
 ## Current milestone
 
-Navigation and initial collection creation (increment 04). Home reads the Room database. Create a collection with a staged template, define field types and rating scales, and select an optional secondary preview field. Confirm saves the collection and opens its browser; Cancel preserves the database. Collections can be archived, restored or permanently deleted after confirmation. Existing template editing, card creation, search, sorting and profile backup remain pending. No demonstration data is inserted.
+Unified multi-entry Date and Period (increment 22). Home lists collections by original creation order; the explicit Room 1-to-2 migration retains existing data and backfills order using the original SQLite row IDs. Create and edit templates, archive and restore collections and fields, create cards using all seven current field types, open card previews, edit saved cards and confirm permanent deletion. Card editors stage all changes until confirmation; archived values remain preserved. Card View uses vertically centred rounded field panels when space permits. Date and Period accept zero or multiple entries with optional month and day; older year and plural types migrate without losing precision; new date-related fields start empty, and rating scales are read-only while used by any card. Search, typed reversible sorting, Random and collection navigation state are implemented. Home → ⋮ → Import / Export supports portable JSON backups and validated full-profile replacement. Export your profile before changing phones or uninstalling the app. No demonstration data is inserted.
 
 ## Project documentation
 
@@ -32,4 +32,6 @@ Navigation and initial collection creation (increment 04). Home reads the Room d
 - [Roadmap](ROADMAP.md)
 - [Changelog](CHANGELOG.md)
 
-Source code and personal data are independent. The Git repository stores source code; the future profile import/export feature will transfer personal data between phones.
+Source code and personal data are independent. The Git repository stores source code; the profile import/export feature transfers personal data between phones.
+
+Backups contain personal data in plain-text JSON; save them in a private location and keep them outside the source repository. The import dialog offers to export the current profile first; import replaces rather than merges collections.

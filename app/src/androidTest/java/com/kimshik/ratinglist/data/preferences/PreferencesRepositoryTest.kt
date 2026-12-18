@@ -41,6 +41,8 @@ class PreferencesRepositoryTest {
                 reopened.toggleTheme(systemDark = true)
                 reopened.toggleLanguage()
                 assertEquals(AppPreferences(darkTheme = false), reopened.preferences.first())
+                reopened.restore(AppPreferences(AppLanguage.FRENCH, null))
+                assertEquals(AppPreferences(AppLanguage.FRENCH, null), reopened.preferences.first())
             }
         } finally {
             scope.coroutineContext[Job]!!.cancelAndJoin()

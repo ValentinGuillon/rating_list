@@ -19,6 +19,7 @@ fun RatingListButton(
     modifier: Modifier = Modifier,
     primary: Boolean = false,
     enabled: Boolean = true,
+    destructive: Boolean = false,
 ) {
     val colors = RatingListTokens.colors
     Button(
@@ -27,10 +28,10 @@ fun RatingListButton(
         enabled = enabled,
         shape = MaterialTheme.shapes.medium,
         colors = ButtonDefaults.buttonColors(
-            containerColor = if (primary) colors.primary else colors.standardButton,
-            contentColor = if (primary) colors.onPrimary else colors.text,
+            containerColor = if (destructive) colors.duplicate else if (primary) colors.primary else colors.standardButton,
+            contentColor = if (destructive) colors.onDestructive else if (primary) colors.onPrimary else colors.text,
         ),
-        border = if (!primary && enabled) BorderStroke(1.dp, colors.border) else null,
+        border = if (!primary && !destructive && enabled) BorderStroke(1.dp, colors.border) else null,
     ) {
         Text(text = label)
     }

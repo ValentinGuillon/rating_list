@@ -9,6 +9,8 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -27,6 +29,8 @@ import com.kimshik.ratinglist.data.local.CollectionRepository
 import com.kimshik.ratinglist.data.local.CollectionSnapshot
 import com.kimshik.ratinglist.data.local.CollectionSummary
 import com.kimshik.ratinglist.ui.components.ScreenTopBar
+import com.kimshik.ratinglist.ui.screens.card.CardEditorScreen
+import com.kimshik.ratinglist.ui.screens.card.CardViewScreen
 import com.kimshik.ratinglist.ui.screens.collection.ArchivedCollectionsScreen
 import com.kimshik.ratinglist.ui.screens.collection.CollectionScreen
 import com.kimshik.ratinglist.ui.screens.home.HomeCollection
@@ -40,18 +44,30 @@ private object Routes {
     const val CREATE = "create-collection"
     const val ARCHIVES = "archived-collections"
     const val COLLECTION = "collection/{id}"
+    const val EDIT = "edit-template/{id}"
+    const val CREATE_CARD = "create-card/{id}"
+    const val CARD = "card/{id}/{cardId}"
+    const val EDIT_CARD = "edit-card/{id}/{cardId}"
+    fun createCard(id: String) = "create-card/$id"
+    fun card(id: String, cardId: String) = "card/$id/$cardId"
+    fun editCard(id: String, cardId: String) = "edit-card/$id/$cardId"
+    fun edit(id: String) = "edit-template/$id"
     fun collection(id: String) = "collection/$id" // Database IDs are UUIDs.
 }
 
 @Composable
 fun RatingListNavigation(repository: CollectionRepository, collections: List<CollectionSummary>,
-    darkTheme: Boolean, preferencesAvailable: Boolean, onToggleTheme: () -> Unit, onToggleLanguage: () -> Unit) {
+    darkTheme: Boolean, preferencesAvailable: Boolean, onToggleTheme: () -> Unit, onToggleLanguage: () -> Unit,
+    onImport: (() -> Unit)? = null, onExport: (() -> Unit)? = null) {
     val nav = rememberNavController()
+    var refreshVersion by remember { mutableIntStateOf(0) }
     val currentCollections by rememberUpdatedState(collections)
     val currentDarkTheme by rememberUpdatedState(darkTheme)
     val currentPreferencesAvailable by rememberUpdatedState(preferencesAvailable)
     val toggleTheme by rememberUpdatedState(onToggleTheme)
     val toggleLanguage by rememberUpdatedState(onToggleLanguage)
+    val importProfile by rememberUpdatedState(onImport)
+    val exportProfile by rememberUpdatedState(onExport)
     // Home stays on the back stack. Successful creation/restoration replaces its editor/list.
     fun openCollection(id: String, replace: String? = null) {
         nav.navigate(Routes.collection(id)) {
@@ -66,7 +82,7 @@ fun RatingListNavigation(repository: CollectionRepository, collections: List<Col
         startDestination = Routes.HOME,
         modifier = Modifier.fillMaxSize(),
         enterTransition = {
-            if (targetState.destination.route == Routes.CREATE) {
+            if (targetState.destination.route in listOf(Routes.CREATE, Routes.EDIT, Routes.CREATE_CARD, Routes.EDIT_CARD)) {
                 slideInVertically(tween(260, easing = FastOutSlowInEasing)) { it }
             } else {
                 slideInHorizontally(tween(260, easing = FastOutSlowInEasing)) { it }
@@ -75,7 +91,7 @@ fun RatingListNavigation(repository: CollectionRepository, collections: List<Col
         exitTransition = { ExitTransition.None },
         popEnterTransition = { EnterTransition.None },
         popExitTransition = {
-            if (initialState.destination.route == Routes.CREATE) {
+            if (initialState.destination.route in listOf(Routes.CREATE, Routes.EDIT, Routes.CREATE_CARD, Routes.EDIT_CARD)) {
                 slideOutVertically(tween(260, easing = FastOutSlowInEasing)) { it }
             } else {
                 slideOutHorizontally(tween(260, easing = FastOutSlowInEasing)) { it }
@@ -89,7 +105,8 @@ fun RatingListNavigation(repository: CollectionRepository, collections: List<Col
                 hasArchives = currentCollections.any { it.archived },
                 onOpenCollection = { id -> if (nav.currentDestination?.route == Routes.HOME) openCollection(id) },
                 onAddCollection = { if (nav.currentDestination?.route == Routes.HOME) nav.navigate(Routes.CREATE) },
-                onArchives = { if (nav.currentDestination?.route == Routes.HOME) nav.navigate(Routes.ARCHIVES) }) }
+                onArchives = { if (nav.currentDestination?.route == Routes.HOME) nav.navigate(Routes.ARCHIVES) },
+                onImport = importProfile, onExport = exportProfile) }
         }
         composable(Routes.CREATE) {
             NavigationPage { TemplateCreationScreen(currentCollections, onBack = { nav.popBackStack() },
@@ -105,7 +122,40 @@ fun RatingListNavigation(repository: CollectionRepository, collections: List<Col
         }
         composable(Routes.COLLECTION, arguments = listOf(navArgument("id") { type = NavType.StringType })) { entry ->
             val id = requireNotNull(entry.arguments?.getString("id"))
-            NavigationPage { CollectionDestination(repository, id, onBack = { nav.popBackStack() }) }
+            NavigationPage { CollectionDestination(repository, id, currentCollections, refreshVersion,
+                onBack = { nav.popBackStack() }, onEdit = { if (nav.currentDestination?.route == Routes.COLLECTION) nav.navigate(Routes.edit(id)) },
+                onChanged = { refreshVersion++ },
+                onAddCard = { if (nav.currentDestination?.route == Routes.COLLECTION) nav.navigate(Routes.createCard(id)) },
+                onOpenCard = { cardId -> if (nav.currentDestination?.route == Routes.COLLECTION) nav.navigate(Routes.card(id, cardId)) }) }
+        }
+        composable(Routes.CREATE_CARD, arguments = listOf(navArgument("id") { type = NavType.StringType })) { entry ->
+            val id = requireNotNull(entry.arguments?.getString("id"))
+            NavigationPage { CardEditDestination(repository, id, null, onBack = { nav.popBackStack() }, onSaved = { cardId ->
+                refreshVersion++
+                if (nav.currentDestination?.route == Routes.CREATE_CARD) nav.navigate(Routes.card(id, cardId)) {
+                    popUpTo(Routes.CREATE_CARD) { inclusive = true }
+                    launchSingleTop = true
+                }
+            }) }
+        }
+        composable(Routes.CARD, arguments = listOf(navArgument("id") { type = NavType.StringType }, navArgument("cardId") { type = NavType.StringType })) { entry ->
+            val id = requireNotNull(entry.arguments?.getString("id"))
+            val cardId = requireNotNull(entry.arguments?.getString("cardId"))
+            NavigationPage { CardViewDestination(repository, id, cardId, refreshVersion, onBack = { nav.popBackStack() },
+                onEdit = { if (nav.currentDestination?.route == Routes.CARD) nav.navigate(Routes.editCard(id, cardId)) },
+                onDeleted = { refreshVersion++; nav.popBackStack() }) }
+        }
+        composable(Routes.EDIT_CARD, arguments = listOf(navArgument("id") { type = NavType.StringType }, navArgument("cardId") { type = NavType.StringType })) { entry ->
+            val id = requireNotNull(entry.arguments?.getString("id"))
+            val cardId = requireNotNull(entry.arguments?.getString("cardId"))
+            NavigationPage { CardEditDestination(repository, id, cardId, onBack = { nav.popBackStack() }, onSaved = {
+                refreshVersion++; nav.popBackStack()
+            }) }
+        }
+        composable(Routes.EDIT, arguments = listOf(navArgument("id") { type = NavType.StringType })) { entry ->
+            val id = requireNotNull(entry.arguments?.getString("id"))
+            NavigationPage { TemplateEditDestination(repository, id, currentCollections,
+                onBack = { nav.popBackStack() }, onSaved = { refreshVersion++; nav.popBackStack() }) }
         }
     }
 }
@@ -117,8 +167,15 @@ private fun NavigationPage(content: @Composable () -> Unit) {
 }
 
 @Composable
-private fun CollectionDestination(repository: CollectionRepository, id: String, onBack: () -> Unit) {
-    val state by produceState<Result<CollectionSnapshot?>?>(null, repository, id) {
+private fun CollectionDestination(repository: CollectionRepository, id: String, collections: List<CollectionSummary>,
+    refreshVersion: Int, onBack: () -> Unit, onEdit: () -> Unit, onChanged: () -> Unit,
+    onAddCard: () -> Unit, onOpenCard: (String) -> Unit) {
+    // Owned by the collection destination, even while the snapshot is loading.
+    // NavHost restores both values when returning from card/template destinations.
+    var query by rememberSaveable(id) { mutableStateOf("") }
+    var searchExpanded by rememberSaveable(id) { mutableStateOf(false) }
+    val listState = rememberLazyListState()
+    val state by produceState<Result<CollectionSnapshot?>?>(null, repository, id, refreshVersion) {
         value = try { Result.success(repository.snapshot(id)) }
         catch (e: CancellationException) { throw e }
         catch (e: Exception) { Result.failure(e) }
@@ -128,7 +185,13 @@ private fun CollectionDestination(repository: CollectionRepository, id: String, 
     if (snapshot != null && !snapshot.collection.archived) {
         CollectionScreen(snapshot, onBack,
             onArchive = { repository.setCollectionArchived(id, true) },
-            onDelete = { repository.deleteCollection(id) }, onRemoved = onBack)
+            onDelete = { repository.deleteCollection(id) }, onRemoved = onBack,
+            collections = collections, onEdit = onEdit,
+            onRename = { repository.renameCollection(id, it) }, onRenamed = onChanged,
+            onAddCard = onAddCard, onOpenCard = onOpenCard,
+            query = query, onQueryChange = { query = it }, listState = listState,
+            searchExpanded = searchExpanded, onSearchExpandedChange = { searchExpanded = it },
+            onSort = { fieldId, reverse, status -> repository.updateSorting(id, fieldId, reverse, status) }, onSorted = onChanged)
     } else {
         Column(Modifier.fillMaxSize()) {
             ScreenTopBar(onBack = onBack)
@@ -136,6 +199,75 @@ private fun CollectionDestination(repository: CollectionRepository, id: String, 
                 if (result == null) CircularProgressIndicator()
                 else Text(stringResource(if (result.isFailure) R.string.database_read_error else R.string.collection_unavailable))
             }
+        }
+    }
+}
+
+@Composable
+private fun TemplateEditDestination(repository: CollectionRepository, id: String, collections: List<CollectionSummary>,
+    onBack: () -> Unit, onSaved: () -> Unit) {
+    // Freeze the snapshot throughout the edit. The repository checks it again atomically at save.
+    val state by produceState<Result<CollectionSnapshot?>?>(null, repository, id) {
+        value = try { Result.success(repository.snapshot(id)) }
+        catch (e: CancellationException) { throw e }
+        catch (e: Exception) { Result.failure(e) }
+    }
+    val result = state
+    val snapshot = result?.getOrNull()
+    if (snapshot != null && !snapshot.collection.archived) {
+        TemplateCreationScreen(collections, onBack = onBack,
+            onCreate = { draft -> repository.updateTemplate(snapshot, draft); id },
+            onRestore = { error("Collection restoration is not an edit operation") },
+            onSaved = { onSaved() }, editing = snapshot)
+    } else Column(Modifier.fillMaxSize()) {
+        ScreenTopBar(onBack = onBack)
+        Box(Modifier.weight(1f).fillMaxWidth().padding(22.dp), contentAlignment = Alignment.Center) {
+            if (result == null) CircularProgressIndicator()
+            else Text(stringResource(if (result.isFailure) R.string.database_read_error else R.string.collection_unavailable))
+        }
+    }
+}
+
+@Composable
+private fun CardViewDestination(repository: CollectionRepository, collectionId: String, cardId: String,
+    refreshVersion: Int, onBack: () -> Unit, onEdit: () -> Unit, onDeleted: () -> Unit) {
+    val result by produceState<Result<CollectionSnapshot?>?>(null, repository, collectionId, refreshVersion) {
+        value = try { Result.success(repository.snapshot(collectionId)) }
+        catch (e: CancellationException) { throw e }
+        catch (e: Exception) { Result.failure(e) }
+    }
+    val snapshot = result?.getOrNull()
+    val card = snapshot?.cards?.firstOrNull { it.id == cardId }
+    if (snapshot != null && !snapshot.collection.archived && card != null) {
+        CardViewScreen(snapshot, card, onBack, onEdit,
+            onDelete = { repository.deleteCard(cardId) }, onDeleted = onDeleted)
+    } else CardDestinationUnavailable(result, onBack)
+}
+
+@Composable
+private fun CardEditDestination(repository: CollectionRepository, collectionId: String, cardId: String?,
+    onBack: () -> Unit, onSaved: (String) -> Unit) {
+    val result by produceState<Result<CollectionSnapshot?>?>(null, repository, collectionId, cardId) {
+        value = try { Result.success(repository.snapshot(collectionId)) }
+        catch (e: CancellationException) { throw e }
+        catch (e: Exception) { Result.failure(e) }
+    }
+    val snapshot = result?.getOrNull()
+    if (snapshot != null && !snapshot.collection.archived && (cardId == null || snapshot.cards.any { it.id == cardId })) {
+        CardEditorScreen(snapshot, cardId, onBack, onSave = { name, values ->
+            if (cardId == null) repository.createCard(collectionId, name, values)
+            else { repository.updateCard(cardId, name, values); cardId }
+        }, onSaved = onSaved)
+    } else CardDestinationUnavailable(result, onBack)
+}
+
+@Composable
+private fun CardDestinationUnavailable(result: Result<CollectionSnapshot?>?, onBack: () -> Unit) {
+    Column(Modifier.fillMaxSize()) {
+        ScreenTopBar(onBack = onBack)
+        Box(Modifier.weight(1f).fillMaxWidth().padding(22.dp), contentAlignment = Alignment.Center) {
+            if (result == null) CircularProgressIndicator()
+            else Text(stringResource(if (result.isFailure) R.string.database_read_error else R.string.card_unavailable))
         }
     }
 }

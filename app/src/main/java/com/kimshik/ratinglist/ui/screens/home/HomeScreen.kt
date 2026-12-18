@@ -1,5 +1,6 @@
 package com.kimshik.ratinglist.ui.screens.home
 
+import com.kimshik.ratinglist.ui.components.RatingListDialogButton
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -19,7 +20,7 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.lazy.LazyColumn
+import com.kimshik.ratinglist.ui.components.RatingListLazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
@@ -29,7 +30,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -73,6 +73,9 @@ fun HomeScreen(
     Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))) {
         Surface(color = colors.bar, contentColor = colors.text) {
             Box(Modifier.fillMaxWidth().statusBarsPadding().height(64.dp)) {
+                Text(stringResource(R.string.app_name), modifier = Modifier.align(Alignment.CenterStart)
+                    .padding(start = 22.dp, end = 72.dp), style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.SemiBold)
                 Box(Modifier.align(Alignment.CenterEnd).padding(end = 16.dp)) {
                     IconButton(onClick = { menuOpen = true }, modifier = Modifier.size(48.dp)) {
                         MenuIcon(R.drawable.ic_more_vert, stringResource(R.string.home_menu))
@@ -116,7 +119,7 @@ fun HomeScreen(
                 )
             }
         } else {
-            LazyColumn(
+            RatingListLazyColumn(
                 modifier = Modifier.weight(1f).fillMaxWidth(),
                 contentPadding = PaddingValues(horizontal = 22.dp, vertical = 14.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp),
@@ -166,7 +169,7 @@ fun HomeScreen(
             onDismissRequest = { pendingCollection = false },
             title = { Text(stringResource(R.string.action_add_collection)) },
             text = { Text(stringResource(R.string.collection_pending)) },
-            confirmButton = { TextButton(onClick = { pendingCollection = false }) { Text(stringResource(R.string.action_close)) } },
+            confirmButton = { RatingListDialogButton(onClick = { pendingCollection = false }) { Text(stringResource(R.string.action_close)) } },
         )
     }
     if (backupOpen) {
@@ -175,7 +178,7 @@ fun HomeScreen(
             title = { Text(stringResource(R.string.action_import_export)) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    if (onImport == null || onExport == null) Text(stringResource(R.string.backup_pending))
+                    Text(stringResource(if (onImport == null || onExport == null) R.string.backup_pending else R.string.backup_description))
                     RatingListButton(
                         label = stringResource(R.string.action_import_profile),
                         enabled = onImport != null,
@@ -190,7 +193,7 @@ fun HomeScreen(
                     )
                 }
             },
-            confirmButton = { TextButton(onClick = { backupOpen = false }) { Text(stringResource(R.string.action_close)) } },
+            confirmButton = { RatingListDialogButton(onClick = { backupOpen = false }) { Text(stringResource(R.string.action_close)) } },
         )
     }
 }

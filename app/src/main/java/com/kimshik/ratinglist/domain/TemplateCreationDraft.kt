@@ -8,6 +8,7 @@ data class CreationField(
     val sortable: Boolean = true,
     val primary: Boolean = false,
     val ratingLabels: List<String> = CollectionRules.defaultRatings,
+    val ratingEdit: RatingScaleEdit? = null,
 ) {
     fun toFieldDraft() = FieldDraft(name, type, sortable, primary,
         if (type == FieldType.RATING) ratingLabels else emptyList())
@@ -17,9 +18,17 @@ data class TemplateCreationDraft(
     val name: String,
     val fields: List<CreationField>,
     val secondaryId: String? = null,
+    val removals: Map<String, FieldRemoval> = emptyMap(),
 ) {
     companion object {
-        fun initial(primaryName: String) = TemplateCreationDraft("", listOf(CreationField("primary", primaryName, primary = true)))
+        fun initial(primaryName: String, ratingName: String) = TemplateCreationDraft(
+            name = "",
+            fields = listOf(
+                CreationField("primary", primaryName, primary = true),
+                CreationField("default-rating", ratingName, type = FieldType.RATING, sortable = true),
+            ),
+            secondaryId = "default-rating",
+        )
     }
 
     fun replace(field: CreationField) = copy(fields = fields.map { if (it.id == field.id) field else it })
@@ -40,7 +49,7 @@ data class TemplateCreationDraft(
         .groupBy({ it.first }, { it.second }).values.filter { it.size > 1 }.flatten().toSet()
     fun isValid(): Boolean = nameKeyOrNull(name) != null && fields.firstOrNull()?.primary == true && fields.count { it.primary } == 1 &&
         fields.all { nameKeyOrNull(it.name) != null && (!it.primary || (it.type == FieldType.TEXT && it.sortable)) &&
-            (it.type != FieldType.RATING || validRatingLabels(it.ratingLabels)) } && duplicateFieldIds().isEmpty() &&
+            (it.type != FieldType.RATING || validRatingLabels(it.ratingEdit?.options?.map { o -> o.label } ?: it.ratingLabels)) } && duplicateFieldIds().isEmpty() &&
         (secondaryId == null || fields.any { it.id == secondaryId && !it.primary })
     fun secondaryIndex(): Int? = secondaryId?.let { id -> fields.indexOfFirst { it.id == id } }
 
@@ -50,6 +59,13 @@ data class TemplateCreationDraft(
         fields.forEach { f ->
             add(f.id); add(f.name); add(f.type.name); add(f.sortable.toString()); add(f.primary.toString())
             add(f.ratingLabels.size.toString()); addAll(f.ratingLabels)
+        }
+        add(removals.size.toString()); removals.forEach { (id, action) -> add(id); add(action.name) }
+        val edits = fields.filter { it.ratingEdit != null }
+        add(edits.size.toString()); edits.forEach { f ->
+            add(f.id); val edit = requireNotNull(f.ratingEdit)
+            add(edit.options.size.toString()); edit.options.forEach { add(it.id); add(it.label) }
+            add(edit.replacements.size.toString()); edit.replacements.forEach { (id, target) -> add(id); add(target.orEmpty()) }
         }
     }
 }
@@ -65,7 +81,14 @@ fun decodeCreationDraft(values: List<String>): TemplateCreationDraft {
     }
     // Older in-progress drafts permitted reordering the primary field. Normalize
     // only the restored draft, not any already persisted collection.
-    return TemplateCreationDraft(name, fields.sortedByDescending { it.primary }, secondary)
+    val removals = if (tokens.hasNext()) buildMap { repeat(tokens.next().toInt()) { put(tokens.next(), FieldRemoval.valueOf(tokens.next())) } } else emptyMap()
+    val edits = if (tokens.hasNext()) buildMap { repeat(tokens.next().toInt()) {
+        val id = tokens.next()
+        val options = List(tokens.next().toInt()) { RatingChoice(tokens.next(), tokens.next()) }
+        val replacements = buildMap { repeat(tokens.next().toInt()) { put(tokens.next(), tokens.next().ifEmpty { null }) } }
+        put(id, RatingScaleEdit(options, replacements))
+    } } else emptyMap()
+    return TemplateCreationDraft(name, fields.map { it.copy(ratingEdit = edits[it.id]) }.sortedByDescending { it.primary }, secondary, removals)
 }
 
 fun nameKeyOrNull(name: String): String? = try { CollectionRules.nameKey(name) } catch (_: IllegalArgumentException) { null }

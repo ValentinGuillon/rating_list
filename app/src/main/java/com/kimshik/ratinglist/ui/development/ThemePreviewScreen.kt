@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import com.kimshik.ratinglist.ui.components.scrollDirectionHints
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
@@ -35,12 +36,14 @@ import com.kimshik.ratinglist.ui.theme.RatingListTokens
 fun ThemePreviewScreen(darkTheme: Boolean, onToggleTheme: () -> Unit) {
     val colors = RatingListTokens.colors
     var primarySelected by rememberSaveable { mutableStateOf(false) }
+    val scrollState = rememberScrollState()
     Scaffold(containerColor = colors.background) { innerPadding ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
-                .verticalScroll(rememberScrollState())
+                .scrollDirectionHints(scrollState)
+                .verticalScroll(scrollState)
                 .padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {

@@ -1,0 +1,547 @@
+package com.kimshik.ratinglist.ui.screens.card
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import com.kimshik.ratinglist.ui.components.RatingListLazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.listSaver
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import com.kimshik.ratinglist.R
+import com.kimshik.ratinglist.data.local.*
+import com.kimshik.ratinglist.domain.*
+import com.kimshik.ratinglist.ui.components.*
+import com.kimshik.ratinglist.ui.theme.RatingListTokens
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
+import java.time.Year
+import java.time.Month
+import java.time.YearMonth
+import java.time.format.TextStyle
+
+private val CardDraftSaver = listSaver<Map<String, String>, String>(
+    save = { map -> map.entries.flatMap { listOf(it.key, it.value) } },
+    restore = { entries -> entries.chunked(2).associate { it[0] to it[1] } },
+)
+
+@Composable
+internal fun statusLabel(status: ItemStatus): String = stringResource(when (status) {
+    ItemStatus.CANCELED -> R.string.status_canceled
+    ItemStatus.COMPLETED -> R.string.status_completed
+    ItemStatus.ONGOING -> R.string.status_ongoing
+})
+
+/** Rating IDs are resolved through the current scale; other values use their typed display format. */
+@Composable
+fun cardValueDisplay(field: FieldEntity, raw: String, options: List<RatingOptionEntity>, multiline: Boolean = false): String {
+    if (raw.isBlank()) return ""
+    return when (FieldType.valueOf(field.type)) {
+        FieldType.RATING -> options.firstOrNull { it.id == raw && it.fieldId == field.id }?.label.orEmpty()
+        FieldType.STATUS -> statusLabel(ItemStatus.valueOf(raw))
+        FieldType.MONTH_YEAR -> (CardValueDraft.parse(FieldType.MONTH_YEAR, raw) as FieldValue.MonthYear).let {
+            "${monthLabel(it.month)} ${it.year}"
+        }
+        FieldType.YEARS -> CollectionRules.decodeYears(raw).joinToString(if (multiline) "\n" else ", ")
+        FieldType.DATE, FieldType.DATES -> PartialDate.decodeList(raw).map { partialDateLabel(it) }.joinToString(if (multiline) "\n" else "; ")
+        FieldType.PERIOD, FieldType.PERIODS -> PartialPeriod.decodeList(raw).map { partialPeriodLabel(it) }.joinToString(if (multiline) "\n" else "; ")
+        FieldType.YEAR_PERIOD -> raw.replace(":", "–")
+        else -> raw
+    }
+}
+
+@Composable
+private fun monthLabel(month: Int): String {
+    val locale = LocalResources.current.configuration.locales[0]
+    return Month.of(month).getDisplayName(TextStyle.FULL, locale).replaceFirstChar { it.titlecase(locale) }
+}
+
+@Composable
+private fun partialDateLabel(date: PartialDate): String {
+    val month = date.month ?: return date.year.toString()
+    val label = monthLabel(month)
+    val day = date.day ?: return "$label ${date.year}"
+    val locale = LocalResources.current.configuration.locales[0]
+    return if (locale.language == "fr") "$day $label ${date.year}" else "$label $day, ${date.year}"
+}
+
+@Composable
+private fun partialPeriodLabel(period: PartialPeriod): String =
+    "${partialDateLabel(period.first)} – ${partialDateLabel(period.latest)}"
+
+@Composable
+fun CardViewScreen(snapshot: CollectionSnapshot, card: CardEntity, onBack: () -> Unit,
+    onEdit: () -> Unit, onDelete: suspend () -> Unit, onDeleted: () -> Unit) {
+    val fields = remember(snapshot) { snapshot.activeFields() }
+    val values = remember(snapshot, card.id) { snapshot.cardDraft(card.id) }
+    val colors = RatingListTokens.colors
+    val scope = rememberCoroutineScope()
+    var menu by rememberSaveable { mutableStateOf(false) }
+    var confirmDelete by rememberSaveable { mutableStateOf(false) }
+    var busy by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf(false) }
+    BackHandler(enabled = busy) { }
+    Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))) {
+        ScreenTopBar(onBack = onBack, backEnabled = !busy) {
+            Box {
+                IconButton(onClick = { menu = true }, enabled = !busy) {
+                    Icon(painterResource(R.drawable.ic_more_vert), stringResource(R.string.card_menu))
+                }
+                DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                    DropdownMenuItem(text = { Text(stringResource(R.string.action_edit_card)) }, onClick = { menu = false; onEdit() })
+                    DropdownMenuItem(text = { Text(stringResource(R.string.action_delete_card)) }, onClick = { menu = false; confirmDelete = true })
+                }
+            }
+        }
+        RatingListLazyColumn(Modifier.weight(1f).fillMaxWidth().testTag("cardViewFields"), contentPadding = PaddingValues(22.dp, 20.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically)) {
+            items(fields, key = { it.id }) { field ->
+                val display = cardValueDisplay(field, values[field.id].orEmpty(), snapshot.ratingOptions, multiline = true)
+                Column(Modifier.fillMaxWidth().testTag("cardViewField-${field.id}"),
+                    horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                    Text(field.name, style = MaterialTheme.typography.bodyMedium, color = colors.text,
+                        textAlign = TextAlign.Center, modifier = Modifier.testTag("cardViewLabel-${field.id}"))
+                    RatingListCard(Modifier.fillMaxWidth().testTag("cardViewValue-${field.id}"), detail = true) {
+                        Text(display.ifBlank { "—" }, modifier = Modifier.fillMaxWidth(), style = MaterialTheme.typography.titleLarge,
+                            color = colors.text, textAlign = TextAlign.Center)
+                    }
+                }
+            }
+        }
+        Spacer(Modifier.navigationBarsPadding())
+    }
+    if (confirmDelete) AlertDialog(onDismissRequest = { confirmDelete = false },
+        title = { Text(stringResource(R.string.action_delete_permanently)) },
+        text = { Text(stringResource(R.string.delete_card_message, card.name)) },
+        confirmButton = { RatingListDialogButton(onClick = {
+            confirmDelete = false; busy = true
+            scope.launch {
+                try { onDelete(); onDeleted() }
+                catch (e: CancellationException) { throw e }
+                catch (_: Exception) { error = true }
+                finally { busy = false }
+            }
+        }) { Text(stringResource(R.string.action_delete_permanently), color = colors.duplicate) } },
+        dismissButton = { RatingListDialogButton(onClick = { confirmDelete = false }) { Text(stringResource(R.string.action_cancel)) } })
+    if (busy) CardSavingDialog()
+    if (error) CardSaveError { error = false }
+}
+
+@Composable
+fun CardEditorScreen(snapshot: CollectionSnapshot, cardId: String?, onBack: () -> Unit,
+    onSave: suspend (String, Map<String, FieldValue?>) -> String, onSaved: (String) -> Unit) {
+    val fields = remember(snapshot) { snapshot.activeFields() }
+    val primary = fields.single { it.isPrimary }
+    val initial = remember(snapshot, cardId) { snapshot.cardDraft(cardId) }
+    var draft by rememberSaveable(stateSaver = CardDraftSaver) { mutableStateOf(initial) }
+    var checked by rememberSaveable { mutableStateOf(false) }
+    var focusedId by remember { mutableStateOf<String?>(null) }
+    var checkedFields by rememberSaveable { mutableStateOf(arrayListOf<String>()) }
+    var requested by rememberSaveable { mutableStateOf(false) }
+    var discardDialog by rememberSaveable { mutableStateOf(false) }
+    var selectorId by rememberSaveable { mutableStateOf<String?>(null) }
+    var selectorMode by rememberSaveable { mutableStateOf("") }
+    var pendingMonthYear by rememberSaveable { mutableStateOf<Int?>(null) }
+    var pendingDateMonth by rememberSaveable { mutableStateOf<Int?>(null) }
+    var periodEndpoint by rememberSaveable { mutableStateOf("") }
+    var pendingPeriodStart by rememberSaveable { mutableStateOf<String?>(null) }
+    var busy by remember { mutableStateOf(false) }
+    var leaving by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    val focus = LocalFocusManager.current
+    val keyboard = LocalSoftwareKeyboardController.current
+    val density = LocalDensity.current
+    val ime = WindowInsets.ime
+    val regions = remember { TextInputRegions() }
+    val primaryRequester = remember { FocusRequester() }
+    val colors = RatingListTokens.colors
+    val choices = remember(snapshot) { snapshot.ratingOptions.groupBy { it.fieldId } }
+    val name = draft[primary.id].orEmpty()
+    val nameKey = nameKeyOrNull(name)
+    val duplicate = nameKey != null && snapshot.cards.any { it.id != cardId && it.nameKey == nameKey }
+    val invalidName = nameKey == null
+    val invalidFields = fields.filterNot { it.isPrimary }.filterNot { field ->
+        CardValueDraft.valid(FieldType.valueOf(field.type), draft[field.id].orEmpty(), choices[field.id].orEmpty().map { it.id }.toSet())
+    }.map { it.id }.toSet()
+    val showFeedback = !busy && !leaving && !discardDialog
+    val missingVisible = invalidName && checked && focusedId != primary.id
+    val visibleInvalid = invalidFields.filter { it in checkedFields && focusedId != it }.toSet()
+    val hasInvalid = invalidName || invalidFields.isNotEmpty()
+    val hasUncheckedError = (invalidName && !missingVisible) || invalidFields.any { it !in visibleInvalid }
+    val confirmEnabled = !busy && !leaving && !duplicate && (!hasInvalid || hasUncheckedError)
+    fun dismissInput() { focus.clearFocus(); keyboard?.hide() }
+    fun change(id: String, value: String) { draft = draft + (id to value) }
+    fun exit() { leaving = true; dismissInput(); onBack() }
+    fun cancel() {
+        if (busy || leaving) return
+        val changed = if (invalidName || invalidFields.isNotEmpty()) draft != initial else {
+            CollectionRules.name(name) != initial[primary.id] || fields.filterNot { it.isPrimary }.any {
+                val type = FieldType.valueOf(it.type)
+                CardValueDraft.parse(type, draft[it.id].orEmpty()) != CardValueDraft.parse(type, initial[it.id].orEmpty())
+            }
+        }
+        if (changed) { discardDialog = true; dismissInput() } else exit()
+    }
+    fun confirm() {
+        if (busy || leaving || duplicate) return
+        if (invalidName || invalidFields.isNotEmpty()) {
+            checked = true; checkedFields = ArrayList(fields.map { it.id }); dismissInput(); return
+        }
+        val changes = fields.filterNot { it.isPrimary }.mapNotNull { field ->
+            val type = FieldType.valueOf(field.type)
+            val value = CardValueDraft.parse(type, draft[field.id].orEmpty())
+            val before = CardValueDraft.parse(type, initial[field.id].orEmpty())
+            if (cardId == null) { if (value == null) null else field.id to value }
+            else if (value == before) null else field.id to value
+        }.toMap()
+        if (cardId != null && CollectionRules.name(name) == initial[primary.id] && changes.isEmpty()) { exit(); return }
+        busy = true; dismissInput()
+        scope.launch {
+            try { val id = onSave(name, changes); leaving = true; onSaved(id) }
+            catch (e: CancellationException) { throw e }
+            catch (_: Exception) { error = true }
+            finally { busy = false }
+        }
+    }
+    fun select(id: String, mode: String) {
+        dismissInput(); pendingMonthYear = null; pendingDateMonth = null; pendingPeriodStart = null
+        periodEndpoint = if (mode == "multiFirst") mode else ""
+        selectorMode = if (periodEndpoint.isNotEmpty()) "dateYear" else mode
+        selectorId = id
+    }
+    ClearFocusOnKeyboardDismiss(enabled = !busy && !leaving && selectorId == null && !discardDialog, focusSessionKey = focusedId)
+    BackHandler {
+        if (!busy && !leaving) {
+            if (ime.getBottom(density) > 0) dismissInput() else cancel()
+        }
+    }
+    Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
+        .imePadding().clearTextFocusOnOutsideTap(regions, !busy && !leaving && selectorId == null)) {
+        ScreenTopBar(onBack = ::cancel, backEnabled = !busy && !leaving)
+        RatingListLazyColumn(Modifier.weight(1f).fillMaxWidth(), contentPadding = PaddingValues(22.dp, 16.dp),
+            verticalArrangement = Arrangement.spacedBy(18.dp)) {
+            items(fields, key = { it.id }) { field ->
+                val type = FieldType.valueOf(field.type)
+                val raw = draft[field.id].orEmpty()
+                val fieldError = showFeedback && (if (field.isPrimary) duplicate || missingVisible else field.id in visibleInvalid)
+                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(field.name, style = MaterialTheme.typography.titleMedium, color = colors.text)
+                    when (type) {
+                        FieldType.TEXT, FieldType.LONG_TEXT, FieldType.NUMBER -> {
+                            val placeholder = if (type == FieldType.NUMBER) stringResource(R.string.type_number) else field.name
+                            OutlinedTextField(raw, { change(field.id, it) }, Modifier.fillMaxWidth()
+                                .then(if (field.isPrimary) Modifier.focusRequester(primaryRequester) else Modifier)
+                                .onFocusChanged { state ->
+                                    if (state.isFocused) focusedId = field.id
+                                    else if (focusedId == field.id) {
+                                        focusedId = null
+                                        if (field.isPrimary) checked = true
+                                        if (field.id !in checkedFields) checkedFields = ArrayList(checkedFields + field.id)
+                                    }
+                                }.textInputRegion(regions, field.id).testTag("cardInput-${field.id}"),
+                                enabled = !busy && !leaving, singleLine = type != FieldType.LONG_TEXT,
+                                minLines = if (type == FieldType.LONG_TEXT) 4 else 1,
+                                maxLines = if (type == FieldType.LONG_TEXT) 12 else 1,
+                                keyboardOptions = KeyboardOptions(keyboardType = if (type == FieldType.NUMBER) KeyboardType.Decimal else KeyboardType.Text),
+                                placeholder = { Text(placeholder, color = colors.muted, fontStyle = FontStyle.Italic) },
+                                isError = fieldError, shape = MaterialTheme.shapes.medium,
+                                colors = OutlinedTextFieldDefaults.colors(focusedContainerColor = colors.input,
+                                    unfocusedContainerColor = colors.input, errorContainerColor = colors.input,
+                                    focusedBorderColor = if (fieldError) colors.duplicate else colors.border,
+                                    unfocusedBorderColor = colors.border, errorBorderColor = colors.duplicate,
+                                    cursorColor = colors.text, errorCursorColor = colors.duplicate))
+                            if (field.isPrimary && cardId == null) LaunchedEffect(Unit) {
+                                if (!requested) { withFrameNanos { }; primaryRequester.requestFocus(); requested = true }
+                            }
+                        }
+                        FieldType.YEAR, FieldType.MONTH_YEAR, FieldType.RATING, FieldType.STATUS -> {
+                            val display = cardValueDisplay(field, raw, choices[field.id].orEmpty())
+                            SelectorValue(display, enabled = !busy && !leaving, onChoose = { select(field.id, "single") },
+                                onClear = if (raw.isNotEmpty()) ({ change(field.id, "") }) else null)
+                        }
+                        FieldType.YEARS -> {
+                            val years = CollectionRules.decodeYears(raw)
+                            years.forEach { year ->
+                                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Text(year.toString(), Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+                                    RatingListDialogButton(onClick = { change(field.id, CollectionRules.encodeYears(years - year)) }, enabled = !busy) {
+                                        Text(stringResource(R.string.action_remove_year))
+                                    }
+                                }
+                            }
+                            RatingListButton(stringResource(R.string.action_add_year), { select(field.id, "add") }, Modifier.fillMaxWidth(), enabled = !busy)
+                        }
+                        FieldType.DATE, FieldType.DATES -> {
+                            val dates = PartialDate.decodeList(raw)
+                            dates.forEach { date ->
+                                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Text(partialDateLabel(date), Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+                                    RatingListDialogButton(onClick = { change(field.id, PartialDate.encodeList(dates - date)) }, enabled = !busy) {
+                                        Text(stringResource(R.string.action_remove_date))
+                                    }
+                                }
+                            }
+                            RatingListButton(stringResource(R.string.action_add_date), { select(field.id, "add") }, Modifier.fillMaxWidth(), enabled = !busy)
+                        }
+                        FieldType.PERIOD, FieldType.PERIODS -> {
+                            val periods = PartialPeriod.decodeList(raw)
+                            periods.forEach { period ->
+                                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Text(partialPeriodLabel(period), Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+                                    RatingListDialogButton(onClick = { change(field.id, PartialPeriod.encodeList(periods - period)) }, enabled = !busy && !leaving) {
+                                        Text(stringResource(R.string.action_remove_period))
+                                    }
+                                }
+                            }
+                            RatingListButton(stringResource(R.string.action_add_period), { select(field.id, "multiFirst") }, Modifier.fillMaxWidth(), enabled = !busy && !leaving)
+                        }
+                        FieldType.YEAR_PERIOD -> {
+                            val (first, latest) = CardValueDraft.periodParts(raw)
+                            Text(stringResource(R.string.first_year), style = MaterialTheme.typography.bodySmall)
+                            SelectorValue(first?.toString().orEmpty(), !busy, { select(field.id, "first") }, null)
+                            Text(stringResource(R.string.latest_year), style = MaterialTheme.typography.bodySmall)
+                            SelectorValue(latest?.toString().orEmpty(), !busy, { select(field.id, "latest") }, null)
+                            if (raw.isNotEmpty()) RatingListDialogButton(onClick = { change(field.id, "") }, enabled = !busy) { Text(stringResource(R.string.action_clear_value)) }
+                            if (raw.isNotEmpty() && field.id in invalidFields && showFeedback) Text(stringResource(R.string.year_period_invalid), color = colors.duplicate)
+                        }
+                    }
+                    if (fieldError) Text(stringResource(when {
+                        field.isPrimary && duplicate -> R.string.card_name_duplicate
+                        field.isPrimary -> R.string.card_name_required
+                        type == FieldType.NUMBER -> R.string.number_invalid
+                        type == FieldType.PERIOD || type == FieldType.PERIODS -> R.string.period_invalid
+                        type == FieldType.YEAR_PERIOD -> R.string.year_period_invalid
+                        else -> R.string.card_value_invalid
+                    }), color = colors.duplicate, style = MaterialTheme.typography.bodySmall)
+                }
+            }
+        }
+        val anyVisibleError = duplicate || missingVisible || visibleInvalid.isNotEmpty()
+        if (showFeedback && anyVisibleError) Text(stringResource(when {
+            duplicate -> R.string.card_name_duplicate
+            missingVisible -> R.string.card_name_required
+            else -> R.string.card_value_invalid
+        }), modifier = Modifier.fillMaxWidth().padding(horizontal = 22.dp, vertical = 6.dp), color = colors.duplicate,
+            style = MaterialTheme.typography.bodySmall)
+        ScreenBottomBar {
+            // Cancel and Confirm own their focus dismissal, preventing validation flashes on exit.
+            RatingListButton(stringResource(R.string.action_cancel), ::cancel,
+                Modifier.weight(1f).focusPreservingRegion(regions, "cardCancel"), enabled = !busy && !leaving)
+            RatingListButton(stringResource(R.string.action_confirm), ::confirm,
+                Modifier.weight(1f).focusPreservingRegion(regions, "cardConfirm").testTag("confirmCard"), primary = true, enabled = confirmEnabled)
+        }
+    }
+    val selecting = fields.firstOrNull { it.id == selectorId }
+    if (selecting != null && !busy && !leaving) {
+        val raw = draft[selecting.id].orEmpty()
+        val type = FieldType.valueOf(selecting.type)
+        val close = { selectorId = null; pendingMonthYear = null; pendingDateMonth = null; pendingPeriodStart = null; periodEndpoint = "" }
+        when (type) {
+            FieldType.DATE, FieldType.DATES, FieldType.PERIOD, FieldType.PERIODS -> {
+                val isDate = type == FieldType.DATE || type == FieldType.DATES
+                val dates = if (isDate) PartialDate.decodeList(raw) else emptyList()
+                val periods = if (!isDate) PartialPeriod.decodeList(raw) else emptyList()
+                val multiStart = pendingPeriodStart?.let(PartialDate::decode)
+                val existing = if (periodEndpoint == "multiLatest") multiStart else null
+                val endpointTitle = when (periodEndpoint) {
+                    "multiFirst" -> stringResource(R.string.first_date)
+                    "multiLatest" -> stringResource(R.string.latest_date)
+                    else -> selecting.name
+                }
+                val year = pendingMonthYear
+                val month = pendingDateMonth
+                // For multi-period creation, the second endpoint cannot be impossible or duplicate.
+                // A year/month-only end covers its full calendar extent, without storing invented components.
+                fun allowed(date: PartialDate): Boolean {
+                    if (isDate) return date !in dates
+                    if (!isDate && periodEndpoint == "multiLatest") {
+                        val start = multiStart ?: return false
+                        return PartialPeriod.canEnd(start, date) && PartialPeriod(start, date) !in periods
+                    }
+                    return true
+                }
+                fun finish(date: PartialDate) {
+                    if (!allowed(date)) return
+                    when (type) {
+                        FieldType.DATE, FieldType.DATES -> change(selecting.id, PartialDate.encodeList(dates + date))
+                        FieldType.PERIOD, FieldType.PERIODS -> {
+                            if (periodEndpoint == "multiFirst") {
+                                pendingPeriodStart = date.encode()
+                                periodEndpoint = "multiLatest"
+                                pendingMonthYear = null; pendingDateMonth = null; selectorMode = "dateYear"
+                                return
+                            }
+                            val start = multiStart ?: return
+                            change(selecting.id, PartialPeriod.encodeList(periods + PartialPeriod(start, date)))
+                        }
+                        else -> return
+                    }
+                    if (selecting.id !in checkedFields) checkedFields = ArrayList(checkedFields + selecting.id)
+                    close()
+                }
+                when {
+                    selectorMode == "dateDay" && year != null && month != null -> {
+                        val entries = listOf("none" to stringResource(R.string.date_month_only)) +
+                            (1..YearMonth.of(year, month).lengthOfMonth()).map { it.toString() to it.toString() }
+                        val disabled = entries.mapNotNull { (id, _) ->
+                            if (!allowed(PartialDate(year, month, id.toIntOrNull()))) id else null
+                        }.toSet()
+                        ChoiceDialog(stringResource(R.string.select_day, partialDateLabel(PartialDate(year, month))), entries,
+                            existing?.takeIf { it.year == year && it.month == month }?.let { it.day?.toString() ?: "none" }.orEmpty(),
+                            onClose = close, onSelect = { finish(PartialDate(year, month, it.toIntOrNull())) }, disabled = disabled)
+                    }
+                    selectorMode == "dateMonth" && year != null -> {
+                        val entries = listOf("none" to stringResource(R.string.date_year_only)) +
+                            (1..12).map { it.toString() to monthLabel(it) }
+                        val disabled = entries.mapNotNull { (id, _) ->
+                            if (id == "none") { if (!allowed(PartialDate(year))) id else null }
+                            else if (!isDate && periodEndpoint == "multiLatest" && multiStart != null &&
+                                !PartialPeriod.canEnd(multiStart, PartialDate(year, id.toInt()))) id else null
+                        }.toSet()
+                        ChoiceDialog(stringResource(R.string.select_month_year, year), entries,
+                            existing?.takeIf { it.year == year }?.let { it.month?.toString() ?: "none" }.orEmpty(),
+                            onClose = close, onSelect = {
+                                if (it == "none") finish(PartialDate(year))
+                                else { pendingDateMonth = it.toInt(); selectorMode = "dateDay" }
+                            }, disabled = disabled)
+                    }
+                    else -> YearSelectorDialog(title = endpointTitle,
+                        selected = existing?.year ?: Year.now().value,
+                        minYear = if (periodEndpoint == "multiLatest") multiStart?.year ?: 1 else 1,
+                        maxYear = 9999, excluded = emptySet(), onClose = close, onSelect = {
+                            pendingMonthYear = it; selectorMode = "dateMonth"
+                        })
+                }
+            }
+            FieldType.MONTH_YEAR -> {
+                val existing = CardValueDraft.parse(type, raw) as? FieldValue.MonthYear
+                val pending = pendingMonthYear
+                if (selectorMode == "month" && pending != null) {
+                    val months = (1..12).map { it.toString() to monthLabel(it) }
+                    ChoiceDialog(stringResource(R.string.select_month_year, pending), months,
+                        existing?.takeIf { it.year == pending }?.month?.toString().orEmpty(), onClose = close,
+                        onSelect = { month -> change(selecting.id, CollectionRules.encodeMonthYear(pending, month.toInt())); close() })
+                } else {
+                    YearSelectorDialog(title = selecting.name, selected = existing?.year, minYear = 1, maxYear = 9999,
+                        excluded = emptySet(), onClose = close, onSelect = { year ->
+                            pendingMonthYear = year; selectorMode = "month"
+                        })
+                }
+            }
+            FieldType.YEAR, FieldType.YEARS, FieldType.YEAR_PERIOD -> {
+                val (first, latest) = CardValueDraft.periodParts(raw)
+                val used = if (type == FieldType.YEARS) CollectionRules.decodeYears(raw) else emptyList()
+                val selected = when (selectorMode) { "first" -> first; "latest" -> latest; "add" -> used.lastOrNull(); else -> raw.toIntOrNull() }
+                YearSelectorDialog(title = selecting.name, selected = selected,
+                    minYear = if (selectorMode == "latest") first ?: 1 else 1,
+                    maxYear = if (selectorMode == "first") latest ?: 9999 else 9999,
+                    excluded = used.toSet(), onClose = close, onSelect = { year ->
+                        change(selecting.id, when (type) {
+                            FieldType.YEARS -> CollectionRules.encodeYears(used + year)
+                            FieldType.YEAR_PERIOD -> if (selectorMode == "first") CardValueDraft.period(year, latest) else CardValueDraft.period(first, year)
+                            else -> year.toString()
+                        })
+                        if (selecting.id !in checkedFields) checkedFields = ArrayList(checkedFields + selecting.id)
+                        close()
+                    })
+            }
+            FieldType.RATING, FieldType.STATUS -> {
+                val entries = if (type == FieldType.RATING) choices[selecting.id].orEmpty().sortedBy { it.position }.map { it.id to it.label }
+                    else ItemStatus.entries.map { it.name to statusLabel(it) }
+                ChoiceDialog(selecting.name, entries, raw, onClose = close, onSelect = { change(selecting.id, it); close() })
+            }
+            else -> Unit
+        }
+    }
+    if (discardDialog) AlertDialog(onDismissRequest = { discardDialog = false }, title = { Text(stringResource(R.string.discard_title)) },
+        text = { Text(stringResource(R.string.discard_message)) }, confirmButton = {
+            RatingListDialogButton(onClick = { discardDialog = false; exit() }) { Text(stringResource(R.string.action_discard)) }
+        }, dismissButton = { RatingListDialogButton(onClick = { discardDialog = false }) { Text(stringResource(R.string.action_keep_editing)) } })
+    if (busy && !leaving) CardSavingDialog()
+    if (error) CardSaveError { error = false }
+}
+
+@Composable
+private fun SelectorValue(display: String, enabled: Boolean, onChoose: () -> Unit, onClear: (() -> Unit)?) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        RatingListButton(if (display.isBlank()) stringResource(R.string.action_select_value) else display, onChoose, Modifier.weight(1f), enabled = enabled)
+        if (onClear != null) RatingListDialogButton(onClick = onClear, enabled = enabled) { Text(stringResource(R.string.action_clear_value)) }
+    }
+}
+
+@Composable
+private fun ChoiceDialog(title: String, entries: List<Pair<String, String>>, selected: String,
+    onClose: () -> Unit, onSelect: (String) -> Unit, disabled: Set<String> = emptySet()) {
+    AlertDialog(onDismissRequest = onClose, title = { Text(title) }, text = {
+        RatingListLazyColumn(Modifier.fillMaxWidth().heightIn(max = 360.dp)) {
+            items(entries, key = { it.first }) { entry ->
+                ChoiceRow(entry.second, selected == entry.first, entry.first !in disabled) { onSelect(entry.first) }
+            }
+        }
+    }, confirmButton = { RatingListDialogButton(onClick = onClose) { Text(stringResource(R.string.action_cancel)) } })
+}
+
+@Composable
+private fun ChoiceRow(label: String, selected: Boolean, enabled: Boolean, onSelect: () -> Unit) {
+    val colors = RatingListTokens.colors
+    Row(Modifier.fillMaxWidth().clickable(enabled = enabled, onClick = onSelect).heightIn(min = 48.dp),
+        verticalAlignment = Alignment.CenterVertically) {
+        RadioButton(selected = selected, onClick = null, enabled = enabled,
+            colors = RadioButtonDefaults.colors(selectedColor = colors.dialogAction, unselectedColor = colors.muted))
+        Text(label, Modifier.padding(start = 12.dp).weight(1f), color = if (enabled) colors.text else colors.muted)
+    }
+}
+
+@Composable
+private fun YearSelectorDialog(title: String, selected: Int?, minYear: Int, maxYear: Int, excluded: Set<Int>,
+    onClose: () -> Unit, onSelect: (Int) -> Unit) {
+    val initialYear = (selected ?: Year.now().value).coerceIn(minYear, maxYear)
+    val list = rememberLazyListState(initialFirstVisibleItemIndex = maxYear - initialYear)
+    val scope = rememberCoroutineScope()
+    AlertDialog(onDismissRequest = onClose, title = { Text(title) }, text = {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                RatingListButton("+10", { scope.launch { list.scrollToItem((list.firstVisibleItemIndex - 10).coerceAtLeast(0)) } }, Modifier.weight(1f))
+                RatingListButton("−10", { scope.launch { list.scrollToItem((list.firstVisibleItemIndex + 10).coerceAtMost(maxYear - minYear)) } }, Modifier.weight(1f))
+            }
+            RatingListLazyColumn(Modifier.fillMaxWidth().heightIn(max = 300.dp), state = list) {
+                items(maxYear - minYear + 1, key = { maxYear - it }) { index ->
+                    val year = maxYear - index
+                    ChoiceRow(year.toString(), selected == year && year !in excluded, year !in excluded) { onSelect(year) }
+                }
+            }
+        }
+    }, confirmButton = { RatingListDialogButton(onClick = onClose) { Text(stringResource(R.string.action_cancel)) } })
+}
+
+@Composable
+private fun CardSavingDialog() = AlertDialog(onDismissRequest = {}, title = { Text(stringResource(R.string.saving)) },
+    text = { Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { CircularProgressIndicator() } }, confirmButton = {})
+
+@Composable
+private fun CardSaveError(onClose: () -> Unit) = AlertDialog(onDismissRequest = onClose,
+    title = { Text(stringResource(R.string.save_error_title)) }, text = { Text(stringResource(R.string.save_error_message)) },
+    confirmButton = { RatingListDialogButton(onClick = onClose) { Text(stringResource(R.string.action_close)) } })
