@@ -16,21 +16,23 @@ class CollectionRepository(private val db: RatingListDatabase) {
         CollectionSnapshot(collection, dao.fields(id), dao.cards(id), dao.values(id), dao.options(id))
     }
 
-    suspend fun createCollection(name: String, drafts: List<FieldDraft>): String = db.withTransaction {
+    suspend fun createCollection(name: String, drafts: List<FieldDraft>, secondaryFieldIndex: Int? = null): String = db.withTransaction {
         val primary = drafts.singleOrNull { it.isPrimary }
         require(primary != null && primary.type == FieldType.TEXT && primary.sortable) { "Exactly one sortable Text primary field required" }
+        require(drafts.firstOrNull()?.isPrimary == true) { "Primary field must be first" }
         require(drafts.map { Rules.nameKey(it.name) }.distinct().size == drafts.size) { "Duplicate field names" }
         val id = Rules.newId()
         val fields = drafts.mapIndexed { position, draft ->
             FieldEntity(Rules.newId(), id, Rules.name(draft.name), Rules.nameKey(draft.name), draft.type.name, position, draft.sortable, draft.isPrimary)
         }
+        require(secondaryFieldIndex == null || (secondaryFieldIndex in drafts.indices && !drafts[secondaryFieldIndex].isPrimary)) { "Invalid secondary field" }
         val options = drafts.zip(fields).flatMap { (draft, field) ->
             val labels = draft.ratingLabels
             require(if (draft.type == FieldType.RATING) labels.isNotEmpty() else labels.isEmpty()) { "Invalid rating scale" }
             require(labels.map(Rules::nameKey).distinct().size == labels.size) { "Duplicate rating labels" }
             labels.mapIndexed { index, label -> RatingOptionEntity(Rules.newId(), field.id, Rules.name(label), Rules.nameKey(label), index) }
         }
-        dao.insertCollection(CollectionEntity(id, Rules.name(name), Rules.nameKey(name), sortFieldId = fields.single { it.isPrimary }.id))
+        dao.insertCollection(CollectionEntity(id, Rules.name(name), Rules.nameKey(name), sortFieldId = fields.single { it.isPrimary }.id, secondaryFieldId = secondaryFieldIndex?.let { fields[it].id }))
         dao.insertFields(fields)
         if (options.isNotEmpty()) dao.insertOptions(options)
         id
@@ -99,6 +101,13 @@ class CollectionRepository(private val db: RatingListDatabase) {
 
     suspend fun deleteCollection(id: String) = db.withTransaction {
         requireNotNull(dao.collection(id)) { "Unknown collection" }
+        dao.deleteCollection(id)
+    }
+
+    /** The archive UI can never permanently delete a collection that has since been restored. */
+    suspend fun deleteArchivedCollection(id: String) = db.withTransaction {
+        val collection = requireNotNull(dao.collection(id)) { "Unknown collection" }
+        require(collection.archived) { "Collection is not archived" }
         dao.deleteCollection(id)
     }
 

@@ -15,7 +15,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.layout.padding
 import com.kimshik.ratinglist.data.local.CollectionRepository
 import com.kimshik.ratinglist.data.local.RatingListDatabase
-import com.kimshik.ratinglist.ui.screens.home.HomeCollection
+import com.kimshik.ratinglist.ui.navigation.RatingListNavigation
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.catch
 import androidx.compose.material3.Text
@@ -33,7 +33,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.core.view.WindowCompat
 import com.kimshik.ratinglist.data.preferences.PreferencesRepository
 import com.kimshik.ratinglist.ui.localization.RatingListLanguage
-import com.kimshik.ratinglist.ui.screens.home.HomeScreen
 import com.kimshik.ratinglist.ui.theme.RatingListTheme
 import java.io.IOException
 import kotlinx.coroutines.launch
@@ -46,7 +45,8 @@ class MainActivity : ComponentActivity() {
             window.isNavigationBarContrastEnforced = false
         }
         val repository = PreferencesRepository(applicationContext)
-        val collections = CollectionRepository(RatingListDatabase.get(applicationContext)).collections
+        val collectionRepository = CollectionRepository(RatingListDatabase.get(applicationContext))
+        val collections = collectionRepository.collections
             .map { Result.success(it) }
             .catch { emit(Result.failure(it)) }
         setContent {
@@ -78,9 +78,9 @@ class MainActivity : ComponentActivity() {
                                 }
                             } else {
                                 val rows = loaded.getOrThrow()
-                                HomeScreen(
-                                    collections = rows.filterNot { it.archived }.map { HomeCollection(it.id, it.name, it.cardCount) },
-                                    hasArchives = rows.any { it.archived },
+                                RatingListNavigation(
+                                    repository = collectionRepository,
+                                    collections = rows,
                                     darkTheme = darkTheme,
                                     preferencesAvailable = !current.readFailed,
                                     onToggleTheme = {

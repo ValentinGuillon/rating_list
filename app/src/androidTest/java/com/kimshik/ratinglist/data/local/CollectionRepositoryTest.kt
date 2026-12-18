@@ -88,4 +88,53 @@ class CollectionRepositoryTest {
         catch (_: IllegalArgumentException) { }
         assertFalse(repo.snapshot(id)!!.fields.single { it.isPrimary }.archived)
     }
+
+    @Test fun creationPersistsPreviewAndRestoresOriginalCollection() = runBlocking {
+        val rating = FieldDraft("Rating", FieldType.RATING, ratingLabels = listOf("Great", "Good", "Poor"))
+        val id = repo.createCollection("Anime", listOf(name, rating), secondaryFieldIndex = 1)
+        val before = repo.snapshot(id)!!
+        assertEquals(before.fields.last().id, before.collection.secondaryFieldId)
+        assertEquals(before.fields.first().id, before.collection.sortFieldId)
+        assertEquals(listOf("Great", "Good", "Poor"), before.ratingOptions.map { it.label })
+        val cardId = repo.createCard(id, "Title", mapOf(before.fields.last().id to FieldValue.Rating(before.ratingOptions.first().id)))
+        val saved = repo.snapshot(id)!!
+        repo.setCollectionArchived(id, true)
+        assertTrue(repo.snapshot(id)!!.collection.archived)
+        repo.setCollectionArchived(id, false)
+        assertEquals(saved, repo.snapshot(id))
+        assertEquals(cardId, repo.snapshot(id)!!.cards.single().id)
+        try {
+            repo.createCollection("Invalid preview", listOf(name), secondaryFieldIndex = 0)
+            fail("Primary field accepted as secondary")
+        } catch (_: IllegalArgumentException) { }
+        try {
+            repo.createCollection("Invalid primary position", listOf(rating, name))
+            fail("Primary field accepted outside first position")
+        } catch (_: IllegalArgumentException) { }
+        assertEquals(listOf(id), repo.collections.first().map { it.id })
+    }
+
+    @Test fun archivedDeletionIsScopedAndReleasesName() = runBlocking {
+        val id = repo.createCollection("Anime", listOf(name, FieldDraft("Rating", FieldType.RATING)))
+        val other = repo.createCollection("Films", listOf(name))
+        val snapshot = repo.snapshot(id)!!
+        val rating = snapshot.fields.single { it.type == "RATING" }
+        val cardId = repo.createCard(id, "Title", mapOf(rating.id to FieldValue.Rating(snapshot.ratingOptions.first().id)))
+        try {
+            repo.deleteArchivedCollection(id)
+            fail("Active collection deleted by archived-only action")
+        } catch (_: IllegalArgumentException) { }
+        assertNotNull(repo.snapshot(id))
+        repo.setCollectionArchived(id, true)
+        repo.deleteArchivedCollection(id)
+        assertNull(repo.snapshot(id))
+        assertNull(db.collectionDao().card(cardId))
+        assertTrue(db.collectionDao().fields(id).isEmpty())
+        assertTrue(db.collectionDao().values(id).isEmpty())
+        assertTrue(db.collectionDao().options(id).isEmpty())
+        assertNotNull(repo.snapshot(other))
+        val recreated = repo.createCollection("anime", listOf(name))
+        assertNotEquals(id, recreated)
+    }
+
 }

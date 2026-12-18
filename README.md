@@ -21,7 +21,7 @@ The Gradle wrapper and version catalog are checked in. Do not independently upgr
 
 ## Current milestone
 
-Preferences and Home shell. The app opens an empty Home screen with a three-dot menu, persistent theme and English/French language switching. Collection creation and backup operations are explicitly pending; no sample data is saved. Room and the template editor are the next milestones.
+Navigation and initial collection creation (increment 04). Home reads the Room database. Create a collection with a staged template, define field types and rating scales, and select an optional secondary preview field. Confirm saves the collection and opens its browser; Cancel preserves the database. Collections can be archived, restored or permanently deleted after confirmation. Existing template editing, card creation, search, sorting and profile backup remain pending. No demonstration data is inserted.
 
 ## Project documentation
 
