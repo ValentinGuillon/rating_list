@@ -47,7 +47,8 @@ class RatingScaleInteractionTest {
             }
             val focused = compose.onNode(isFocused() and hasSetTextAction())
             assertTrue(seen.add(focused.fetchSemanticsNode().config[SemanticsProperties.TestTag]))
-            focused.performTextInput("New $index").assertIsFocused()
+            focused.performTextInput("New $index")
+            focused.assertIsFocused()
         }
         compose.onNodeWithTag("confirmRatingScale").performClick()
         compose.runOnIdle {

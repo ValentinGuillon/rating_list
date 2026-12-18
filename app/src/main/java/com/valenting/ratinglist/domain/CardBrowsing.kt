@@ -3,9 +3,15 @@ package com.valenting.ratinglist.domain
 import java.text.Normalizer
 import java.util.Locale
 
+private val combiningMarks = Regex("\\p{M}+")
+
 /** Search ignores case and diacritics; names/values themselves are never changed. */
-fun browseTextKey(text: String): String = Normalizer.normalize(text.lowercase(Locale.ROOT), Normalizer.Form.NFD)
-    .replace(Regex("\\p{M}+"), "")
+fun browseTextKey(text: String): String {
+    val lower = text.lowercase(Locale.ROOT)
+    // ASCII contains no combining marks and is already in NFD form.
+    if (lower.all { it.code < 128 }) return lower
+    return Normalizer.normalize(lower, Normalizer.Form.NFD).replace(combiningMarks, "")
+}
 
 data class BrowsableCard(val id: String, val primary: String, val value: FieldValue?)
 

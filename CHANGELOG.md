@@ -1,5 +1,11 @@
 # Changelog
 
+## Pre-release review 25
+
+- Review the complete committed pre-release archive; retain the database schema and dependency versions.
+- Cache the Unicode combining-mark search regex and skip unnecessary normalization of ASCII strings. Preserve existing search and sorting semantics.
+- Exclude release signing credentials and build artifacts from Git. Record verification results and remaining device/release checks in `PRE_RELEASE_REVIEW.md`.
+
 ## Fading scroll edges 24
 
 - Replace directional chevrons with passive 24 dp fading edges, only in directions with more content. Reveal the actual underlying surface using an isolated alpha mask. Remove the chevron gutter from dialogs.

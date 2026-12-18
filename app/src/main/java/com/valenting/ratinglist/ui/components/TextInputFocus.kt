@@ -54,11 +54,17 @@ fun Modifier.textInputRegion(regions: TextInputRegions, id: String): Modifier =
  * or using an explicitly registered focus-transfer control.
  * Use at the root of each form (including dialog forms).
  */
-fun Modifier.clearTextFocusOnOutsideTap(regions: TextInputRegions, enabled: Boolean = true): Modifier = composed {
+fun Modifier.clearTextFocusOnOutsideTap(
+    regions: TextInputRegions, enabled: Boolean = true, onDismiss: (() -> Unit)? = null,
+): Modifier = composed {
     val focus = LocalFocusManager.current
     val keyboard = LocalSoftwareKeyboardController.current
     val active = rememberUpdatedState(enabled)
-    val dismiss = rememberUpdatedState<() -> Unit>({ focus.clearFocus(); keyboard?.hide() })
+    val defaultDismiss: () -> Unit = {
+        focus.clearFocus()
+        keyboard?.hide()
+    }
+    val dismiss = rememberUpdatedState(onDismiss ?: defaultDismiss)
     onGloballyPositioned { regions.root = it }.pointerInput(regions) {
         awaitEachGesture {
             val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)

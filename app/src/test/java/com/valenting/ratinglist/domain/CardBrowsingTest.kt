@@ -18,6 +18,16 @@ class CardBrowsingTest {
         assertEquals(3, order(cards, query = "  ").size)
     }
 
+    @Test fun normalizationMatchesOriginalForAsciiAndUnicode() {
+        val inputs = listOf("", "HELLO 123!", "Été", "E\u0301te\u0301", "İstanbul", "Straße", "東京",
+            "🎬", "Ångström", "\u0301", "  A/B\nC  ", "Œuvre", "ΜΑΪΟΣ")
+        inputs.forEach { input ->
+            val expected = java.text.Normalizer.normalize(input.lowercase(java.util.Locale.ROOT), java.text.Normalizer.Form.NFD)
+                .replace(Regex("\\p{M}+"), "")
+            assertEquals(expected, browseTextKey(input))
+        }
+    }
+
     @Test fun numericSortIsPreciseAndMissingValuesAreHidden() {
         val cards = listOf(card("Zulu", FieldValue.Number(BigDecimal("2.0000000000000000001"))),
             card("Bravo", FieldValue.Number(BigDecimal("2"))), card("Alpha", FieldValue.Number(BigDecimal("2.00"))),

@@ -16,3 +16,13 @@ local.properties
 
 # Personal portable backups (keep them outside the repository).
 RatingList-*.json
+
+# Release signing credentials and binaries must never be committed.
+*.jks
+*.keystore
+*.p12
+*.pfx
+keystore.properties
+signing.properties
+*.apk
+*.aab

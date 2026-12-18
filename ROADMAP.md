@@ -16,7 +16,7 @@
 | 11 | Archive/recovery | Collection archive/recovery tested by user; field archive/recovery/deletion now staged in editor, testing pending |
 | 12 | Validation and unsaved change protection | Template validation tested; card validation and discard implemented, device validation pending |
 | 13 | Versioned profile import/export | Implemented in increment 19; device validation pending |
-| 14 | Testing and bug fixes | Continuous; final checks planned |
+| 14 | Testing and bug fixes | Pre-release source review and standalone tests complete; full Android test suite and release build pending |
 | 15 | Signed APK generation | Planned |
 | 16 | Convert and import existing TXT lists | Planned |
 
@@ -25,3 +25,5 @@ Increment 15 adds card creation, viewing, editing, permanent deletion and all fi
 Increment 23 adds shared directional scroll hints for screens, archives, editors, selectors and the profile replacement dialog. Device validation pending.
 
 Increment 24 replaces the directional chevrons with conditional fading edges, including selector dialogs; device validation pending.
+
+Increment 25: pre-release review of the complete committed project, search normalization optimization and Git signing-file safeguards. See `PRE_RELEASE_REVIEW.md`. No schema or dependency changes.

@@ -43,7 +43,9 @@ import com.valenting.ratinglist.ui.components.focusPreservingRegion
 import com.valenting.ratinglist.ui.components.textInputRegion
 import com.valenting.ratinglist.ui.theme.RatingListTokens
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.collectLatest
 
@@ -142,6 +144,8 @@ fun TemplateCreationScreen(
         pendingFocusId == null && focusReadyId == null, focusSessionKey = feedback.focusedId)
 
     fun clearTextFocus() {
+        pendingFocusId = null
+        focusReadyId = null
         focus.clearFocus()
         keyboard?.hide()
     }
@@ -149,8 +153,10 @@ fun TemplateCreationScreen(
         feedback = feedback.focusChanged(id, focused)
     }
 
-    // Lazy rows may not exist yet. Wait for the new list layout, scroll to the field,
-    // then request focus from its own attached text input.
+    // The Add action schedules the scroll with the draft insertion. Wait for the
+    // actual keyed row to be laid out, not merely for the item count to change.
+    // Avoid a suspending scrollToItem here: competing IME relocation can cancel
+    // that scroll and leave the focus handoff unfinished.
     LaunchedEffect(pendingFocusId, draft.fields.size, archivedDuplicate?.id) {
         val id = pendingFocusId ?: return@LaunchedEffect
         val index = draft.fields.indexOfFirst { it.id == id }
@@ -159,10 +165,21 @@ fun TemplateCreationScreen(
             focusReadyId = null
             return@LaunchedEffect
         }
-        snapshotFlow { listState.layoutInfo.totalItemsCount }.first { it == draft.fields.size + 2 }
-        listState.scrollToItem(index + 2)
-        focusReadyId = id
-        pendingFocusId = null
+        val visible = withTimeoutOrNull(2_000) {
+            snapshotFlow { listState.layoutInfo.visibleItemsInfo.any { it.key == id } }.first { it }
+        } == true
+        if (pendingFocusId == id) {
+            focusReadyId = if (visible) id else null
+            pendingFocusId = null
+        }
+    }
+
+    // If the target row is recycled before its own effect can complete, the
+    // handoff must still expire rather than disabling keyboard dismissal forever.
+    LaunchedEffect(focusReadyId) {
+        val id = focusReadyId ?: return@LaunchedEffect
+        delay(2_000)
+        if (focusReadyId == id) focusReadyId = null
     }
 
     fun moveField(id: String, delta: Int) {
@@ -241,7 +258,8 @@ fun TemplateCreationScreen(
         if (ime.getBottom(density) > 0) clearTextFocus() else requestBack()
     }
     Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)).imePadding()
-        .clearTextFocusOnOutsideTap(regions, enabled = controlsEnabled && !discardDialog && !restoreDialog && !fieldDialogOpen)) {
+        .clearTextFocusOnOutsideTap(regions, enabled = controlsEnabled && !discardDialog && !restoreDialog && !fieldDialogOpen,
+            onDismiss = ::clearTextFocus)) {
         ScreenTopBar(onBack = ::requestBack, backEnabled = controlsEnabled)
         RatingListLazyColumn(Modifier.weight(1f).fillMaxWidth().testTag("templateFields"), state = listState,
             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
@@ -295,6 +313,7 @@ fun TemplateCreationScreen(
                         showMissing = revealFeedback && checkedMissing.any { it.id == field.id },
                         listState = listState, regions = regions, onNameFocusChanged = { nameFocusChanged(field.id, it) },
                         requestNameFocus = focusReadyId == field.id,
+                        relocateFocusedControls = pendingFocusId == null && (focusReadyId == null || focusReadyId == field.id),
                         onNameFocusHandled = { if (focusReadyId == field.id) focusReadyId = null },
                         onChange = { changed ->
                             // Implicit recovery retains its saved type and scale only while its name matches.
@@ -324,6 +343,9 @@ fun TemplateCreationScreen(
                         pendingFocusId = next.fields.last().id
                         focusReadyId = null
                         draft = next
+                        // Apply the target index in the same remeasure as the new row.
+                        // The collection name and secondary preview occupy two items.
+                        listState.requestScrollToItem(next.fields.lastIndex + 2)
                     }, modifier = Modifier.weight(1f)
                         .testTag("addField").focusPreservingRegion(regions, ADD_FIELD_FOCUS_REGION))
                 }
@@ -448,7 +470,7 @@ private fun CreationFieldRow(field: CreationField, index: Int, count: Int, dupli
     enabled: Boolean, showMissing: Boolean, listState: LazyListState,
     stored: StoredTemplateField? = null, recovering: Boolean = false, typeLocked: Boolean = false, showRecovery: Boolean = false,
     regions: TextInputRegions, onNameFocusChanged: (Boolean) -> Unit,
-    requestNameFocus: Boolean, onNameFocusHandled: () -> Unit,
+    requestNameFocus: Boolean, relocateFocusedControls: Boolean, onNameFocusHandled: () -> Unit,
     onChange: (CreationField) -> Unit, onMove: (Int) -> Unit, onRemove: () -> Unit) {
     val colors = RatingListTokens.colors
     var ratingDialog by rememberSaveable { mutableStateOf(false) }
@@ -458,8 +480,8 @@ private fun CreationFieldRow(field: CreationField, index: Int, count: Int, dupli
     var controlsHeight by remember(field.id) { mutableIntStateOf(0) }
     // React to the actual scroll viewport, including IME animation and validation bars.
     // Do not observe scroll offsets: the user remains free to scroll while editing.
-    LaunchedEffect(nameFocused, listState, controlsRequester) {
-        if (nameFocused) {
+    LaunchedEffect(nameFocused, relocateFocusedControls, listState, controlsRequester) {
+        if (nameFocused && relocateFocusedControls) {
             snapshotFlow { listState.layoutInfo.viewportSize.height to controlsHeight }
                 .collectLatest { (viewportHeight, groupHeight) ->
                     // On very small screens, leave the native text-input relocation in charge.
@@ -472,14 +494,27 @@ private fun CreationFieldRow(field: CreationField, index: Int, count: Int, dupli
     }
     val keyboard = LocalSoftwareKeyboardController.current
     val focus = LocalFocusManager.current
-    LaunchedEffect(requestNameFocus) {
-        if (requestNameFocus && enabled) {
+    val ime = WindowInsets.ime
+    val density = LocalDensity.current
+    LaunchedEffect(requestNameFocus, enabled) {
+        if (!requestNameFocus || !enabled) return@LaunchedEffect
+        // The lazy row may have just been attached while the previous input's
+        // relocation or focus exit is still being processed. Verify the actual
+        // focus callback, retrying on a bounded number of frames if necessary.
+        repeat(8) {
             withFrameNanos { }
-            // The focused OutlinedTextField starts its own IME session. Do not
-            // issue a second show request or hide the previous session explicitly.
-            nameFocus.requestFocus()
-            onNameFocusHandled()
+            if (!nameFocused) nameFocus.requestFocus()
+            if (nameFocused) {
+                // Normally the existing keyboard remains open. If the lazy-list
+                // handoff did close it, request it once for the new focused input.
+                if (ime.getBottom(density) == 0) keyboard?.show()
+                onNameFocusHandled()
+                return@LaunchedEffect
+            }
         }
+        // Do not leave keyboard-dismiss observation disabled indefinitely if
+        // the platform declines focus (for example during a window transition).
+        onNameFocusHandled()
     }
     Surface(color = colors.input, shape = MaterialTheme.shapes.large, contentColor = colors.text) {
         Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
