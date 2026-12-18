@@ -22,7 +22,7 @@
     <string name="action_archives">Archives</string>
     <string name="home_empty">No collections yet.</string>
     <string name="action_close">Close</string>
-    <string name="collection_pending">Collection creation will be available once the database and template editor are implemented.</string>
+    <string name="collection_pending">Collection creation will be available when the template editor is implemented.</string>
     <string name="backup_pending">Profile backup is not available yet.</string>
     <string name="action_import_profile">Import profile</string>
     <string name="action_export_profile">Export profile</string>
@@ -33,4 +33,5 @@
         <item quantity="one">%d card</item>
         <item quantity="other">%d cards</item>
     </plurals>
+    <string name="database_read_error">Could not open your collection database. Restart the app to try again. No data has been erased.</string>
 </resources>
