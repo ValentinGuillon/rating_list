@@ -1,0 +1,36 @@
+<resources>
+    <string name="app_name">Rating List</string>
+    <string name="light_mode">Mode clair</string>
+    <string name="dark_mode">Mode sombre</string>
+    <string name="dev_theme_preview">Aperçu du thème</string>
+    <string name="dev_preview_notice">Écran de développement temporaire. Les données de démonstration ne sont pas enregistrées.</string>
+    <string name="dev_navigation_bar">Couleur de la barre de navigation</string>
+    <string name="dev_collection">Anime</string>
+    <string name="dev_card_count">327 fiches</string>
+    <string name="dev_card_name">Exemple de fiche</string>
+    <string name="dev_input_surface">Fond du champ de saisie</string>
+    <string name="dev_duplicate">Indicateur de nom en double</string>
+    <string name="dev_archive">Indicateur de nom archivé</string>
+    <string name="dev_standard">Action standard</string>
+    <string name="dev_primary">Action principale</string>
+    <string name="dev_primary_selected">Action principale sélectionnée</string>
+    <string name="dev_standard_selected">Action standard sélectionnée</string>
+    <string name="home_menu">Menu principal</string>
+    <string name="action_language">EN / FR</string>
+    <string name="action_import_export">Importer / Exporter</string>
+    <string name="action_add_collection">+ Collection</string>
+    <string name="action_archives">Archives</string>
+    <string name="home_empty">Aucune collection pour le moment.</string>
+    <string name="action_close">Fermer</string>
+    <string name="collection_pending">La création de collections sera disponible après la mise en place de la base de données et de l’éditeur de modèles.</string>
+    <string name="backup_pending">La sauvegarde du profil n’est pas encore disponible.</string>
+    <string name="action_import_profile">Importer le profil</string>
+    <string name="action_export_profile">Exporter le profil</string>
+    <string name="settings_error_title">Erreur de paramètres</string>
+    <string name="settings_write_error">Impossible d’enregistrer votre préférence. Réessayez.</string>
+    <string name="settings_read_error">Impossible de charger les préférences. Nouvelle tentative…</string>
+    <plurals name="card_count">
+        <item quantity="one">%d fiche</item>
+        <item quantity="other">%d fiches</item>
+    </plurals>
+</resources>

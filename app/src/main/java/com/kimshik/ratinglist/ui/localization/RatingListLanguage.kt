@@ -1,0 +1,26 @@
+package com.kimshik.ratinglist.ui.localization
+
+import android.content.res.Configuration
+import android.os.LocaleList
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
+import com.kimshik.ratinglist.data.preferences.AppLanguage
+import java.util.Locale
+
+/** Change Compose string/plural resources without recreating the Activity or mutating user data. */
+@Composable
+fun RatingListLanguage(language: AppLanguage, content: @Composable () -> Unit) {
+    val context = LocalContext.current
+    val configuration = LocalConfiguration.current
+    val resources = remember(context, configuration, language) {
+        val localized = Configuration(configuration).apply {
+            setLocales(LocaleList(Locale.forLanguageTag(language.tag)))
+        }
+        context.createConfigurationContext(localized).resources
+    }
+    CompositionLocalProvider(LocalResources provides resources, content = content)
+}

@@ -21,7 +21,7 @@ The Gradle wrapper and version catalog are checked in. Do not independently upgr
 
 ## Current milestone
 
-Initial theme foundation. The app opens a temporary colour preview, not the finished Home screen. The examples are not saved and the temporary theme toggle is not a permanent preference. No database or collection-management functionality is implemented yet.
+Preferences and Home shell. The app opens an empty Home screen with a three-dot menu, persistent theme and English/French language switching. Collection creation and backup operations are explicitly pending; no sample data is saved. Room and the template editor are the next milestones.
 
 ## Project documentation
 

@@ -55,7 +55,7 @@ Use stack navigation: Home -> Collection -> Card View -> Edit Card. Back returns
 
 ## Language, appearance and profile
 
-Home has an untitled top bar with one overflow (vertical dots) action at the upper right. Its menu contains the alternative Dark/Light mode with moon/sun icon, EN/FR with globe icon, and Import/Export with transfer icon. Theme and language actions apply immediately, close the menu and preserve the current data and screen. Preferences persist. App labels are English/French; user-entered names, custom rating labels and values are not translated.
+Home has an untitled top bar with one overflow (vertical dots) action at the upper right. Its menu contains the alternative Dark/Light mode with moon/sun icon, EN/FR with globe icon, and Import/Export with transfer icon. Theme and language actions apply immediately, close the menu and preserve the current data and screen. Preferences persist independently. Initial default: English and system theme until the first manual theme choice. App labels are English/French; user-entered names, custom rating labels and values are not translated.
 
 Export includes all collections, templates, cards, archived content, rating scales and preferences in one versioned backup. Import validates a selected backup, asks for confirmation, and offers a backup of the current profile before replacement. The exact merge/replace policy and format migration rules remain to be finalized before implementation. Existing TXT lists will be converted separately, with ambiguous legacy entries reviewed; raw TXT parsing is not a required in-app feature.
 

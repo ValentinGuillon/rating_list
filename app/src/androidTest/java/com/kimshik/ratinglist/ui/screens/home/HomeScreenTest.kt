@@ -1,0 +1,54 @@
+package com.kimshik.ratinglist.ui.screens.home
+
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.kimshik.ratinglist.data.preferences.AppLanguage
+import com.kimshik.ratinglist.ui.localization.RatingListLanguage
+import com.kimshik.ratinglist.ui.theme.RatingListTheme
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+
+@RunWith(AndroidJUnit4::class)
+class HomeScreenTest {
+    @get:Rule val compose = createComposeRule()
+
+    @Test fun menuTogglesLanguageAndThemeIndependently() {
+        compose.setContent {
+            var dark by remember { mutableStateOf(false) }
+            var language by remember { mutableStateOf(AppLanguage.ENGLISH) }
+            RatingListTheme(darkTheme = dark) {
+                RatingListLanguage(language) {
+                    HomeScreen(
+                        darkTheme = dark,
+                        onToggleTheme = { dark = !dark },
+                        onToggleLanguage = { language = language.other() },
+                        collections = listOf(HomeCollection("1", "Steins;Gate", 2)),
+                    )
+                }
+            }
+        }
+        compose.onNodeWithText("Archives").assertDoesNotExist()
+        compose.onNodeWithText("2 cards").assertExists()
+        compose.onNodeWithContentDescription("Home menu").performClick()
+        compose.onNodeWithText("Dark mode").performClick()
+        compose.onNodeWithContentDescription("Home menu").performClick()
+        compose.onNodeWithText("Light mode").assertExists()
+        compose.onNodeWithText("EN / FR").performClick()
+        compose.onNodeWithText("Steins;Gate").assertExists()
+        compose.onNodeWithText("2 fiches").assertExists()
+        compose.onNodeWithContentDescription("Menu principal").performClick()
+        compose.onNodeWithText("Mode clair").assertExists()
+        compose.onNodeWithText("Importer / Exporter").performClick()
+        compose.onNodeWithText("Importer le profil").assertIsNotEnabled()
+        compose.onNodeWithText("Exporter le profil").assertIsNotEnabled()
+    }
+}
