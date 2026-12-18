@@ -1,0 +1,86 @@
+package com.valenting.ratinglist.domain
+
+import java.math.BigDecimal
+import org.junit.Assert.*
+import org.junit.Test
+
+class CardBrowsingTest {
+    private fun card(name: String, value: FieldValue?) = BrowsableCard(name, name, value)
+    private fun order(cards: List<BrowsableCard>, reverse: Boolean = false, query: String = "",
+        ratings: Map<String, Int> = emptyMap(), status: ItemStatus? = null) =
+        CardBrowsing.ordered(cards, query, reverse, ratings, status).map { it.primary }
+
+    @Test fun searchIgnoresCaseAndAccentsAndOnlyMatchesPrimary() {
+        val cards = listOf(card("Été", FieldValue.Text("winter")), card("Hiver", FieldValue.Text("été")),
+            card("été indien", FieldValue.Text("summer")))
+        assertEquals(listOf("Été", "été indien"), order(cards, query = " ETE ", reverse = true))
+        assertEquals(emptyList<String>(), order(cards, query = "winter"))
+        assertEquals(3, order(cards, query = "  ").size)
+    }
+
+    @Test fun numericSortIsPreciseAndMissingValuesAreHidden() {
+        val cards = listOf(card("Zulu", FieldValue.Number(BigDecimal("2.0000000000000000001"))),
+            card("Bravo", FieldValue.Number(BigDecimal("2"))), card("Alpha", FieldValue.Number(BigDecimal("2.00"))),
+            card("Missing", null), card("Ten", FieldValue.Number(BigDecimal("10"))), card("Negative", FieldValue.Number(BigDecimal("-1.5"))))
+        assertEquals(listOf("Negative", "Alpha", "Bravo", "Zulu", "Ten"), order(cards))
+        assertEquals(listOf("Ten", "Zulu", "Alpha", "Bravo", "Negative"), order(cards, true))
+    }
+
+    @Test fun yearsAndPeriodsUseOnlyFirstYearWithPrimaryTiebreaker() {
+        val years = listOf(card("Zulu", FieldValue.Years(listOf(2001, 2004))), card("Alpha", FieldValue.Years(listOf(2001, 2025))),
+            card("Later", FieldValue.Years(listOf(2002))), card("Empty", null))
+        assertEquals(listOf("Alpha", "Zulu", "Later"), order(years))
+        assertEquals(listOf("Later", "Alpha", "Zulu"), order(years, true))
+        val periods = listOf(card("Zulu", FieldValue.YearPeriod(2001, 2004)), card("Alpha", FieldValue.YearPeriod(2001, 2025)),
+            card("Later", FieldValue.YearPeriod(2002, 2002)), card("Empty", null))
+        assertEquals(order(years), order(periods))
+        assertEquals(order(years, true), order(periods, true))
+        val singles = listOf(card("B", FieldValue.Year(2020)), card("A", FieldValue.Year(2020)), card("C", FieldValue.Year(2019)))
+        assertEquals(listOf("C", "A", "B"), order(singles))
+    }
+
+    @Test fun monthYearUsesYearThenMonthThenPrimary() {
+        val cards = listOf(card("Early", FieldValue.MonthYear(2023, 12)), card("Zulu", FieldValue.MonthYear(2024, 1)),
+            card("Alpha", FieldValue.MonthYear(2024, 1)), card("Late", FieldValue.MonthYear(2024, 2)), card("None", null))
+        assertEquals(listOf("Early", "Alpha", "Zulu", "Late"), order(cards))
+        assertEquals(listOf("Late", "Alpha", "Zulu", "Early"), order(cards, true))
+    }
+
+    @Test fun ratingsUseScalePositionsNotLabelsAndStatusHasFixedOrder() {
+        val rating = listOf(card("Best", FieldValue.Rating("x")), card("Worst", FieldValue.Rating("y")),
+            card("Missing", null), card("Also best", FieldValue.Rating("x")))
+        val ranks = mapOf("x" to 0, "y" to 1)
+        assertEquals(listOf("Also best", "Best", "Worst"), order(rating, ratings = ranks))
+        assertEquals(listOf("Worst", "Also best", "Best"), order(rating, true, ratings = ranks))
+        val statuses = listOf(card("B", FieldValue.Status(ItemStatus.ONGOING)), card("C", FieldValue.Status(ItemStatus.CANCELED)),
+            card("A", FieldValue.Status(ItemStatus.COMPLETED)), card("None", null))
+        assertEquals(listOf("C", "A", "B"), order(statuses))
+        assertEquals(listOf("B", "A", "C"), order(statuses, true))
+    }
+
+    @Test fun textAndPrimarySortAreAlphabeticalAndTieBreakersStayAscending() {
+        val cards = listOf(card("Zulu", FieldValue.Text("éclair")), card("Alpha", FieldValue.Text("ECLAIR")),
+            card("Bravo", FieldValue.Text("Apple")), card("None", FieldValue.Text("  ")))
+        assertEquals(listOf("Bravo", "Alpha", "Zulu"), order(cards))
+        assertEquals(listOf("Alpha", "Zulu", "Bravo"), order(cards, true))
+        val primary = cards.map { it.copy(value = FieldValue.Text(it.primary)) }
+        assertEquals(listOf("Alpha", "Bravo", "None", "Zulu"), order(primary))
+        assertEquals(listOf("Zulu", "None", "Bravo", "Alpha"), order(primary, true))
+    }
+
+    @Test fun statusFiltersCombineWithSearchAndExcludeMissingValues() {
+        val cards = listOf(card("Zulu", FieldValue.Status(ItemStatus.ONGOING)),
+            card("Été", FieldValue.Status(ItemStatus.ONGOING)), card("Alpha", FieldValue.Status(ItemStatus.COMPLETED)),
+            card("Bravo", FieldValue.Status(ItemStatus.CANCELED)), card("None", null))
+        assertEquals(listOf("Été", "Zulu"), order(cards, status = ItemStatus.ONGOING))
+        assertEquals(listOf("Été", "Zulu"), order(cards, reverse = true, status = ItemStatus.ONGOING))
+        assertEquals(listOf("Été"), order(cards, query = "ETE", status = ItemStatus.ONGOING))
+        assertEquals(listOf("Alpha"), order(cards, status = ItemStatus.COMPLETED))
+        assertEquals(listOf("Bravo"), order(cards, status = ItemStatus.CANCELED))
+        assertEquals(emptyList<String>(), order(cards, query = "None", status = ItemStatus.ONGOING))
+        assertEquals(5, order(cards.map { it.copy(value = FieldValue.Text(it.primary)) }).size)
+        assertEquals(emptyList<String>(), order(listOf(card("Missing", null))))
+        assertEquals(emptyList<String>(), order(listOf(card("Unknown rating", FieldValue.Rating("x")))))
+    }
+
+}

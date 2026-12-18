@@ -6,13 +6,13 @@ plugins {
 }
 
 android {
-    namespace = "com.kimshik.ratinglist"
+    namespace = "com.valenting.ratinglist"
     compileSdk {
         version = release(37)
     }
 
     defaultConfig {
-        applicationId = "com.kimshik.ratinglist"
+        applicationId = "com.valenting.ratinglist"
         minSdk = 26
         targetSdk = 37
         versionCode = 1

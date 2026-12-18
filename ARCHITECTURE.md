@@ -12,7 +12,7 @@
 | Minimum SDK | 26 |
 | Java source/target compatibility | 11 |
 | Gradle daemon toolchain | 25 |
-| Package | `com.kimshik.ratinglist` |
+| Package | `com.valenting.ratinglist` |
 
 The initial project built and ran on the user's phone. Keep its known-working build configuration unchanged until a milestone specifically requires additional dependencies. The versions above describe the supplied files, not a recommendation to upgrade.
 
@@ -21,7 +21,7 @@ The initial project built and ran on the user's phone. Keep its known-working bu
 One application module initially. Use Kotlin and Jetpack Compose, Material 3, a local Room database, ViewModels and StateFlow, Navigation Compose, DataStore for global preferences, and Android’s built-in JSON API for versioned profile backups. Preferences DataStore 1.1.7 is now installed (conservative stable release); Room 2.8.5 and KSP 2.3.16 are added in increment 03; Navigation Compose 2.9.7 is added in increment 04; full ViewModel integration remains planned. Profile backup uses the platform JSON API instead of a new serialization dependency.
 
 ```text
-com.kimshik.ratinglist/
+com.valenting.ratinglist/
   MainActivity.kt                  Activity, preference collection and root theme/language
   ui/
     theme/                        Semantic colour palette, Material theme and typography

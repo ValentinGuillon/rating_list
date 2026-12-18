@@ -2,8 +2,8 @@
 
 An offline-first Android application for maintaining customizable personal collections of films, series, anime, games, or any other items.
 
-Developer: **kimshik**  
-Application ID: `com.kimshik.ratinglist`  
+Developer: **valenting**  
+Application ID: `com.valenting.ratinglist`  
 Minimum Android version: Android 8.0 (API 26)
 
 ## Build and run

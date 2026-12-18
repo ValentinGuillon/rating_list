@@ -1,0 +1,58 @@
+package com.valenting.ratinglist.domain
+
+import java.math.BigDecimal
+
+/** Raw editable strings can hold incomplete input. Only parsed values reach Room. */
+object CardValueDraft {
+    fun parse(type: FieldType, raw: String): FieldValue? {
+        if (raw.isBlank()) return null
+        return when (type) {
+            FieldType.TEXT -> FieldValue.Text(raw.also { require('\n' !in it && '\r' !in it) })
+            FieldType.LONG_TEXT -> FieldValue.Text(raw)
+            FieldType.NUMBER -> {
+                val number = raw.trim().replace(',', '.')
+                require(number.matches(Regex("[+-]?(?:[0-9]+(?:\\.[0-9]*)?|\\.[0-9]+)")))
+                FieldValue.Number(BigDecimal(CollectionRules.number(BigDecimal(number))))
+            }
+            FieldType.YEAR -> FieldValue.Year(CollectionRules.year(raw.toInt()))
+            FieldType.MONTH_YEAR -> {
+                require(raw.matches(Regex("[0-9]{4}-[0-9]{2}")))
+                val year = raw.substringBefore('-').toInt()
+                val month = raw.substringAfter('-').toInt()
+                require(CollectionRules.encodeMonthYear(year, month) == raw)
+                FieldValue.MonthYear(year, month)
+            }
+            FieldType.YEARS -> FieldValue.Years(CollectionRules.decodeYears(raw))
+            FieldType.DATE, FieldType.DATES -> FieldValue.Dates(PartialDate.decodeList(raw))
+            FieldType.PERIOD, FieldType.PERIODS -> FieldValue.Periods(PartialPeriod.decodeList(raw))
+            FieldType.YEAR_PERIOD -> {
+                val parts = raw.split(':')
+                require(parts.size == 2)
+                val first = CollectionRules.year(parts[0].toInt())
+                val latest = CollectionRules.year(parts[1].toInt())
+                require(latest >= first)
+                FieldValue.YearPeriod(first, latest)
+            }
+            FieldType.RATING -> FieldValue.Rating(raw)
+            FieldType.STATUS -> FieldValue.Status(ItemStatus.valueOf(raw))
+        }
+    }
+
+    fun defaultValue(type: FieldType, currentYear: Int): String = when (type) {
+        FieldType.YEAR_PERIOD -> CollectionRules.year(currentYear).let { period(it, it) }
+        else -> ""
+    }
+
+    fun period(first: Int?, latest: Int?): String = if (first == null && latest == null) "" else "${first ?: ""}:${latest ?: ""}"
+    fun periodParts(raw: String): Pair<Int?, Int?> = raw.substringBefore(':').toIntOrNull() to raw.substringAfter(':', "").toIntOrNull()
+    // A single period draft may have a missing endpoint or temporarily reversed endpoints.
+    fun partialPeriod(first: PartialDate?, latest: PartialDate?): String =
+        if (first == null && latest == null) "" else "${first?.encode().orEmpty()}:${latest?.encode().orEmpty()}"
+    fun partialPeriodParts(raw: String): Pair<PartialDate?, PartialDate?> =
+        raw.substringBefore(':').takeIf { it.isNotEmpty() }?.let(PartialDate::decode) to
+            raw.substringAfter(':', "").takeIf { it.isNotEmpty() }?.let(PartialDate::decode)
+    fun valid(type: FieldType, raw: String, allowedRatings: Set<String> = emptySet()): Boolean = try {
+        val value = parse(type, raw)
+        value !is FieldValue.Rating || value.optionId in allowedRatings
+    } catch (_: IllegalArgumentException) { false }
+}
