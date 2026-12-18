@@ -1,3 +1,18 @@
 <resources>
     <string name="app_name">Rating List</string>
+    <string name="light_mode">Light mode</string>
+    <string name="dark_mode">Dark mode</string>
+    <string name="dev_theme_preview">Theme preview</string>
+    <string name="dev_preview_notice">Temporary development screen. Sample data is not saved.</string>
+    <string name="dev_navigation_bar">Navigation bar colour</string>
+    <string name="dev_collection">Anime</string>
+    <string name="dev_card_count">327 cards</string>
+    <string name="dev_card_name">Example card</string>
+    <string name="dev_input_surface">Input background</string>
+    <string name="dev_duplicate">Duplicate name indicator</string>
+    <string name="dev_archive">Archived name indicator</string>
+    <string name="dev_standard">Standard action</string>
+    <string name="dev_primary">Primary action</string>
+    <string name="dev_primary_selected">Primary action selected</string>
+    <string name="dev_standard_selected">Standard action selected</string>
 </resources>

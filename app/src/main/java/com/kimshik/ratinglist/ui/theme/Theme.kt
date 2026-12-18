@@ -1,58 +1,85 @@
 package com.kimshik.ratinglist.ui.theme
 
-import android.app.Activity
-import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Shapes
 import androidx.compose.material3.darkColorScheme
-import androidx.compose.material3.dynamicDarkColorScheme
-import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
 
-private val DarkColorScheme = darkColorScheme(
-    primary = Purple80,
-    secondary = PurpleGrey80,
-    tertiary = Pink80
+private val LocalRatingListColors = staticCompositionLocalOf { LightRatingListColors }
+
+object RatingListTokens {
+    val colors: RatingListColors
+        @Composable
+        @ReadOnlyComposable
+        get() = LocalRatingListColors.current
+}
+
+private fun materialColors(colors: RatingListColors, dark: Boolean) =
+    (if (dark) darkColorScheme() else lightColorScheme()).copy(
+        primary = colors.primary,
+        onPrimary = colors.onPrimary,
+        primaryContainer = colors.card,
+        onPrimaryContainer = colors.text,
+        secondary = colors.secondary,
+        onSecondary = colors.onPrimary,
+        secondaryContainer = colors.standardButton,
+        onSecondaryContainer = colors.text,
+        tertiary = colors.secondary,
+        onTertiary = colors.onPrimary,
+        tertiaryContainer = colors.input,
+        onTertiaryContainer = colors.text,
+        background = colors.background,
+        onBackground = colors.text,
+        surface = colors.background,
+        onSurface = colors.text,
+        surfaceVariant = colors.input,
+        onSurfaceVariant = colors.text,
+        surfaceContainerLowest = colors.background,
+        surfaceContainerLow = colors.input,
+        surfaceContainer = colors.bar,
+        surfaceContainerHigh = colors.bar,
+        surfaceContainerHighest = colors.standardButton,
+        surfaceDim = colors.background,
+        surfaceBright = colors.input,
+        outline = colors.border,
+        outlineVariant = colors.border,
+        error = colors.duplicate,
+        onError = if (dark) colors.onPrimary else Color.White,
+        errorContainer = colors.input,
+        onErrorContainer = colors.duplicate,
+        inverseSurface = if (dark) LightRatingListColors.background else DarkRatingListColors.background,
+        inverseOnSurface = if (dark) LightRatingListColors.text else DarkRatingListColors.text,
+        inversePrimary = if (dark) LightRatingListColors.text else DarkRatingListColors.primary,
+        surfaceTint = colors.primary,
+    )
+
+private val RatingListShapes = Shapes(
+    small = RoundedCornerShape(10.dp),
+    medium = RoundedCornerShape(14.dp),
+    large = RoundedCornerShape(18.dp),
 )
 
-private val LightColorScheme = lightColorScheme(
-    primary = Purple40,
-    secondary = PurpleGrey40,
-    tertiary = Pink40
-
-    /* Other default colors to override
-    background = Color(0xFFFFFBFE),
-    surface = Color(0xFFFFFBFE),
-    onPrimary = Color.White,
-    onSecondary = Color.White,
-    onTertiary = Color.White,
-    onBackground = Color(0xFF1C1B1F),
-    onSurface = Color(0xFF1C1B1F),
-    */
-)
-
+/** Dynamic system colours are deliberately not used: the approved palette is fixed. */
 @Composable
 fun RatingListTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
-    // Dynamic color is available on Android 12+
-    dynamicColor: Boolean = true,
-    content: @Composable () -> Unit
+    content: @Composable () -> Unit,
 ) {
-    val colorScheme = when {
-        dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
-            val context = LocalContext.current
-            if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
-        }
-
-        darkTheme -> DarkColorScheme
-        else -> LightColorScheme
+    val colors = if (darkTheme) DarkRatingListColors else LightRatingListColors
+    CompositionLocalProvider(LocalRatingListColors provides colors) {
+        MaterialTheme(
+            colorScheme = materialColors(colors, darkTheme),
+            typography = Typography,
+            shapes = RatingListShapes,
+            content = content,
+        )
     }
-
-    MaterialTheme(
-        colorScheme = colorScheme,
-        typography = Typography,
-        content = content
-    )
 }
