@@ -1,6 +1,9 @@
 package com.valenting.ratinglist.ui.components
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -20,19 +23,36 @@ fun RatingListButton(
     primary: Boolean = false,
     enabled: Boolean = true,
     destructive: Boolean = false,
+    contentPadding: PaddingValues = ButtonDefaults.ContentPadding,
 ) {
+    RatingListActionButton(onClick, modifier, primary, enabled, destructive, contentPadding) {
+        Text(text = label)
+    }
+}
+
+/** A standard action button with a fixed, accessible 48 dp square footprint. */
+@Composable
+fun RatingListSquareButton(onClick: () -> Unit, modifier: Modifier = Modifier,
+    enabled: Boolean = true, content: @Composable RowScope.() -> Unit) {
+    RatingListActionButton(onClick, modifier.size(48.dp), false, enabled, false, PaddingValues(0.dp), content)
+}
+
+@Composable
+private fun RatingListActionButton(onClick: () -> Unit, modifier: Modifier, primary: Boolean,
+    enabled: Boolean, destructive: Boolean, contentPadding: PaddingValues,
+    content: @Composable RowScope.() -> Unit) {
     val colors = RatingListTokens.colors
     Button(
         onClick = onClick,
         modifier = modifier.defaultMinSize(minHeight = 48.dp),
         enabled = enabled,
+        contentPadding = contentPadding,
         shape = MaterialTheme.shapes.medium,
         colors = ButtonDefaults.buttonColors(
             containerColor = if (destructive) colors.duplicate else if (primary) colors.primary else colors.standardButton,
             contentColor = if (destructive) colors.onDestructive else if (primary) colors.onPrimary else colors.text,
         ),
         border = if (!primary && !destructive && enabled) BorderStroke(1.dp, colors.border) else null,
-    ) {
-        Text(text = label)
-    }
+        content = content,
+    )
 }

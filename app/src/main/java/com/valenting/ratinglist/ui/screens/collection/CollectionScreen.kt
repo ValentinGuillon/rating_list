@@ -20,6 +20,7 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
@@ -27,6 +28,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.valenting.ratinglist.R
 import com.valenting.ratinglist.data.local.CollectionSnapshot
 import com.valenting.ratinglist.data.local.CollectionSummary
@@ -38,6 +40,9 @@ import com.valenting.ratinglist.data.local.rawValue
 import com.valenting.ratinglist.data.local.FieldEntity
 import com.valenting.ratinglist.domain.FieldType
 import com.valenting.ratinglist.domain.ItemStatus
+import com.valenting.ratinglist.domain.isReverseSortMode
+import com.valenting.ratinglist.domain.sortDescendingForMode
+import com.valenting.ratinglist.domain.sortOrderIsDescending
 import com.valenting.ratinglist.ui.screens.card.cardValueDisplay
 import com.valenting.ratinglist.ui.screens.card.statusLabel
 import com.valenting.ratinglist.ui.components.*
@@ -59,6 +64,8 @@ fun CollectionScreen(snapshot: CollectionSnapshot, onBack: () -> Unit,
     var removeDialog by rememberSaveable { mutableStateOf(false) }
     var renameDialog by rememberSaveable { mutableStateOf(false) }
     var deleteDialog by rememberSaveable { mutableStateOf(false) }
+    // A sort preference write must not switch the entire screen to disabled styling.
+    // Keep destructive-operation busy state separate from the short sort write lock.
     var busy by remember { mutableStateOf(false) }
     var sortSaving by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf(false) }
@@ -73,6 +80,8 @@ fun CollectionScreen(snapshot: CollectionSnapshot, onBack: () -> Unit,
     val pending = pendingSort
     val sort = fields.firstOrNull { it.id == pending?.first && it.sortable } ?: storedSort
     val descending = pending?.second ?: storedDescending
+    val sortType = FieldType.valueOf(sort.type)
+    val reverseMode = sortType.isReverseSortMode(descending)
     val status = if (pending != null) pending.third else storedStatus
     LaunchedEffect(storedSort.id, storedDescending, storedStatus, pendingSort) {
         if (pendingSort == Triple(storedSort.id, storedDescending, storedStatus)) pendingSort = null
@@ -102,11 +111,15 @@ fun CollectionScreen(snapshot: CollectionSnapshot, onBack: () -> Unit,
         onQueryChange(text)
         listState.requestScrollToItem(0)
     }
-    fun open(cardId: String) { dismissInput(); onOpenCard(cardId) }
+    fun operationsLocked() = busy || sortSaving
+    fun open(cardId: String) {
+        if (operationsLocked()) return
+        dismissInput()
+        onOpenCard(cardId)
+    }
     fun saveSort(id: String, reverse: Boolean, filter: ItemStatus?) {
         sortDialog = false
-        if (busy || (id == sort.id && reverse == descending && filter == status)) return
-        busy = true
+        if (operationsLocked() || (id == sort.id && reverse == descending && filter == status)) return
         sortSaving = true
         scope.launch {
             try {
@@ -116,11 +129,11 @@ fun CollectionScreen(snapshot: CollectionSnapshot, onBack: () -> Unit,
                 onSorted()
             } catch (e: CancellationException) { throw e }
             catch (_: Exception) { error = true }
-            finally { busy = false; sortSaving = false }
+            finally { sortSaving = false }
         }
     }
     fun remove(archive: Boolean) {
-        if (busy) return
+        if (operationsLocked()) return
         busy = true
         scope.launch {
             try {
@@ -131,24 +144,39 @@ fun CollectionScreen(snapshot: CollectionSnapshot, onBack: () -> Unit,
             finally { busy = false }
         }
     }
-    BackHandler(enabled = busy) { }
+    // Navigation and additional writes still wait for the in-flight preference save.
+    // The enabled appearance of unrelated controls does not change during that write.
+    BackHandler(enabled = busy || sortSaving) { }
     Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
         .imePadding().clearTextFocusOnOutsideTap(regions)) {
-        ScreenTopBar(title = snapshot.collection.name, onBack = { dismissInput(); onBack() }, backEnabled = !busy) {
+        ScreenTopBar(title = snapshot.collection.name, onBack = {
+            if (!operationsLocked()) { dismissInput(); onBack() }
+        }, backEnabled = !busy) {
             Box {
-                IconButton(onClick = { dismissInput(); menu = true }, enabled = !busy) {
+                IconButton(onClick = {
+                    if (!operationsLocked()) { dismissInput(); menu = true }
+                }, enabled = !busy) {
                     Icon(painterResource(R.drawable.ic_more_vert), stringResource(R.string.collection_menu))
                 }
                 DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                    DropdownMenuItem(text = { Text(stringResource(R.string.action_edit_template)) }, onClick = { menu = false; onEdit() })
-                    DropdownMenuItem(text = { Text(stringResource(R.string.action_rename_collection)) }, onClick = { menu = false; renameDialog = true })
-                    DropdownMenuItem(text = { Text(stringResource(R.string.action_remove_collection)) }, onClick = { menu = false; removeDialog = true })
+                    DropdownMenuItem(text = { Text(stringResource(R.string.action_edit_template)) }, onClick = {
+                        menu = false
+                        if (!operationsLocked()) { onEdit() }
+                    })
+                    DropdownMenuItem(text = { Text(stringResource(R.string.action_rename_collection)) }, onClick = {
+                        menu = false
+                        if (!operationsLocked()) { renameDialog = true }
+                    })
+                    DropdownMenuItem(text = { Text(stringResource(R.string.action_remove_collection)) }, onClick = {
+                        menu = false
+                        if (!operationsLocked()) { removeDialog = true }
+                    })
                 }
             }
         }
         Surface(color = colors.bar, contentColor = colors.text) {
             Column(Modifier.fillMaxWidth().padding(horizontal = 22.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp),
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp),
                     verticalAlignment = Alignment.CenterVertically) {
                     IconButton(onClick = {
                         if (searchExpanded) {
@@ -166,11 +194,29 @@ fun CollectionScreen(snapshot: CollectionSnapshot, onBack: () -> Unit,
                             stringResource(if (searchExpanded) R.string.search_close else R.string.search_hint))
                     }
                     val sortName = if (status == null) sort.name else "${sort.name}: ${statusLabel(status)}"
-                    RatingListButton(stringResource(R.string.sort_label, sortName) + if (descending) " ↓" else " ↑",
-                        { dismissInput(); sortDialog = true }, Modifier.weight(1.3f).testTag("sortCards"), enabled = !busy)
-                    RatingListButton(stringResource(R.string.action_random), {
+                    RatingListButton(stringResource(R.string.sort_label, sortName),
+                        { if (!operationsLocked()) { dismissInput(); sortDialog = true } },
+                        Modifier.weight(1f).testTag("sortCards"), enabled = !busy,
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp))
+                    val orderDescending = sortType.sortOrderIsDescending(descending)
+                    val directionDescription = stringResource(if (orderDescending) R.string.sort_reverse else R.string.sort_forward)
+                    val modeDescription = stringResource(if (reverseMode) R.string.sort_mode_reverse else R.string.sort_mode_default)
+                    RatingListSquareButton(onClick = {
+                        if (!operationsLocked()) { dismissInput(); saveSort(sort.id, !descending, status) }
+                    },
+                        modifier = Modifier.testTag("sortDirection").semantics {
+                            contentDescription = directionDescription
+                            stateDescription = modeDescription
+                        }, enabled = !busy) {
+                        Text(if (orderDescending) "↑" else "↓",
+                            style = MaterialTheme.typography.titleLarge.copy(fontSize = 26.sp, lineHeight = 32.sp),
+                            maxLines = 1)
+                    }
+                    RatingListSquareButton(onClick = {
                         visibleCards.randomOrNull()?.let { open(it.id) }
-                    }, Modifier.weight(1f).testTag("randomCard"), enabled = !busy && visibleCards.isNotEmpty())
+                    }, modifier = Modifier.testTag("randomCard"), enabled = !busy && visibleCards.isNotEmpty()) {
+                        Icon(painterResource(R.drawable.ic_shuffle), stringResource(R.string.action_random))
+                    }
                 }
                 if (searchExpanded) OutlinedTextField(query, ::changeQuery, Modifier.fillMaxWidth().testTag("searchCards")
                     .focusRequester(searchFocus).textInputRegion(regions, "collection-search"), enabled = !busy, singleLine = true,
@@ -224,10 +270,12 @@ fun CollectionScreen(snapshot: CollectionSnapshot, onBack: () -> Unit,
             }
         }
         ScreenBottomBar {
-            RatingListButton(stringResource(R.string.action_add_card), { dismissInput(); onAddCard() }, Modifier.weight(1f), enabled = !busy)
+            RatingListButton(stringResource(R.string.action_add_card), {
+                if (!operationsLocked()) { dismissInput(); onAddCard() }
+            }, Modifier.weight(1f), enabled = !busy)
         }
     }
-    if (sortDialog) CollectionSortDialog(fields.filter { it.sortable }, sort.id, descending, status,
+    if (sortDialog) CollectionSortDialog(fields.filter { it.sortable }, sort.id, reverseMode, status,
         onClose = { sortDialog = false }, onSelect = ::saveSort)
     if (renameDialog) RenameCollectionDialog(snapshot.collection.id, snapshot.collection.name, collections,
         onClose = { renameDialog = false }, onRename = onRename, onRenamed = { renameDialog = false; onRenamed() })
@@ -244,12 +292,12 @@ fun CollectionScreen(snapshot: CollectionSnapshot, onBack: () -> Unit,
         confirmButton = { RatingListDialogButton(onClick = { deleteDialog = false; remove(false) }) { Text(stringResource(R.string.action_delete_permanently), color = colors.duplicate) } },
         dismissButton = { RatingListDialogButton(onClick = { deleteDialog = false }) { Text(stringResource(R.string.action_cancel)) } })
     if (error) SaveErrorDialog { error = false }
-    if (busy && !sortSaving) AlertDialog(onDismissRequest = {}, title = { Text(stringResource(R.string.saving)) },
+    if (busy) AlertDialog(onDismissRequest = {}, title = { Text(stringResource(R.string.saving)) },
         text = { Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { CircularProgressIndicator() } }, confirmButton = {})
 }
 
 @Composable
-private fun CollectionSortDialog(fields: List<FieldEntity>, selectedId: String, reverse: Boolean,
+private fun CollectionSortDialog(fields: List<FieldEntity>, selectedId: String, reverseMode: Boolean,
     selectedStatus: ItemStatus?, onClose: () -> Unit, onSelect: (String, Boolean, ItemStatus?) -> Unit) {
     val colors = RatingListTokens.colors
     AlertDialog(onDismissRequest = onClose,
@@ -259,17 +307,15 @@ private fun CollectionSortDialog(fields: List<FieldEntity>, selectedId: String, 
                 items(fields, key = { it.id }) { field ->
                     val isStatus = field.type == FieldType.STATUS.name
                     SortChoice(field.name, selectedId == field.id && selectedStatus == null,
-                        "sortField-${field.id}") { onSelect(field.id, reverse, null) }
+                        "sortField-${field.id}") { onSelect(field.id, FieldType.valueOf(field.type).sortDescendingForMode(reverseMode), null) }
                     if (isStatus) ItemStatus.entries.forEach { status ->
                         SortChoice(statusLabel(status), selectedId == field.id && selectedStatus == status,
                             "sortStatus-${field.id}-${status.name}", indent = true) {
-                            onSelect(field.id, reverse, status)
+                            onSelect(field.id, FieldType.valueOf(field.type).sortDescendingForMode(reverseMode), status)
                         }
                     }
                 }
             }
-            RatingListButton(stringResource(if (reverse) R.string.sort_forward else R.string.sort_reverse) + if (reverse) " ↑" else " ↓",
-                { onSelect(selectedId, !reverse, selectedStatus) }, Modifier.fillMaxWidth().testTag("sortDirection"))
         } }, confirmButton = {}, dismissButton = { RatingListDialogButton(onClick = onClose) { Text(stringResource(R.string.action_cancel)) } })
 }
 

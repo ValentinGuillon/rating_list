@@ -1,6 +1,13 @@
 package com.valenting.ratinglist.ui.screens.card
 
+import android.os.SystemClock
+import android.view.View
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.*
+import androidx.compose.ui.unit.DpRect
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.valenting.ratinglist.data.local.*
@@ -20,6 +27,7 @@ class CardEditorTest {
     @get:Rule val compose = createComposeRule()
     private var saves = 0
     private var backs = 0
+    private var editorView: View? = null
     private var savedValues: Map<String, FieldValue?> = emptyMap()
     private val snapshot = CollectionSnapshot(
         CollectionEntity("films", "Films", "films", secondaryFieldId = "rating"),
@@ -32,12 +40,57 @@ class CardEditorTest {
         compose.setContent {
             RatingListTheme(darkTheme = false) {
                 RatingListLanguage(AppLanguage.ENGLISH) {
+                    editorView = LocalView.current
                     CardEditorScreen(data, cardId, onBack = { backs++ },
                         onSave = { _, values -> saves++; savedValues = values; "saved" }, onSaved = {})
                 }
             }
         }
         compose.waitForIdle()
+    }
+
+    private data class TapLayout(val bounds: DpRect, val imeBottom: Int, val imeVisible: Boolean)
+
+    /** Compose's virtual clock does not drive the platform keyboard animation.
+     * Observe the real, clipped target bounds and IME insets before injecting a
+     * touch. Do not retry clicks: a missing action must still fail its test.
+     */
+    private fun awaitStableTapTarget(target: SemanticsNodeInteraction) {
+        var previous: TapLayout? = null
+        var stableSince = 0L
+        compose.waitUntil(timeoutMillis = 5_000) {
+            val current = try {
+                if (!target.isDisplayed()) null else {
+                    val bounds = target.getBoundsInRoot()
+                    val insets = compose.runOnIdle {
+                        editorView?.let { ViewCompat.getRootWindowInsets(it) }
+                    }
+                    if (bounds.right <= bounds.left || bounds.bottom <= bounds.top) null
+                    else TapLayout(bounds, insets?.getInsets(WindowInsetsCompat.Type.ime())?.bottom ?: 0,
+                        insets?.isVisible(WindowInsetsCompat.Type.ime()) == true)
+                }
+            } catch (_: AssertionError) {
+                // A lazy row can temporarily disappear while the IME is resizing it.
+                null
+            }
+            val now = SystemClock.elapsedRealtime()
+            if (current == null || current != previous) {
+                previous = current
+                stableSince = now
+            }
+            current != null && now - stableSince >= 350L
+        }
+    }
+
+    private fun SemanticsNodeInteraction.clickWhenStable(): SemanticsNodeInteraction {
+        awaitStableTapTarget(this)
+        performClick()
+        return this
+    }
+
+    private fun SemanticsNodeInteraction.assertEditedTitle(expected: String): SemanticsNodeInteraction {
+        assertEquals(expected, fetchSemanticsNode().config[SemanticsProperties.EditableText].text)
+        return this
     }
 
     @Test fun duplicatePrimaryIsLiveAndValidNameCanSave() {
@@ -57,14 +110,28 @@ class CardEditorTest {
 
     @Test fun cancelModifiedCardAsksBeforeDiscarding() {
         open("existing")
-        compose.onNodeWithTag("cardInput-title").performTextReplacement("Changed")
-        compose.onNodeWithText("Cancel").performClick()
-        compose.onNodeWithText("Discard changes?").assertExists()
-        compose.onNodeWithText("Keep editing").performClick()
+        val title = compose.onNodeWithTag("cardInput-title")
+        title.assertEditedTitle("Existing").clickWhenStable()
+        title.assertIsFocused().performTextReplacement("Changed")
+        // Prove the edit was actually applied before testing cancellation.
+        title.assertEditedTitle("Changed")
+        val cancel = compose.onNodeWithText("Cancel", substring = false)
+        val dialogTitle = compose.onNodeWithText("Discard changes?", substring = false)
+        cancel.clickWhenStable()
         compose.runOnIdle { assertEquals(0, saves); assertEquals(0, backs) }
-        compose.onNodeWithText("Cancel").performClick()
-        compose.onNodeWithText("Discard").performClick()
+        awaitStableTapTarget(dialogTitle)
+        dialogTitle.assertIsDisplayed()
+        compose.onNodeWithText("Keep editing", substring = false).clickWhenStable()
+        dialogTitle.assertDoesNotExist()
+        title.assertEditedTitle("Changed")
+        compose.runOnIdle { assertEquals(0, saves); assertEquals(0, backs) }
+        cancel.clickWhenStable()
+        compose.runOnIdle { assertEquals(0, saves); assertEquals(0, backs) }
+        awaitStableTapTarget(dialogTitle)
+        dialogTitle.assertIsDisplayed()
+        compose.onNodeWithText("Discard", substring = false).clickWhenStable()
         compose.runOnIdle { assertEquals(0, saves); assertEquals(1, backs) }
+        dialogTitle.assertDoesNotExist()
     }
 
     @Test fun untouchedPeriodStaysEmpty() {

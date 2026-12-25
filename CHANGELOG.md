@@ -1,5 +1,13 @@
 # Changelog
 
+## Field-system redesign — UI foundations
+
+- Remove the Home title; keep the launcher label and overflow menu.
+- Rename Secondary preview to Secondary field; use `-` for no selection. Rename Long text, Date and Period to Notepad, Date(s) and Period(s), with French equivalents.
+- Separate the sort-direction control from the selector. Share Default/Reverse across fields in each collection, including fallback to Primary, and display the type-specific arrow. Direction and Random are matching 48 dp square buttons; Random uses a shuffle icon. Preserve persisted comparator directions, filters, missing-value exclusion and tie-breaking.
+- Enlarge the direction arrow without changing its 48 dp button. Separate the sort-save lock from destructive-operation busy styling to prevent controls from flickering during preference writes.
+- Add sort-direction unit tests and update Home, template and collection browser instrumentation tests, including a suspended sort-save regression. No database or backup changes. Number(s), Choice, Tags and other data-model changes remain for subsequent increments.
+
 ## Pre-release review 25
 
 - Review the complete committed pre-release archive; retain the database schema and dependency versions.

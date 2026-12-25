@@ -142,13 +142,29 @@ class TemplateCreationFocusTest {
         return compose.onNode(isFocused() and hasSetTextAction()).assertIsFocused()
     }
 
-    @Test fun secondaryPreviewAppearsBeforePrimaryField() {
+    @Test fun secondaryFieldAppearsBeforePrimaryField() {
         openEditor()
         compose.onNodeWithTag("collectionName").assertIsFocused().performTextInput("Anime")
-        compose.onNodeWithText("Secondary preview").assertExists()
+        compose.onNodeWithText("Secondary field").assertExists()
         val selector = compose.onNodeWithTag("secondaryPreview").getUnclippedBoundsInRoot()
         val primary = compose.onNodeWithText("Primary field").getUnclippedBoundsInRoot()
         org.junit.Assert.assertTrue(selector.bottom <= primary.top)
+    }
+
+    @Test fun secondaryFieldDashClearsTheSelection() {
+        openEditor()
+        compose.onNodeWithTag("collectionName").performTextInput("Films")
+        // The selector's test tag belongs to its Box, not the inner Button.
+        // Match the actual clickable descendant and verify both labels.
+        val selector = compose.onNode(hasAnyAncestor(hasTestTag("secondaryPreview")) and hasClickAction())
+        selector.assertTextEquals("Rating").clickWhenStable()
+        compose.onNodeWithText("-", substring = false).clickWhenStable()
+        selector.assertTextEquals("-")
+        compose.onNodeWithText("Confirm").clickWhenStable()
+        compose.runOnIdle {
+            assertEquals(null, requireNotNull(savedDraft).secondaryId)
+            assertEquals(listOf("Name", "Rating"), requireNotNull(savedDraft).fields.map { it.name })
+        }
     }
 
     @Test fun collectionNameAutofocusAndConfirmationRevealsRequiredError() {
@@ -416,7 +432,7 @@ class TemplateCreationFocusTest {
         compose.onNodeWithTag("collectionName").performTextInput("Films")
         addFieldAndWaitForFocus().performTextInput("Release years")
         compose.onNode(hasText("Text") and hasClickAction() and isEnabled()).clickWhenStable()
-        compose.onNodeWithText("Date", substring = false).clickWhenStable()
+        compose.onNodeWithText("Date(s)", substring = false).clickWhenStable()
         compose.onNodeWithText("Confirm").clickWhenStable()
         compose.runOnIdle { assertEquals(FieldType.DATE, requireNotNull(savedDraft).fields.last().type) }
     }
