@@ -13,6 +13,27 @@ fun browseTextKey(text: String): String {
     return Normalizer.normalize(lower, Normalizer.Form.NFD).replace(combiningMarks, "")
 }
 
+/** Natural comparator direction for Default mode. Rating stores its highest rank at position zero. */
+fun FieldType.defaultSortDescending(): Boolean = when (this) {
+    FieldType.TEXT, FieldType.LONG_TEXT, FieldType.RATING, FieldType.STATUS -> false
+    FieldType.NUMBER, FieldType.YEAR, FieldType.MONTH_YEAR, FieldType.YEARS,
+    FieldType.YEAR_PERIOD, FieldType.DATE, FieldType.DATES, FieldType.PERIOD, FieldType.PERIODS -> true
+}
+
+/** The arrow represents the displayed order, not the underlying numeric rank.
+ * For Rating an ascending position index means highest-to-lowest rating. */
+fun FieldType.sortOrderIsDescending(descending: Boolean): Boolean =
+    if (this == FieldType.RATING) !descending else descending
+
+/** The existing persisted comparator direction also encodes the collection's mode. */
+fun FieldType.isReverseSortMode(descending: Boolean): Boolean = descending != defaultSortDescending()
+
+fun FieldType.sortDescendingForMode(reverseMode: Boolean): Boolean = defaultSortDescending() != reverseMode
+
+/** Preserve Default/Reverse across fields even when their natural directions differ. */
+fun sortDirectionForSelection(currentType: FieldType, currentDescending: Boolean,
+    selectedType: FieldType): Boolean = selectedType.sortDescendingForMode(currentType.isReverseSortMode(currentDescending))
+
 data class BrowsableCard(val id: String, val primary: String, val value: FieldValue?)
 
 /** Typed sort and optional Status filtering. Missing sort values are excluded.

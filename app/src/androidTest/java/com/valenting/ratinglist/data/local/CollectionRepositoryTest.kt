@@ -166,7 +166,7 @@ class CollectionRepositoryTest {
         val archived = repo.snapshot(id)!!
         assertTrue(archived.fields.single { it.id == rating.id }.archived)
         assertEquals(primary.id, archived.collection.sortFieldId)
-        assertFalse(archived.collection.descending)
+        assertTrue(archived.collection.descending) // Reversed Rating becomes reversed Text.
         assertNull(archived.collection.secondaryFieldId)
         assertEquals(before.values.toSet(), archived.values.toSet())
         val restoreRules = archived.templateEditRules()
@@ -243,6 +243,27 @@ class CollectionRepositoryTest {
         assertEquals(primary.id, archived.sortField().id)
         assertFalse(archived.collection.descending)
         assertEquals(rating.id, archived.collection.secondaryFieldId)
+    }
+
+    @Test fun removingSortFieldPreservesRelativeDirectionMode() = runBlocking {
+        val id = repo.createCollection("Sort mode", listOf(name, FieldDraft("Number", FieldType.NUMBER),
+            FieldDraft("Rating", FieldType.RATING)))
+        val start = repo.snapshot(id)!!
+        val primary = start.fields[0]
+        val number = start.fields[1]
+        val rating = start.fields[2]
+        // Ascending Number is Reverse mode. Archive must keep Reverse on Text.
+        repo.updateSorting(id, number.id, false)
+        repo.setFieldArchived(id, number.id, true)
+        val archived = repo.snapshot(id)!!
+        assertEquals(primary.id, archived.sortField().id)
+        assertTrue(archived.collection.descending)
+        // Highest Rating first uses ascending indices, i.e. Default mode.
+        repo.updateSorting(id, rating.id, false)
+        repo.deleteField(id, rating.id)
+        val deleted = repo.snapshot(id)!!
+        assertEquals(primary.id, deleted.sortField().id)
+        assertFalse(deleted.collection.descending)
     }
 
     @Test fun templateValidationRejectsInvalidEditsWithoutChangingData() = runBlocking {

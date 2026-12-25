@@ -31,6 +31,7 @@
     <string name="settings_read_error">Impossible de charger les préférences. Nouvelle tentative…</string>
     <plurals name="card_count">
         <item quantity="one">%d fiche</item>
+        <item quantity="many">%d de fiches</item>
         <item quantity="other">%d fiches</item>
     </plurals>
     <string name="database_read_error">Impossible d’ouvrir la base de données. Redémarrez l’application pour réessayer. Aucune donnée n’a été effacée.</string>
@@ -70,15 +71,15 @@
     <string name="choice_yes">Oui</string>
     <string name="choice_no">Non</string>
     <string name="type_text">Texte</string>
-    <string name="type_long_text">Texte long</string>
+    <string name="type_long_text">Bloc-notes</string>
     <string name="type_number">Nombre</string>
     <string name="type_year">Année</string>
     <string name="type_years">Années</string>
     <string name="type_year_period">Période</string>
     <string name="type_rating">Note</string>
     <string name="type_status">Statut</string>
-    <string name="preview_secondary_field">Aperçu secondaire</string>
-    <string name="no_secondary_field">Aucun</string>
+    <string name="preview_secondary_field">Champ secondaire</string>
+    <string name="no_secondary_field">-</string>
     <string name="unnamed_field">Champ sans nom %1$d</string>
     <string name="rating_scale">Échelle de notation</string>
     <string name="rating_scale_count">Échelle de notation (%1$d)</string>
@@ -147,8 +148,10 @@
     <string name="rating_option_locked">Suppression impossible : utilisée par %1$d fiches.</string>
     <string name="rating_scale_in_use">Cette échelle de notation est utilisée et ne peut pas être modifiée.</string>
     <string name="sort_title">Trier par</string>
-    <string name="sort_forward">Ordre normal</string>
-    <string name="sort_reverse">Ordre inverse</string>
+    <string name="sort_mode_default">Ordre par défaut</string>
+    <string name="sort_mode_reverse">Ordre inversé</string>
+    <string name="sort_forward">Tri croissant. Inverser l’ordre</string>
+    <string name="sort_reverse">Tri décroissant. Inverser l’ordre</string>
     <string name="search_clear">Effacer la recherche</string>
     <string name="search_no_matches">Aucune fiche correspondante.</string>
     <string name="search_result_count">%1$d / %2$d fiches</string>
@@ -171,13 +174,13 @@
     <string name="backup_current_first">Sauvegarder le profil actuel</string>
     <string name="backup_replace_action">Remplacer le profil</string>
     <string name="backup_description">Transférez tout votre profil avec un fichier de sauvegarde.</string>
-    <string name="type_date">Date</string>
+    <string name="type_date">Date(s)</string>
     <string name="type_dates">Dates</string>
     <string name="action_add_date">+ Date</string>
     <string name="date_year_only">Année uniquement</string>
     <string name="date_month_only">Mois et année uniquement</string>
     <string name="select_day">Sélectionner le jour — %1$s</string>
-    <string name="type_period">Période</string>
+    <string name="type_period">Période(s)</string>
     <string name="type_periods">Périodes</string>
     <string name="first_date">Date de début</string>
     <string name="latest_date">Date de fin</string>

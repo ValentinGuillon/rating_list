@@ -36,6 +36,8 @@ class HomeScreenTest {
                 }
             }
         }
+        compose.onNodeWithText("Rating List").assertDoesNotExist()
+        compose.onNodeWithText("Rating List (debug)").assertDoesNotExist()
         compose.onNodeWithText("Archives").assertDoesNotExist()
         compose.onNodeWithText("2 cards").assertExists()
         compose.onNodeWithContentDescription("Home menu").performClick()
@@ -45,6 +47,8 @@ class HomeScreenTest {
         compose.onNodeWithText("EN / FR").performClick()
         compose.onNodeWithText("Steins;Gate").assertExists()
         compose.onNodeWithText("2 fiches").assertExists()
+        compose.onNodeWithText("Rating List").assertDoesNotExist()
+        compose.onNodeWithText("Rating List (debug)").assertDoesNotExist()
         compose.onNodeWithContentDescription("Menu principal").performClick()
         compose.onNodeWithText("Mode clair").assertExists()
         compose.onNodeWithText("Importer / Exporter").performClick()

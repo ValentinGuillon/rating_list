@@ -10,6 +10,8 @@ import com.valenting.ratinglist.domain.FieldDraft
 import com.valenting.ratinglist.domain.PartialDate
 import com.valenting.ratinglist.domain.PartialPeriod
 import com.valenting.ratinglist.domain.FieldType
+import com.valenting.ratinglist.domain.defaultSortDescending
+import com.valenting.ratinglist.domain.sortDirectionForSelection
 import com.valenting.ratinglist.domain.FieldValue
 import com.valenting.ratinglist.domain.ItemStatus
 import com.valenting.ratinglist.domain.TemplateCreationDraft
@@ -112,7 +114,7 @@ class CollectionRepository(private val db: RatingListDatabase) {
         require(secondary == null || secondary != primary.id)
         // Collection-name conflicts (including archived records) are enforced by Room.
         dao.updateCollection(current.copy(name = Rules.name(draft.name), nameKey = Rules.nameKey(draft.name),
-            sortFieldId = sort.id, descending = current.descending && sort.id == current.sortFieldId, secondaryFieldId = secondary,
+            sortFieldId = sort.id, descending = retainedSortDirection(current, stored, sort), secondaryFieldId = secondary,
             sortStatus = current.sortStatus.takeIf { sort.id == current.sortFieldId && sort.type == FieldType.STATUS.name }))
         stored.filter { draft.removals[it.id] == FieldRemoval.DELETE }.forEach { dao.deleteField(it.id) }
         // Park changed keys before applying final names, allowing safe name swaps without deleting IDs.
@@ -255,12 +257,20 @@ class CollectionRepository(private val db: RatingListDatabase) {
         return collection
     }
 
+    /** Preserve the relative mode when a template edit changes the effective sort field. */
+    private fun retainedSortDirection(collection: CollectionEntity, fields: List<FieldEntity>, target: FieldEntity): Boolean {
+        val targetType = FieldType.valueOf(target.type)
+        val old = fields.firstOrNull { it.id == collection.sortFieldId && !it.archived && it.sortable }
+            ?: return targetType.defaultSortDescending()
+        return sortDirectionForSelection(FieldType.valueOf(old.type), collection.descending, targetType)
+    }
+
     private suspend fun repairReferences(collection: CollectionEntity, fields: List<FieldEntity>, removed: String) {
         val sortRemoved = collection.sortFieldId == removed
         val secondaryRemoved = collection.secondaryFieldId == removed
         if (sortRemoved || secondaryRemoved) dao.updateCollection(collection.copy(
             sortFieldId = if (sortRemoved) fields.single { it.isPrimary }.id else collection.sortFieldId,
-            descending = if (sortRemoved) false else collection.descending,
+            descending = if (sortRemoved) retainedSortDirection(collection, fields, fields.single { it.isPrimary }) else collection.descending,
             sortStatus = if (sortRemoved) null else collection.sortStatus,
             secondaryFieldId = if (secondaryRemoved) null else collection.secondaryFieldId,
         ))

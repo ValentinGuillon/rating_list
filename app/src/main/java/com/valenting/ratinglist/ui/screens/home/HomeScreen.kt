@@ -73,9 +73,6 @@ fun HomeScreen(
     Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))) {
         Surface(color = colors.bar, contentColor = colors.text) {
             Box(Modifier.fillMaxWidth().statusBarsPadding().height(64.dp)) {
-                Text(stringResource(R.string.app_name), modifier = Modifier.align(Alignment.CenterStart)
-                    .padding(start = 22.dp, end = 72.dp), style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.SemiBold)
                 Box(Modifier.align(Alignment.CenterEnd).padding(end = 16.dp)) {
                     IconButton(onClick = { menuOpen = true }, modifier = Modifier.size(48.dp)) {
                         MenuIcon(R.drawable.ic_more_vert, stringResource(R.string.home_menu))
