@@ -76,20 +76,20 @@
     <string name="type_year">Année</string>
     <string name="type_years">Années</string>
     <string name="type_year_period">Période</string>
-    <string name="type_rating">Note</string>
-    <string name="type_status">Statut</string>
+    <string name="type_choice">Choix</string>
+
     <string name="preview_secondary_field">Champ secondaire</string>
     <string name="no_secondary_field">-</string>
     <string name="unnamed_field">Champ sans nom %1$d</string>
-    <string name="rating_scale">Échelle de notation</string>
-    <string name="rating_scale_count">Échelle de notation (%1$d)</string>
-    <string name="rating_scale_instructions">Classez les notes de la plus élevée à la plus basse.</string>
-    <string name="rating_scale_invalid">Saisissez au moins une note. Chaque libellé doit être unique.</string>
-    <string name="rating_scale_default">Rétablir l’échelle par défaut</string>
+    <string name="choice_scale">Choix</string>
+    <string name="choice_scale_count">Choix (%1$d)</string>
+    <string name="choice_scale_instructions">Définissez au moins un choix. Leur ordre détermine le tri.</string>
+    <string name="choice_scale_invalid">Saisissez au moins un choix. Chaque libellé doit être unique et ne peut pas être un tiret.</string>
+    <string name="choice_scale_default">Notes prédéfinies</string>
     <string name="discard_title">Abandonner les modifications ?</string>
     <string name="discard_message">Vos modifications non enregistrées seront perdues.</string>
     <string name="restore_collection_title">Restaurer la collection ?</string>
-    <string name="restore_collection_message">Restaurer %1$s avec son modèle, ses échelles de notation et ses fiches d’origine ? Votre brouillon de création ne sera pas appliqué.</string>
+    <string name="restore_collection_message">Restaurer %1$s avec son modèle, ses choix et ses fiches d’origine ? Votre brouillon actuel ne sera pas appliqué.</string>
     <string name="restore_existing_message">Restaurer %1$s avec son modèle et ses fiches d’origine ?</string>
     <string name="remove_collection_message">Archivez %1$s pour conserver ses données, ou supprimez-la définitivement.</string>
     <string name="delete_collection_message">Supprimer définitivement %1$s et toutes ses données (%2$d fiches) ? Cette action est irréversible.</string>
@@ -111,22 +111,22 @@
     <string name="field_value_count">Fiches utilisant ce champ : %1$d</string>
     <string name="delete_field_message">Supprimer définitivement %1$s et ses valeurs dans %2$d fiches à la confirmation du modèle ? Cette action sera irréversible après enregistrement.</string>
     <string name="archived_field_match">Un champ portant ce nom est archivé. Restaurez-le ou créez un champ distinct.</string>
-    <string name="restored_scale_locked">L’échelle de notation d’origine sera restaurée. Vous pourrez la modifier après avoir enregistré le modèle.</string>
-    <string name="edit_rating_instructions">De la meilleure à la moins bonne note. Vous pouvez renommer ou déplacer les notes, mais pas supprimer une note utilisée.</string>
-    <string name="rating_label">Nom de la note</string>
-    <string name="action_add_rating">+ Note</string>
-    <string name="remove_rating_title">Supprimer la note ?</string>
-    <string name="remove_rating_message">La note %1$s est utilisée par %2$d fiches. Choisissez de la remplacer ou de vider ces valeurs.</string>
-    <string name="rating_replacement">Remplacer par</string>
-    <string name="clear_rating_values">Vider les valeurs</string>
+
+    <string name="edit_choice_instructions">Renommez, déplacez, ajoutez ou supprimez des choix. La suppression d’un choix utilisé effacera les sélections concernées lors de l’enregistrement du modèle.</string>
+    <string name="choice_label">Libellé du choix</string>
+    <string name="action_add_choice">+ Choix</string>
+    <string name="remove_choice_title">Supprimer le choix ?</string>
+    <string name="remove_choice_message">Le choix %1$s est utilisé par %2$d fiches. Sa suppression effacera ces sélections lors de l’enregistrement du modèle.</string>
+
+    <string name="clear_choice_values">Supprimer le choix</string>
     <string name="confirm_template_changes_title">Enregistrer les modifications du modèle ?</string>
     <string name="template_summary_added">Ajouts</string>
     <string name="template_summary_removed">Suppressions</string>
     <string name="template_summary_modified">Modifications</string>
     <string name="template_summary_collection_rename">Nom de la collection</string>
     <string name="template_summary_sortable">Triable : %1$s</string>
-    <string name="template_summary_rating_label">%1$d. %2$s</string>
-    <string name="template_summary_rating_count">Fiches utilisant cette note : %1$d</string>
+    <string name="template_summary_choice_label">%1$d. %2$s</string>
+    <string name="template_summary_choice_count">Fiches utilisant ce choix : %1$d</string>
     <string name="template_summary_archive_preserves">Les valeurs existantes seront conservées.</string>
     <string name="template_summary_delete_loses">Les valeurs existantes seront définitivement supprimées.</string>
     <string name="action_edit_card">Modifier la fiche</string>
@@ -143,15 +143,12 @@
     <string name="latest_year">Dernière année</string>
     <string name="action_select_value">Sélectionner</string>
     <string name="action_clear_value">Effacer</string>
-    <string name="status_canceled">Annulé</string>
-    <string name="status_completed">Terminé</string>
-    <string name="status_ongoing">En cours</string>
+
     <string name="type_month_year">Mois et année</string>
     <string name="select_month_year">Sélectionner le mois — %1$d</string>
     <string name="field_identity">Champ : %1$s</string>
     <string name="archive_preserve_values">Archivez pour conserver ces valeurs.</string>
-    <string name="rating_option_locked">Suppression impossible : utilisée par %1$d fiches.</string>
-    <string name="rating_scale_in_use">Cette échelle de notation est utilisée et ne peut pas être modifiée.</string>
+
     <string name="sort_title">Trier par</string>
     <string name="sort_mode_default">Ordre par défaut</string>
     <string name="sort_mode_reverse">Ordre inversé</string>
@@ -162,7 +159,7 @@
     <string name="search_result_count">%1$d / %2$d fiches</string>
     <string name="search_close">Fermer la recherche</string>
     <string name="backup_working">Traitement du profil…</string>
-    <string name="backup_unsupported_version">Cette sauvegarde utilise une version de format non prise en charge. Mettez à jour l’application avant de l’importer.</string>
+    <string name="backup_unsupported_version">Ce profil utilise une version de format non prise en charge. Seul le format de développement actuel peut être importé.</string>
     <string name="backup_import_invalid">Impossible de lire un profil Rating List valide. Vos données actuelles n’ont pas été modifiées.</string>
     <string name="backup_same_file">Choisissez un autre fichier pour sauvegarder votre profil actuel.</string>
     <string name="backup_export_success">Profil exporté avec succès. Conservez le fichier de sauvegarde en lieu sûr.</string>
@@ -222,7 +219,7 @@
     <string name="template_summary_order_before">Avant :</string>
     <string name="template_summary_order_after">Après :</string>
     <string name="template_summary_empty_cards">Fiches à supprimer : %1$d</string>
-    <string name="template_summary_empty_cards_details">Ces fiches ne contiendront plus aucune valeur, même archivée, après la suppression définitive des champs. Elles seront supprimées définitivement.</string>
+    <string name="template_summary_empty_cards_details">Ces fiches ne contiendront plus aucune valeur, même archivée, après la suppression des champs ou des choix. Elles seront supprimées définitivement.</string>
     <string name="template_summary_archived_deletions">Champs archivés supprimés définitivement</string>
     <string name="template_summary_archived_field">%1$s — %2$s (archivé)</string>
     <string name="template_summary_unattributed_order">L’ordre des champs a changé.</string>
@@ -233,5 +230,5 @@
     <string name="template_summary_previous_position">Position précédente : %1$d</string>
     <string name="template_summary_moved">Déplacé par rapport aux autres champs</string>
     <string name="template_summary_property">%1$s : %2$s</string>
-    <string name="template_summary_rating_reordered">Ordre des notes modifié</string>
+    <string name="template_summary_choice_reordered">Ordre des choix modifié</string>
 </resources>

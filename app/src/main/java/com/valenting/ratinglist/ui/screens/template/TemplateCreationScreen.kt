@@ -589,7 +589,7 @@ private fun CreationFieldRow(field: CreationField, index: Int, count: Int,
     requestNameFocus: Boolean, relocateFocusedControls: Boolean, onNameFocusHandled: () -> Unit,
     onChange: (CreationField) -> Unit, onMove: (Int) -> Unit, onRemove: () -> Unit) {
     val colors = RatingListTokens.colors
-    var ratingDialog by rememberSaveable { mutableStateOf(false) }
+    var choiceDialog by rememberSaveable { mutableStateOf(false) }
     val nameFocus = remember(field.id) { FocusRequester() }
     val controlsRequester = remember(field.id) { BringIntoViewRequester() }
     var nameFocused by remember(field.id) { mutableStateOf(false) }
@@ -647,7 +647,7 @@ private fun CreationFieldRow(field: CreationField, index: Int, count: Int,
                         "fieldRemove-${field.id}", onRemove)
                 }
             }
-            // The relocation target excludes the header and optional rating-scale button,
+            // The relocation target excludes the header and optional choices button,
             // so the required name and the two selectors fit even above a tall keyboard.
             Column(
                 Modifier.fillMaxWidth().bringIntoViewRequester(controlsRequester)
@@ -681,29 +681,26 @@ private fun CreationFieldRow(field: CreationField, index: Int, count: Int,
                     }
                 }
             }
-            if (field.type == FieldType.RATING) {
-                val count = field.ratingEdit?.options?.size ?: field.ratingLabels.size
-                RatingListButton(stringResource(R.string.rating_scale_count, count),
-                    { focus.clearFocus(); keyboard?.hide(); ratingDialog = true }, Modifier.fillMaxWidth(), enabled = enabled)
+            if (field.type == FieldType.CHOICE) {
+                val count = field.choiceEdit?.options?.size ?: field.choiceLabels.count { nameKeyOrNull(it) != null }
+                RatingListButton(stringResource(R.string.choice_scale_count, count),
+                    { focus.clearFocus(); keyboard?.hide(); choiceDialog = true }, Modifier.fillMaxWidth(), enabled = enabled)
             }
         }
     }
-    if (ratingDialog) {
-        val edit = field.ratingEdit
-        if (recovering) ReadOnlyRatingScaleDialog(edit?.options?.map { it.label } ?: field.ratingLabels,
-            if (stored?.optionUsage?.values?.any { it > 0 } == true) R.string.rating_scale_in_use else R.string.restored_scale_locked,
-            onClose = { ratingDialog = false })
-        else if (stored != null && edit != null) ExistingRatingScaleDialog(edit, requireNotNull(stored.field.ratingEdit), stored.optionUsage,
-            onClose = { ratingDialog = false }, onConfirm = { onChange(field.copy(ratingEdit = it)); ratingDialog = false })
+    if (choiceDialog) {
+        val edit = field.choiceEdit
+        if (stored != null && edit != null) ExistingChoiceScaleDialog(edit, requireNotNull(stored.field.choiceEdit), stored.optionUsage,
+            onClose = { choiceDialog = false }, onConfirm = { onChange(field.copy(choiceEdit = it)); choiceDialog = false })
         else {
             // Temporary identities are local to the unsaved scale. Only the ordered
-            // labels are returned, so the creation path never stores ratingEdit IDs.
-            val initialScale = remember(field.id, field.ratingLabels) {
-                RatingScaleEdit(field.ratingLabels.map { RatingChoice(CollectionRules.newId(), it) })
+            // labels are returned, so the creation path never stores choiceEdit IDs.
+            val initialScale = remember(field.id, field.choiceLabels) {
+                ChoiceScaleEdit(field.choiceLabels.map { ChoiceOption(CollectionRules.newId(), it) })
             }
-            ExistingRatingScaleDialog(initialScale, RatingScaleEdit(emptyList()), emptyMap(),
-                newScale = true, onClose = { ratingDialog = false }, onConfirm = {
-                    onChange(field.copy(ratingLabels = it.options.map { option -> option.label.trim() })); ratingDialog = false
+            ExistingChoiceScaleDialog(initialScale, ChoiceScaleEdit(emptyList()), emptyMap(),
+                newScale = true, onClose = { choiceDialog = false }, onConfirm = {
+                    onChange(field.copy(choiceLabels = it.options.map { option -> option.label.trim() })); choiceDialog = false
                 })
         }
     }
@@ -744,6 +741,5 @@ fun FieldType.labelResource(): Int = when (this) {
     FieldType.YEAR_PERIOD -> R.string.type_year_period
     FieldType.PERIOD -> R.string.type_period
     FieldType.PERIODS -> R.string.type_periods
-    FieldType.RATING -> R.string.type_rating
-    FieldType.STATUS -> R.string.type_status
+    FieldType.CHOICE -> R.string.type_choice
 }

@@ -7,11 +7,11 @@ data class CreationField(
     val type: FieldType = FieldType.TEXT,
     val sortable: Boolean = true,
     val primary: Boolean = false,
-    val ratingLabels: List<String> = CollectionRules.defaultRatings,
-    val ratingEdit: RatingScaleEdit? = null,
+    val choiceLabels: List<String> = listOf(""),
+    val choiceEdit: ChoiceScaleEdit? = null,
 ) {
     fun toFieldDraft() = FieldDraft(name, type, sortable, primary,
-        if (type == FieldType.RATING) ratingLabels else emptyList())
+        if (type == FieldType.CHOICE) choiceLabels else emptyList())
 }
 
 data class TemplateCreationDraft(
@@ -21,11 +21,11 @@ data class TemplateCreationDraft(
     val removals: Map<String, FieldRemoval> = emptyMap(),
 ) {
     companion object {
-        fun initial(primaryName: String, ratingName: String) = TemplateCreationDraft(
+        fun initial(primaryName: String, choiceName: String) = TemplateCreationDraft(
             name = "",
             fields = listOf(
                 CreationField("primary", primaryName, primary = true),
-                CreationField("default-rating", ratingName, type = FieldType.RATING, sortable = true),
+                CreationField("default-rating", choiceName, type = FieldType.CHOICE, sortable = true, choiceLabels = CollectionRules.defaultRatings),
             ),
             secondaryId = "default-rating",
         )
@@ -67,8 +67,8 @@ data class TemplateCreationDraft(
         }.values.toList()
     }
     fun isValid(): Boolean = nameKeyOrNull(name) != null && fields.firstOrNull()?.primary == true && fields.count { it.primary } == 1 && fields.map { it.id }.distinct().size == fields.size &&
-        fields.all { nameKeyOrNull(it.name) != null && (!it.primary || (it.type in FieldType.selectable && it.sortable)) &&
-            (it.type != FieldType.RATING || validRatingLabels(it.ratingEdit?.options?.map { o -> o.label } ?: it.ratingLabels)) } &&
+        fields.all { it.type in FieldType.selectable && nameKeyOrNull(it.name) != null && (!it.primary || (it.type in FieldType.selectable && it.sortable)) &&
+            (it.type != FieldType.CHOICE || validChoiceLabels(it.choiceEdit?.options?.map { o -> o.label } ?: it.choiceLabels)) } &&
         (secondaryId == null || fields.any { it.id == secondaryId && !it.primary })
     fun secondaryIndex(): Int? = secondaryId?.let { id -> fields.indexOfFirst { it.id == id } }
 
@@ -77,12 +77,12 @@ data class TemplateCreationDraft(
         add(name); add(secondaryId.orEmpty()); add(fields.size.toString())
         fields.forEach { f ->
             add(f.id); add(f.name); add(f.type.name); add(f.sortable.toString()); add(f.primary.toString())
-            add(f.ratingLabels.size.toString()); addAll(f.ratingLabels)
+            add(f.choiceLabels.size.toString()); addAll(f.choiceLabels)
         }
         add(removals.size.toString()); removals.forEach { (id, action) -> add(id); add(action.name) }
-        val edits = fields.filter { it.ratingEdit != null }
+        val edits = fields.filter { it.choiceEdit != null }
         add(edits.size.toString()); edits.forEach { f ->
-            add(f.id); val edit = requireNotNull(f.ratingEdit)
+            add(f.id); val edit = requireNotNull(f.choiceEdit)
             add(edit.options.size.toString()); edit.options.forEach { add(it.id); add(it.label) }
             add(edit.replacements.size.toString()); edit.replacements.forEach { (id, target) -> add(id); add(target.orEmpty()) }
         }
@@ -103,15 +103,15 @@ fun decodeCreationDraft(values: List<String>): TemplateCreationDraft {
     val removals = if (tokens.hasNext()) buildMap { repeat(tokens.next().toInt()) { put(tokens.next(), FieldRemoval.valueOf(tokens.next())) } } else emptyMap()
     val edits = if (tokens.hasNext()) buildMap { repeat(tokens.next().toInt()) {
         val id = tokens.next()
-        val options = List(tokens.next().toInt()) { RatingChoice(tokens.next(), tokens.next()) }
+        val options = List(tokens.next().toInt()) { ChoiceOption(tokens.next(), tokens.next()) }
         val replacements = buildMap { repeat(tokens.next().toInt()) { put(tokens.next(), tokens.next().ifEmpty { null }) } }
-        put(id, RatingScaleEdit(options, replacements))
+        put(id, ChoiceScaleEdit(options, replacements))
     } } else emptyMap()
-    return TemplateCreationDraft(name, fields.map { it.copy(ratingEdit = edits[it.id]) }.sortedByDescending { it.primary }, secondary, removals)
+    return TemplateCreationDraft(name, fields.map { it.copy(choiceEdit = edits[it.id]) }.sortedByDescending { it.primary }, secondary, removals)
 }
 
 fun nameKeyOrNull(name: String): String? = try { CollectionRules.nameKey(name) } catch (_: IllegalArgumentException) { null }
-fun validRatingLabels(labels: List<String>): Boolean {
+fun validChoiceLabels(labels: List<String>): Boolean {
     val keys = labels.map { nameKeyOrNull(it) }
-    return keys.isNotEmpty() && keys.none { it == null } && keys.distinct().size == keys.size
+    return keys.isNotEmpty() && keys.none { it == null || it == "-" } && keys.distinct().size == keys.size
 }

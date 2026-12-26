@@ -197,13 +197,13 @@ private fun ComparisonCell(cell: TemplateComparisonField?, section: String, side
             ComparisonDetail(stringResource(R.string.template_summary_sortable, yesNo(sortable)), color,
                 Modifier.testTag("$prefix-sortable"))
         }
-        cell.ratings?.let { options ->
-            ComparisonDetail(stringResource(if (cell.ratingReordered) R.string.template_summary_rating_reordered else R.string.rating_scale), color)
+        cell.choices?.let { options ->
+            ComparisonDetail(stringResource(if (cell.choiceReordered) R.string.template_summary_choice_reordered else R.string.choice_scale), color)
             options.forEach { option ->
-                ComparisonDetail(stringResource(R.string.template_summary_rating_label, option.option.position, option.option.label),
+                ComparisonDetail(stringResource(R.string.template_summary_choice_label, option.option.position, option.option.label),
                     comparisonColor(option.category), Modifier.testTag("$prefix-rating-${option.option.id}-${option.category?.name?.lowercase() ?: "unchanged"}"))
                 option.removedValueCount?.let { count ->
-                    ComparisonDetail(stringResource(R.string.template_summary_rating_count, count), normal)
+                    ComparisonDetail(stringResource(R.string.template_summary_choice_count, count), normal)
                 }
             }
         }

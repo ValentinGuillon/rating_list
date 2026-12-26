@@ -33,8 +33,7 @@ object CardValueDraft {
                 require(latest >= first)
                 FieldValue.YearPeriod(first, latest)
             }
-            FieldType.RATING -> FieldValue.Rating(raw)
-            FieldType.STATUS -> FieldValue.Status(ItemStatus.valueOf(raw))
+            FieldType.CHOICE -> FieldValue.Choice(raw)
         }
     }
 
@@ -51,9 +50,9 @@ object CardValueDraft {
     fun partialPeriodParts(raw: String): Pair<PartialDate?, PartialDate?> =
         raw.substringBefore(':').takeIf { it.isNotEmpty() }?.let(PartialDate::decode) to
             raw.substringAfter(':', "").takeIf { it.isNotEmpty() }?.let(PartialDate::decode)
-    fun valid(type: FieldType, raw: String, allowedRatings: Set<String> = emptySet()): Boolean = try {
+    fun valid(type: FieldType, raw: String, allowedChoices: Set<String> = emptySet()): Boolean = try {
         val value = parse(type, raw)
-        value !is FieldValue.Rating || value.optionId in allowedRatings
+        value !is FieldValue.Choice || value.optionId in allowedChoices
     } catch (_: IllegalArgumentException) { false }
 }
 

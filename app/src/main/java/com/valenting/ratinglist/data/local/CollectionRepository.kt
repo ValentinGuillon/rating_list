@@ -3,7 +3,6 @@ package com.valenting.ratinglist.data.local
 import androidx.room.withTransaction
 import com.valenting.ratinglist.data.backup.ProfileBackup
 import com.valenting.ratinglist.data.backup.ProfileBackupValidation
-import com.valenting.ratinglist.data.backup.withUnifiedDates
 import com.valenting.ratinglist.data.preferences.AppPreferences
 import com.valenting.ratinglist.domain.CollectionRules as Rules
 import com.valenting.ratinglist.domain.FieldDraft
@@ -13,10 +12,10 @@ import com.valenting.ratinglist.domain.FieldType
 import com.valenting.ratinglist.domain.defaultSortDescending
 import com.valenting.ratinglist.domain.sortDirectionForSelection
 import com.valenting.ratinglist.domain.FieldValue
-import com.valenting.ratinglist.domain.ItemStatus
 import com.valenting.ratinglist.domain.TemplateCreationDraft
 import com.valenting.ratinglist.domain.FieldRemoval
-import com.valenting.ratinglist.domain.RatingScaleEdit
+import com.valenting.ratinglist.domain.ChoiceScaleEdit
+import com.valenting.ratinglist.domain.validChoiceLabels
 
 /** Persist only confirmed edits. All multi-table writes and validation are atomic. */
 class CollectionRepository(private val db: RatingListDatabase) {
@@ -38,16 +37,14 @@ class CollectionRepository(private val db: RatingListDatabase) {
     /** Validate before any deletion; a failed write rolls back the complete old profile. */
     suspend fun replaceProfile(profile: ProfileBackup) {
         ProfileBackupValidation.validate(profile)
-        val unified = profile.withUnifiedDates()
-        ProfileBackupValidation.validate(unified)
         db.withTransaction {
             // Remove values first so rating-option NO ACTION foreign keys cannot obstruct cascades.
             dao.deleteAllValues()
             dao.deleteAllCollections()
-            for (snapshot in unified.collections) {
+            for (snapshot in profile.collections) {
                 dao.insertCollection(snapshot.collection)
                 dao.insertFields(snapshot.fields)
-                if (snapshot.ratingOptions.isNotEmpty()) dao.insertOptions(snapshot.ratingOptions)
+                if (snapshot.choiceOptions.isNotEmpty()) dao.insertOptions(snapshot.choiceOptions)
                 snapshot.cards.forEach { dao.insertCard(it) }
                 snapshot.values.forEach { dao.upsertValue(it) }
             }
@@ -57,6 +54,7 @@ class CollectionRepository(private val db: RatingListDatabase) {
     suspend fun createCollection(name: String, drafts: List<FieldDraft>, secondaryFieldIndex: Int? = null): String = db.withTransaction {
         val primary = drafts.singleOrNull { it.isPrimary }
         require(primary != null && primary.type in FieldType.selectable && primary.sortable) { "Exactly one sortable primary field required" }
+        require(drafts.all { it.type in FieldType.selectable }) { "Invalid field type" }
         require(drafts.firstOrNull()?.isPrimary == true) { "Primary field must be first" }
         val id = Rules.newId()
         val fields = drafts.mapIndexed { position, draft ->
@@ -64,10 +62,10 @@ class CollectionRepository(private val db: RatingListDatabase) {
         }
         require(secondaryFieldIndex == null || (secondaryFieldIndex in drafts.indices && !drafts[secondaryFieldIndex].isPrimary)) { "Invalid secondary field" }
         val options = drafts.zip(fields).flatMap { (draft, field) ->
-            val labels = draft.ratingLabels
-            require(if (draft.type == FieldType.RATING) labels.isNotEmpty() else labels.isEmpty()) { "Invalid rating scale" }
-            require(labels.map(Rules::nameKey).distinct().size == labels.size) { "Duplicate rating labels" }
-            labels.mapIndexed { index, label -> RatingOptionEntity(Rules.newId(), field.id, Rules.name(label), Rules.nameKey(label), index) }
+            val labels = draft.choiceLabels
+            require(if (draft.type == FieldType.CHOICE) validChoiceLabels(labels) else labels.isEmpty()) { "Invalid choices" }
+            require(labels.map(Rules::nameKey).distinct().size == labels.size) { "Duplicate choice labels" }
+            labels.mapIndexed { index, label -> ChoiceOptionEntity(Rules.newId(), field.id, Rules.name(label), Rules.nameKey(label), index) }
         }
         dao.insertCollection(CollectionEntity(id, Rules.name(name), Rules.nameKey(name), sortFieldId = fields.single { it.isPrimary }.id, descending = primary.type.defaultSortDescending(), secondaryFieldId = secondaryFieldIndex?.let { fields[it].id }, creationOrder = dao.nextCreationOrder()))
         dao.insertFields(fields)
@@ -90,7 +88,7 @@ class CollectionRepository(private val db: RatingListDatabase) {
         val cards = dao.cards(id)
         val values = dao.values(id)
         // Refuse to apply an outdated edit, including stale deletion counts.
-        require(current == original.collection && stored == original.fields && options == original.ratingOptions &&
+        require(current == original.collection && stored == original.fields && options == original.choiceOptions &&
             cards == original.cards && values.toSet() == original.values.toSet()) { "Template changed while editing" }
         val rules = original.templateEditRules()
         require(rules.isValid(draft)) { "Invalid template" }
@@ -114,29 +112,31 @@ class CollectionRepository(private val db: RatingListDatabase) {
         require(secondary == null || secondary != primary.id)
         dao.updateCollection(current.copy(name = Rules.name(draft.name), nameKey = Rules.nameKey(draft.name),
             sortFieldId = sort.id, descending = retainedSortDirection(current, stored, sort), secondaryFieldId = secondary,
-            sortStatus = current.sortStatus.takeIf { sort.id == current.sortFieldId && sort.type == FieldType.STATUS.name }))
+            sortChoiceId = current.sortChoiceId?.takeIf { optionId ->
+                sort.id == current.sortFieldId && sort.type == FieldType.CHOICE.name &&
+                    resolved.single { resolvedIds[it.draftId] == sort.id }.field.choiceEdit?.options?.any { it.id == optionId } == true
+            }))
         stored.filter { draft.removals[it.id] == FieldRemoval.DELETE }.forEach { dao.deleteField(it.id) }
-        // The confirmation summary uses the same original snapshot and calculation.
-        // Archiving does not remove values and cannot cause an empty card.
-        rules.cardsEmptiedByDeletion(draft).forEach { cardId ->
-            check(!dao.hasCardValues(cardId))
-            dao.deleteCard(cardId)
-        }
         finalFields.filter { it.id in originalById }.forEach { dao.updateField(it) }
         val added = finalFields.filter { it.id !in originalById }
         if (added.isNotEmpty()) dao.insertFields(added)
         resolved.forEach { row ->
             val f = row.field
             val fieldId = requireNotNull(resolvedIds[row.draftId])
-            if (f.type == FieldType.RATING) {
+            if (f.type == FieldType.CHOICE) {
                 val oldOptions = options.filter { it.fieldId == fieldId }
                 if (row.stored == null) {
-                    dao.insertOptions(f.ratingLabels.mapIndexed { index, label ->
-                        RatingOptionEntity(Rules.newId(), fieldId, Rules.name(label), Rules.nameKey(label), index)
+                    dao.insertOptions(f.choiceLabels.mapIndexed { index, label ->
+                        ChoiceOptionEntity(Rules.newId(), fieldId, Rules.name(label), Rules.nameKey(label), index)
                     })
-                } else applyRatingEdit(fieldId, oldOptions, requireNotNull(f.ratingEdit))
+                } else applyChoiceEdit(fieldId, oldOptions, requireNotNull(f.choiceEdit))
             }
         }
+        // Both field and choice deletion can remove a card's final stored value.
+        // Check the prediction from the same snapshot used for the confirmation.
+        val emptied = rules.cardsEmptiedByDeletion(draft)
+        check(dao.emptyCardIds(id).toSet() == emptied) { "Unexpected empty cards after template update" }
+        emptied.forEach { dao.deleteCard(it) }
     }
 
     private fun temporaryKey(used: MutableSet<String>): String {
@@ -145,17 +145,16 @@ class CollectionRepository(private val db: RatingListDatabase) {
         return key
     }
 
-    private suspend fun applyRatingEdit(fieldId: String, old: List<RatingOptionEntity>, edit: RatingScaleEdit) {
+    private suspend fun applyChoiceEdit(fieldId: String, old: List<ChoiceOptionEntity>, edit: ChoiceScaleEdit) {
         val unchanged = edit.replacements.isEmpty() && edit.options.map { it.id to it.label } == old.map { it.id to it.label }
         if (unchanged) return
-        require(old.none { dao.ratingUsage(fieldId, it.id) > 0 }) { "Rating scale is in use" }
         val oldById = old.associateBy { it.id }
         val final = edit.options.mapIndexed { index, option ->
-            RatingOptionEntity(option.id, fieldId, Rules.name(option.label), Rules.nameKey(option.label), index)
+            ChoiceOptionEntity(option.id, fieldId, Rules.name(option.label), Rules.nameKey(option.label), index)
         }
         val keys = (old + final).map { it.labelKey }.toMutableSet()
         val finalById = final.associateBy { it.id }
-        // Park changed keys to permit label swaps, then remove only unused options.
+        // Park changed keys to permit label swaps, then clear removed selections before deleting options.
         old.forEach { before ->
             if (finalById[before.id]?.labelKey != before.labelKey)
                 dao.updateOption(before.copy(labelKey = temporaryKey(keys)))
@@ -165,7 +164,7 @@ class CollectionRepository(private val db: RatingListDatabase) {
         if (newOptions.isNotEmpty()) dao.insertOptions(newOptions)
         old.filter { it.id !in finalById }.forEach { removed ->
             require(edit.replacements.containsKey(removed.id) && edit.replacements[removed.id] == null)
-            require(dao.ratingUsage(fieldId, removed.id) == 0) { "Rating option is in use" }
+            dao.clearChoiceValues(fieldId, removed.id)
             dao.deleteOption(removed.id)
         }
     }
@@ -199,11 +198,11 @@ class CollectionRepository(private val db: RatingListDatabase) {
         dao.updateCollection(collection.copy(archived = archived))
     }
 
-    suspend fun updateSorting(id: String, sortFieldId: String, descending: Boolean, status: ItemStatus? = null) = db.withTransaction {
+    suspend fun updateSorting(id: String, sortFieldId: String, descending: Boolean, choiceFilter: String? = null) = db.withTransaction {
         val collection = activeCollection(id)
         val field = requireNotNull(dao.fields(id).firstOrNull { it.id == sortFieldId && !it.archived && it.sortable }) { "Invalid sorting field" }
-        require(status == null || field.type == FieldType.STATUS.name) { "Status filter requires a Status field" }
-        dao.updateCollection(collection.copy(sortFieldId = sortFieldId, descending = descending, sortStatus = status?.name))
+        require(choiceFilter == null || (field.type == FieldType.CHOICE.name && dao.option(choiceFilter)?.fieldId == sortFieldId)) { "Invalid choice filter" }
+        dao.updateCollection(collection.copy(sortFieldId = sortFieldId, descending = descending, sortChoiceId = choiceFilter))
     }
 
     suspend fun updateCollectionSettings(id: String, sortFieldId: String?, descending: Boolean, secondaryFieldId: String?) = db.withTransaction {
@@ -214,7 +213,7 @@ class CollectionRepository(private val db: RatingListDatabase) {
         requireNotNull(sort) { "Invalid sorting field" }
         require(secondaryFieldId == null || fields.any { it.id == secondaryFieldId && !it.isPrimary }) { "Invalid secondary field" }
         dao.updateCollection(collection.copy(sortFieldId = sort.id, descending = descending, secondaryFieldId = secondaryFieldId,
-            sortStatus = collection.sortStatus.takeIf { sort.id == collection.sortFieldId && sort.type == FieldType.STATUS.name }))
+            sortChoiceId = collection.sortChoiceId.takeIf { sort.id == collection.sortFieldId && sort.type == FieldType.CHOICE.name }))
     }
 
     suspend fun setFieldArchived(collectionId: String, fieldId: String, archived: Boolean) = db.withTransaction {
@@ -277,7 +276,7 @@ class CollectionRepository(private val db: RatingListDatabase) {
         if (sortRemoved || secondaryRemoved) dao.updateCollection(collection.copy(
             sortFieldId = if (sortRemoved) fields.single { it.isPrimary }.id else collection.sortFieldId,
             descending = if (sortRemoved) retainedSortDirection(collection, fields, fields.single { it.isPrimary }) else collection.descending,
-            sortStatus = if (sortRemoved) null else collection.sortStatus,
+            sortChoiceId = if (sortRemoved) null else collection.sortChoiceId,
             secondaryFieldId = if (secondaryRemoved) null else collection.secondaryFieldId,
         ))
     }
@@ -347,11 +346,10 @@ class CollectionRepository(private val db: RatingListDatabase) {
                     require(field.type == FieldType.YEAR_PERIOD.name && value.latest >= value.first)
                     empty.copy(firstYear = Rules.year(value.first), latestYear = Rules.year(value.latest))
                 }
-                is FieldValue.Rating -> {
-                    require(field.type == FieldType.RATING.name && dao.option(value.optionId)?.fieldId == fieldId)
-                    empty.copy(ratingOptionId = value.optionId)
+                is FieldValue.Choice -> {
+                    require(field.type == FieldType.CHOICE.name && dao.option(value.optionId)?.fieldId == fieldId)
+                    empty.copy(choiceOptionId = value.optionId)
                 }
-                is FieldValue.Status -> { require(field.type == FieldType.STATUS.name); empty.copy(statusValue = value.value.name) }
             }
             dao.upsertValue(entity)
         }

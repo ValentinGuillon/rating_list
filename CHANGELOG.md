@@ -1,5 +1,13 @@
 # Changelog
 
+## Field-system redesign 5 — Choice
+
+- Replace Rating and Status with a single ordered Choice field. A card can store one option ID or no value (`-`). Keep the default rating preset for convenience.
+- Permit edits to used options, preserving IDs through renaming and reordering; confirmed removal clears affected selections and deletes only cards losing their last stored value. Integrate exact counts with the existing template summary and preserve archived values.
+- Sort by option order and filter by individual choice ID; retain valid filters through rename/reorder and clear deleted filters.
+- Advance to Room schema 9 and portable profile format 7. As an unreleased development app, use only the current schema/profile with explicit debug reset; replace historical migration tests with current-schema reopen coverage. Refresh the synthetic profile (53 cards) and add regression tests.
+- Credit the original concept and entirely AI-assisted development in the README, not in the app.
+
 ## Field-system redesign 4 — template modification summary
 
 - R8: separate permanent deletions of previously archived fields into a compact full-width red section above the active comparison, with individual usage counts, a shared loss warning and a divider. Ordinary archive/restore transitions remain inline.

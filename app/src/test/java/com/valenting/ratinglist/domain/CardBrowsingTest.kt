@@ -7,8 +7,8 @@ import org.junit.Test
 class CardBrowsingTest {
     private fun card(name: String, value: FieldValue?) = BrowsableCard(name, name, value)
     private fun order(cards: List<BrowsableCard>, reverse: Boolean = false, query: String = "",
-        ratings: Map<String, Int> = emptyMap(), status: ItemStatus? = null) =
-        CardBrowsing.ordered(cards, query, reverse, ratings, status).map { it.primary }
+        choices: Map<String, Int> = emptyMap(), status: String? = null) =
+        CardBrowsing.ordered(cards, query, reverse, choices, status).map { it.primary }
 
     @Test fun searchIgnoresCaseAndAccentsAndOnlyMatchesPrimary() {
         val cards = listOf(card("Été", FieldValue.Text("winter")), card("Hiver", FieldValue.Text("été")),
@@ -56,16 +56,13 @@ class CardBrowsingTest {
         assertEquals(listOf("Late", "Alpha", "Zulu", "Early", "None"), order(cards, true))
     }
 
-    @Test fun ratingsUseScalePositionsNotLabelsAndStatusHasFixedOrder() {
-        val rating = listOf(card("Best", FieldValue.Rating("x")), card("Worst", FieldValue.Rating("y")),
-            card("Missing", null), card("Also best", FieldValue.Rating("x")))
+    @Test fun choicesUseDefinedPositionsNotLabels() {
+        val rating = listOf(card("Best", FieldValue.Choice("x")), card("Worst", FieldValue.Choice("y")),
+            card("Missing", null), card("Also best", FieldValue.Choice("x")))
         val ranks = mapOf("x" to 0, "y" to 1)
-        assertEquals(listOf("Also best", "Best", "Worst", "Missing"), order(rating, ratings = ranks))
-        assertEquals(listOf("Worst", "Also best", "Best", "Missing"), order(rating, true, ratings = ranks))
-        val statuses = listOf(card("B", FieldValue.Status(ItemStatus.ONGOING)), card("C", FieldValue.Status(ItemStatus.CANCELED)),
-            card("A", FieldValue.Status(ItemStatus.COMPLETED)), card("None", null))
-        assertEquals(listOf("C", "A", "B", "None"), order(statuses))
-        assertEquals(listOf("B", "A", "C", "None"), order(statuses, true))
+        assertEquals(listOf("Also best", "Best", "Worst", "Missing"), order(rating, choices = ranks))
+        assertEquals(listOf("Worst", "Also best", "Best", "Missing"), order(rating, true, choices = ranks))
+        assertEquals(listOf("Worst", "Also best", "Best", "Missing"), order(rating, choices = mapOf("y" to 0, "x" to 1)))
     }
 
     @Test fun textAndPrimarySortAreAlphabeticalAndTieBreakersStayAscending() {
@@ -78,19 +75,19 @@ class CardBrowsingTest {
         assertEquals(listOf("Zulu", "None", "Bravo", "Alpha"), order(primary, true))
     }
 
-    @Test fun statusFiltersCombineWithSearchAndExcludeMissingValues() {
-        val cards = listOf(card("Zulu", FieldValue.Status(ItemStatus.ONGOING)),
-            card("Été", FieldValue.Status(ItemStatus.ONGOING)), card("Alpha", FieldValue.Status(ItemStatus.COMPLETED)),
-            card("Bravo", FieldValue.Status(ItemStatus.CANCELED)), card("None", null))
-        assertEquals(listOf("Été", "Zulu"), order(cards, status = ItemStatus.ONGOING))
-        assertEquals(listOf("Été", "Zulu"), order(cards, reverse = true, status = ItemStatus.ONGOING))
-        assertEquals(listOf("Été"), order(cards, query = "ETE", status = ItemStatus.ONGOING))
-        assertEquals(listOf("Alpha"), order(cards, status = ItemStatus.COMPLETED))
-        assertEquals(listOf("Bravo"), order(cards, status = ItemStatus.CANCELED))
-        assertEquals(emptyList<String>(), order(cards, query = "None", status = ItemStatus.ONGOING))
+    @Test fun choiceFiltersCombineWithSearchAndExcludeMissingValues() {
+        val cards = listOf(card("Zulu", FieldValue.Choice("ONGOING")),
+            card("Été", FieldValue.Choice("ONGOING")), card("Alpha", FieldValue.Choice("COMPLETED")),
+            card("Bravo", FieldValue.Choice("CANCELED")), card("None", null))
+        assertEquals(listOf("Été", "Zulu"), order(cards, choices = mapOf("COMPLETED" to 0, "ONGOING" to 1, "CANCELED" to 2), status = "ONGOING"))
+        assertEquals(listOf("Été", "Zulu"), order(cards, reverse = true, choices = mapOf("COMPLETED" to 0, "ONGOING" to 1, "CANCELED" to 2), status = "ONGOING"))
+        assertEquals(listOf("Été"), order(cards, query = "ETE", choices = mapOf("COMPLETED" to 0, "ONGOING" to 1, "CANCELED" to 2), status = "ONGOING"))
+        assertEquals(listOf("Alpha"), order(cards, choices = mapOf("COMPLETED" to 0, "ONGOING" to 1, "CANCELED" to 2), status = "COMPLETED"))
+        assertEquals(listOf("Bravo"), order(cards, choices = mapOf("COMPLETED" to 0, "ONGOING" to 1, "CANCELED" to 2), status = "CANCELED"))
+        assertEquals(emptyList<String>(), order(cards, query = "None", choices = mapOf("COMPLETED" to 0, "ONGOING" to 1, "CANCELED" to 2), status = "ONGOING"))
         assertEquals(5, order(cards.map { it.copy(value = FieldValue.Text(it.primary)) }).size)
         assertEquals(listOf("Missing"), order(listOf(card("Missing", null))))
-        assertEquals(listOf("Unknown rating"), order(listOf(card("Unknown rating", FieldValue.Rating("x")))))
+        assertEquals(listOf("Unknown rating"), order(listOf(card("Unknown rating", FieldValue.Choice("x")))))
     }
 
     @Test fun missingSortValuesUseDefaultPrimaryOrderAndStillRespectSearch() {
@@ -100,8 +97,8 @@ class CardBrowsingTest {
         assertEquals(listOf("Bravo", "Zero", "Alpha", "Éclair", "Zulu", ""), order(cards, true))
         assertEquals(listOf("Éclair"), order(cards, query = "ECLAIR"))
         assertEquals(2, CardBrowsing.filledCount(cards))
-        assertEquals(1, CardBrowsing.filledCount(listOf(card("A", FieldValue.Rating("a")),
-            card("B", FieldValue.Rating("missing")), card("C", null)), mapOf("a" to 0)))
+        assertEquals(1, CardBrowsing.filledCount(listOf(card("A", FieldValue.Choice("a")),
+            card("B", FieldValue.Choice("missing")), card("C", null)), mapOf("a" to 0)))
         assertEquals(0, CardBrowsing.filledCount(listOf(card("A", FieldValue.Text("  ")), card("B", null))))
     }
 

@@ -30,29 +30,33 @@ interface CollectionDao {
     suspend fun card(id: String): CardEntity?
     @Query("SELECT * FROM field_values WHERE collectionId = :collectionId ORDER BY cardId, fieldId")
     suspend fun values(collectionId: String): List<FieldValueEntity>
-    @Query("SELECT o.* FROM rating_options o JOIN fields f ON o.fieldId = f.id WHERE f.collectionId = :collectionId ORDER BY o.fieldId, o.position, o.id")
-    suspend fun options(collectionId: String): List<RatingOptionEntity>
-    @Query("SELECT * FROM rating_options WHERE id = :id")
-    suspend fun option(id: String): RatingOptionEntity?
+    @Query("SELECT o.* FROM choice_options o JOIN fields f ON o.fieldId = f.id WHERE f.collectionId = :collectionId ORDER BY o.fieldId, o.position, o.id")
+    suspend fun options(collectionId: String): List<ChoiceOptionEntity>
+    @Query("SELECT * FROM choice_options WHERE id = :id")
+    suspend fun option(id: String): ChoiceOptionEntity?
 
     @Query("SELECT COALESCE(MAX(creationOrder), 0) + 1 FROM collections")
     suspend fun nextCreationOrder(): Long
 
     @Insert suspend fun insertCollection(value: CollectionEntity)
     @Insert suspend fun insertFields(values: List<FieldEntity>)
-    @Insert suspend fun insertOptions(values: List<RatingOptionEntity>)
+    @Insert suspend fun insertOptions(values: List<ChoiceOptionEntity>)
     @Insert suspend fun insertCard(value: CardEntity)
     @Update suspend fun updateCollection(value: CollectionEntity)
     @Update suspend fun updateField(value: FieldEntity)
-    @Update suspend fun updateOption(value: RatingOptionEntity)
-    @Query("DELETE FROM rating_options WHERE id = :id") suspend fun deleteOption(id: String)
-    @Query("SELECT COUNT(*) FROM field_values WHERE fieldId = :fieldId AND ratingOptionId = :optionId")
-    suspend fun ratingUsage(fieldId: String, optionId: String): Int
+    @Update suspend fun updateOption(value: ChoiceOptionEntity)
+    @Query("DELETE FROM field_values WHERE fieldId = :fieldId AND choiceOptionId = :optionId")
+    suspend fun clearChoiceValues(fieldId: String, optionId: String)
+    @Query("DELETE FROM choice_options WHERE id = :id") suspend fun deleteOption(id: String)
+    @Query("SELECT COUNT(*) FROM field_values WHERE fieldId = :fieldId AND choiceOptionId = :optionId")
+    suspend fun choiceUsage(fieldId: String, optionId: String): Int
     @Upsert suspend fun upsertValue(value: FieldValueEntity)
     @Query("DELETE FROM field_values WHERE cardId = :cardId AND fieldId = :fieldId")
     suspend fun clearValue(cardId: String, fieldId: String)
     @Query("SELECT EXISTS(SELECT 1 FROM field_values WHERE cardId = :cardId)")
     suspend fun hasCardValues(cardId: String): Boolean
+    @Query("SELECT id FROM cards WHERE collectionId = :collectionId AND NOT EXISTS (SELECT 1 FROM field_values WHERE cardId = cards.id)")
+    suspend fun emptyCardIds(collectionId: String): List<String>
     @Query("DELETE FROM cards WHERE id = :id") suspend fun deleteCard(id: String)
     @Query("DELETE FROM fields WHERE id = :id") suspend fun deleteField(id: String)
     @Query("DELETE FROM collections WHERE id = :id") suspend fun deleteCollection(id: String)

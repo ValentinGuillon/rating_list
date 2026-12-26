@@ -5,13 +5,13 @@ import java.text.Normalizer
 import java.util.Locale
 import java.util.UUID
 
-// Persist enum names, never ordinals. Renaming a constant requires migration.
+// Persist enum names, never ordinals. The current development schema is authoritative.
 enum class FieldType {
-    TEXT, LONG_TEXT, NUMBER, YEAR, MONTH_YEAR, YEARS, YEAR_PERIOD, RATING, STATUS, DATE, DATES, PERIOD, PERIODS;
+    TEXT, LONG_TEXT, NUMBER, YEAR, MONTH_YEAR, YEARS, YEAR_PERIOD, CHOICE, DATE, DATES, PERIOD, PERIODS;
 
     companion object {
-        // Legacy types remain readable for old backups and migration tests only.
-        val selectable = listOf(TEXT, LONG_TEXT, NUMBER, DATE, PERIOD, RATING, STATUS)
+        // Historical date helpers are not selectable or valid in current profiles.
+        val selectable = listOf(TEXT, LONG_TEXT, NUMBER, DATE, PERIOD, CHOICE)
     }
 }
 
@@ -74,8 +74,6 @@ data class PartialPeriod(val first: PartialDate, val latest: PartialDate) : Comp
     }
 }
 
-enum class ItemStatus { CANCELED, COMPLETED, ONGOING }
-
 object CollectionRules {
     val defaultRatings = listOf("S", "A+", "A", "A-", "B+", "B", "B-", "C+", "C", "C-", "D+", "D", "D-", "E+", "E", "E-")
 
@@ -109,7 +107,7 @@ data class FieldDraft(
     val type: FieldType,
     val sortable: Boolean = true,
     val isPrimary: Boolean = false,
-    val ratingLabels: List<String> = if (type == FieldType.RATING) CollectionRules.defaultRatings else emptyList(),
+    val choiceLabels: List<String> = if (type == FieldType.CHOICE) CollectionRules.defaultRatings else emptyList(),
 )
 
 sealed interface FieldValue {
@@ -123,6 +121,5 @@ sealed interface FieldValue {
     data class YearPeriod(val first: Int, val latest: Int) : FieldValue
     data class Period(val value: PartialPeriod) : FieldValue
     data class Periods(val values: List<PartialPeriod>) : FieldValue
-    data class Rating(val optionId: String) : FieldValue
-    data class Status(val value: ItemStatus) : FieldValue
+    data class Choice(val optionId: String) : FieldValue
 }

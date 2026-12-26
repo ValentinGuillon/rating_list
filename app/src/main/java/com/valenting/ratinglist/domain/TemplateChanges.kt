@@ -2,14 +2,14 @@ package com.valenting.ratinglist.domain
 
 /** A field label alone is not an identity: duplicate labels and types are allowed. */
 data class TemplateFieldRef(val id: String, val name: String, val type: FieldType, val position: Int)
-data class TemplateRatingRef(val id: String, val label: String, val position: Int)
+data class TemplateChoiceRef(val id: String, val label: String, val position: Int)
 enum class TemplateChangeCategory { ADDED, REMOVED, MODIFIED }
 enum class TemplateFieldRole { PRIMARY, SECONDARY }
 
 /** Net changes relative to the original snapshot, not a history of editor actions. */
 sealed class TemplateChange(val category: TemplateChangeCategory) {
     data class CollectionRenamed(val before: String, val after: String) : TemplateChange(TemplateChangeCategory.MODIFIED)
-    data class FieldAdded(val field: TemplateFieldRef, val sortable: Boolean, val ratings: List<String>) : TemplateChange(TemplateChangeCategory.ADDED)
+    data class FieldAdded(val field: TemplateFieldRef, val sortable: Boolean, val choices: List<String>) : TemplateChange(TemplateChangeCategory.ADDED)
     data class FieldRemoved(val field: TemplateFieldRef, val action: FieldRemoval, val valueCount: Int, val wasArchived: Boolean) : TemplateChange(TemplateChangeCategory.REMOVED)
     data class FieldRestored(val field: TemplateFieldRef, val valueCount: Int) : TemplateChange(TemplateChangeCategory.MODIFIED)
     data class FieldRenamed(val before: TemplateFieldRef, val after: TemplateFieldRef) : TemplateChange(TemplateChangeCategory.MODIFIED)
@@ -18,10 +18,10 @@ sealed class TemplateChange(val category: TemplateChangeCategory) {
     data class FieldOrderChanged(val before: List<TemplateFieldRef>, val after: List<TemplateFieldRef>,
         val movedIds: Set<String> = emptySet()) : TemplateChange(TemplateChangeCategory.MODIFIED)
     data class RoleChanged(val role: TemplateFieldRole, val before: TemplateFieldRef?, val after: TemplateFieldRef?) : TemplateChange(TemplateChangeCategory.MODIFIED)
-    data class RatingAdded(val field: TemplateFieldRef, val option: TemplateRatingRef) : TemplateChange(TemplateChangeCategory.ADDED)
-    data class RatingRemoved(val field: TemplateFieldRef, val option: TemplateRatingRef, val valueCount: Int) : TemplateChange(TemplateChangeCategory.REMOVED)
-    data class RatingRenamed(val field: TemplateFieldRef, val before: TemplateRatingRef, val after: TemplateRatingRef) : TemplateChange(TemplateChangeCategory.MODIFIED)
-    data class RatingOrderChanged(val field: TemplateFieldRef, val before: List<TemplateRatingRef>, val after: List<TemplateRatingRef>) : TemplateChange(TemplateChangeCategory.MODIFIED)
+    data class ChoiceAdded(val field: TemplateFieldRef, val option: TemplateChoiceRef) : TemplateChange(TemplateChangeCategory.ADDED)
+    data class ChoiceRemoved(val field: TemplateFieldRef, val option: TemplateChoiceRef, val valueCount: Int) : TemplateChange(TemplateChangeCategory.REMOVED)
+    data class ChoiceRenamed(val field: TemplateFieldRef, val before: TemplateChoiceRef, val after: TemplateChoiceRef) : TemplateChange(TemplateChangeCategory.MODIFIED)
+    data class ChoiceOrderChanged(val field: TemplateFieldRef, val before: List<TemplateChoiceRef>, val after: List<TemplateChoiceRef>) : TemplateChange(TemplateChangeCategory.MODIFIED)
 }
 
 /** Compare the same resolved fields and normalized labels that the repository saves.
@@ -32,8 +32,8 @@ fun TemplateEditRules.changes(original: TemplateCreationDraft, draft: TemplateCr
     require(isValid(draft))
     fun fieldRef(field: CreationField, position: Int) =
         TemplateFieldRef(field.id, CollectionRules.name(field.name), field.type, position)
-    fun ratingRefs(options: List<RatingChoice>) = options.mapIndexed { index, option ->
-        TemplateRatingRef(option.id, CollectionRules.name(option.label), index + 1)
+    fun choiceRefs(options: List<ChoiceOption>) = options.mapIndexed { index, option ->
+        TemplateChoiceRef(option.id, CollectionRules.name(option.label), index + 1)
     }
     val before = original.fields.mapIndexed { index, field -> fieldRef(field, index + 1) }
     val beforeById = before.associateBy { it.id }
@@ -62,7 +62,7 @@ fun TemplateEditRules.changes(original: TemplateCreationDraft, draft: TemplateCr
             val stored = row.stored
             if (stored == null) {
                 add(TemplateChange.FieldAdded(ref, field.sortable,
-                    if (field.type == FieldType.RATING) field.ratingLabels.map(CollectionRules::name) else emptyList()))
+                    if (field.type == FieldType.CHOICE) field.choiceLabels.map(CollectionRules::name) else emptyList()))
                 continue
             }
             // A staged archive followed by restoration of an originally active field is not a restoration on disk.
@@ -70,23 +70,23 @@ fun TemplateEditRules.changes(original: TemplateCreationDraft, draft: TemplateCr
             val old = storedRefs.getValue(field.id)
             if (old.name != ref.name) add(TemplateChange.FieldRenamed(old, ref))
             if (stored.field.sortable != field.sortable) add(TemplateChange.SortableChanged(ref, stored.field.sortable, field.sortable))
-            if (field.type != FieldType.RATING) continue
-            val oldOptions = ratingRefs(requireNotNull(stored.field.ratingEdit).options)
-            val newOptions = ratingRefs(requireNotNull(field.ratingEdit).options)
+            if (field.type != FieldType.CHOICE) continue
+            val oldOptions = choiceRefs(requireNotNull(stored.field.choiceEdit).options)
+            val newOptions = choiceRefs(requireNotNull(field.choiceEdit).options)
             val oldOptionsById = oldOptions.associateBy { it.id }
             val newOptionsById = newOptions.associateBy { it.id }
             oldOptions.filter { it.id !in newOptionsById }.forEach { option ->
-                add(TemplateChange.RatingRemoved(ref, option, stored.optionUsage[option.id] ?: 0))
+                add(TemplateChange.ChoiceRemoved(ref, option, stored.optionUsage[option.id] ?: 0))
             }
             newOptions.forEach { option ->
                 val previous = oldOptionsById[option.id]
-                if (previous == null) add(TemplateChange.RatingAdded(ref, option))
-                else if (previous.label != option.label) add(TemplateChange.RatingRenamed(ref, previous, option))
+                if (previous == null) add(TemplateChange.ChoiceAdded(ref, option))
+                else if (previous.label != option.label) add(TemplateChange.ChoiceRenamed(ref, previous, option))
             }
             // Insertion/deletion shifts positions, but is not itself a reorder of surviving options.
             val commonOld = oldOptions.filter { it.id in newOptionsById }
             val commonNew = newOptions.filter { it.id in oldOptionsById }
-            if (commonOld.map { it.id } != commonNew.map { it.id }) add(TemplateChange.RatingOrderChanged(ref, commonOld, commonNew))
+            if (commonOld.map { it.id } != commonNew.map { it.id }) add(TemplateChange.ChoiceOrderChanged(ref, commonOld, commonNew))
         }
         val emptied = cardsEmptiedByDeletion(draft).size
         if (emptied > 0) add(TemplateChange.CardsEmptied(emptied))

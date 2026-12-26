@@ -11,7 +11,7 @@ class InterchangeablePrimaryTest {
             val original = TemplateCreationDraft("Films", listOf(
                 CreationField("p", "Name", primary = true),
                 CreationField("a", "Name"),
-                CreationField("b", "Name", type, sortable = false),
+                CreationField("b", "Name", type, sortable = false, choiceLabels = listOf("A")),
                 CreationField("c", "Other")), secondaryId = "b")
             val selected = original.selectPrimary("b")
             assertEquals(listOf("b", "p", "a", "c"), selected.fields.map { it.id })
@@ -69,8 +69,8 @@ class InterchangeablePrimaryTest {
         assertEquals(primaryEqualityKey(FieldValue.Text("Line 1\nLine 2")), primaryEqualityKey(FieldValue.Text("LINE 1\nLINE 2")))
         assertEquals(primaryEqualityKey(FieldValue.Number(BigDecimal("12.00"))), primaryEqualityKey(FieldValue.Number(BigDecimal("12"))))
         assertEquals(primaryEqualityKey(FieldValue.Date(PartialDate(2026))), primaryEqualityKey(FieldValue.Dates(listOf(PartialDate(2026)))))
-        assertNotEquals(primaryEqualityKey(FieldValue.Rating("id-a")), primaryEqualityKey(FieldValue.Rating("id-b")))
-        assertNotEquals(primaryEqualityKey(FieldValue.Status(ItemStatus.CANCELED)), primaryEqualityKey(FieldValue.Status(ItemStatus.COMPLETED)))
+        assertNotEquals(primaryEqualityKey(FieldValue.Choice("id-a")), primaryEqualityKey(FieldValue.Choice("id-b")))
+        assertNotEquals(primaryEqualityKey(FieldValue.Choice("canceled")), primaryEqualityKey(FieldValue.Choice("completed")))
         assertNull(primaryEqualityKey(null))
         assertNull(primaryEqualityKey(FieldValue.Text(" \n ")))
         assertNull(primaryEqualityKey(FieldValue.Dates(emptyList())))
@@ -88,25 +88,25 @@ class InterchangeablePrimaryTest {
             assertEquals(listOf("ten", "two", "hundred", "three", "empty"),
                 CardBrowsing.ordered(rows, "", descending, primaryType = FieldType.NUMBER).map { it.id })
         }
-        val rated = listOf(BrowsableCard("a", "S", null, FieldValue.Rating("s")),
-            BrowsableCard("b", "A", null, FieldValue.Rating("a")), BrowsableCard("c", "", null, null))
+        val rated = listOf(BrowsableCard("a", "S", null, FieldValue.Choice("s")),
+            BrowsableCard("b", "A", null, FieldValue.Choice("a")), BrowsableCard("c", "", null, null))
         assertEquals(listOf("a", "b", "c"), CardBrowsing.ordered(rated, "", true,
-            mapOf("s" to 0, "a" to 1), primaryType = FieldType.RATING).map { it.id })
+            mapOf("s" to 0, "a" to 1), primaryType = FieldType.CHOICE).map { it.id })
     }
 
-    @Test fun snapshotUsesTypedValuesAndSearchesRatingLabelsInsteadOfIds() {
+    @Test fun snapshotUsesTypedValuesAndSearchesChoiceLabelsInsteadOfIds() {
         val snapshot = CollectionSnapshot(CollectionEntity("c", "Films", "films", sortFieldId = "r"),
-            listOf(FieldEntity("r", "c", "Rating", "rating", "RATING", 0, true, true),
+            listOf(FieldEntity("r", "c", "Rating", "rating", "CHOICE", 0, true, true),
                 FieldEntity("n", "c", "Number", "number", "NUMBER", 1, true)),
             listOf(CardEntity("filled", "c"), CardEntity("empty", "c"), CardEntity("other", "c")),
-            listOf(FieldValueEntity("filled", "r", "c", ratingOptionId = "uuid-1"),
-                FieldValueEntity("other", "r", "c", ratingOptionId = "uuid-1"),
+            listOf(FieldValueEntity("filled", "r", "c", choiceOptionId = "uuid-1"),
+                FieldValueEntity("other", "r", "c", choiceOptionId = "uuid-1"),
                 FieldValueEntity("empty", "n", "c", numberValue = "0")),
-            listOf(RatingOptionEntity("uuid-1", "r", "Excellent", "excellent", 0)))
+            listOf(ChoiceOptionEntity("uuid-1", "r", "Excellent", "excellent", 0)))
         assertEquals("uuid-1", snapshot.cardDraft("filled")["r"])
         assertEquals("", snapshot.cardDraft("empty")["r"])
-        assertEquals(2, snapshot.primaryDuplicateCount(null, FieldValue.Rating("uuid-1")))
-        assertEquals(1, snapshot.primaryDuplicateCount("filled", FieldValue.Rating("uuid-1")))
+        assertEquals(2, snapshot.primaryDuplicateCount(null, FieldValue.Choice("uuid-1")))
+        assertEquals(1, snapshot.primaryDuplicateCount("filled", FieldValue.Choice("uuid-1")))
         assertEquals(0, snapshot.primaryDuplicateCount(null, null))
         assertEquals(listOf("filled", "other"), snapshot.browseCards("excellent").map { it.id })
         assertTrue(snapshot.browseCards("uuid-1").isEmpty())
