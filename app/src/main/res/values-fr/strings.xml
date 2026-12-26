@@ -231,4 +231,24 @@
     <string name="template_summary_moved">Déplacé par rapport aux autres champs</string>
     <string name="template_summary_property">%1$s : %2$s</string>
     <string name="template_summary_choice_reordered">Ordre des choix modifié</string>
+    <string name="type_tags">Étiquettes</string>
+    <string name="action_add_tag">+ Étiquette</string>
+    <string name="tag_add">Ajouter</string>
+    <string name="tag_label">Étiquette</string>
+    <string name="tag_duplicate">Cette étiquette est déjà sélectionnée.</string>
+    <string name="tag_suggestions">Étiquettes existantes</string>
+    <string name="tag_move_up">Monter l’étiquette</string>
+    <string name="tag_move_down">Descendre l’étiquette</string>
+    <string name="tag_remove">Retirer l’étiquette</string>
+    <string name="tag_remove_message">Retirer « %1$s » de cette fiche ?</string>
+    <string name="tag_filter_title">Filtrer par étiquettes</string>
+    <string name="tag_filter_instructions">Afficher les fiches contenant au moins une étiquette sélectionnée. Ne rien sélectionner pour afficher toutes les fiches.</string>
+    <string name="tag_filter_any_short">Au moins une</string>
+    <string name="tag_filter_all_short">Toutes</string>
+    <string name="tag_filter_all_instructions">Afficher les fiches contenant toutes les étiquettes sélectionnées. Ne rien sélectionner pour afficher toutes les fiches.</string>
+    <plurals name="tag_filter_count">
+        <item quantity="one">%d étiquette</item>
+        <item quantity="many">%d d’étiquettes</item>
+        <item quantity="other">%d étiquettes</item>
+    </plurals>
 </resources>

@@ -1,6 +1,6 @@
 {
   "format": "rating-list-profile",
-  "version": 7,
+  "version": 8,
   "preferences": {
     "language": "en",
     "darkTheme": null
@@ -15,6 +15,7 @@
       "descending": false,
       "secondaryFieldId": "60025f6e-d3c4-56d2-8333-72286e21eed5",
       "sortChoiceId": null,
+      "sortTagKeys": null,
       "fields": [
         {
           "id": "82fd74d9-00bb-5615-9c6c-529ca3f944e4",
@@ -143,10 +144,28 @@
           "archived": false
         },
         {
+          "id": "12bd2f06-0538-5a94-ad08-25e39b4a575d",
+          "name": "Genres",
+          "type": "TAGS",
+          "position": 14,
+          "sortable": true,
+          "primary": false,
+          "archived": false
+        },
+        {
+          "id": "d804c512-171a-5614-a005-28c87651c811",
+          "name": "Actors",
+          "type": "TAGS",
+          "position": 15,
+          "sortable": true,
+          "primary": false,
+          "archived": false
+        },
+        {
           "id": "a085792f-8aea-531e-a39c-4447744b71d4",
           "name": "Release",
           "type": "DATE",
-          "position": 14,
+          "position": 16,
           "sortable": true,
           "primary": false,
           "archived": true
@@ -155,7 +174,7 @@
           "id": "2a59ac0a-8d05-5c17-ae6b-6d578f0c2d40",
           "name": "Old notes",
           "type": "LONG_TEXT",
-          "position": 15,
+          "position": 17,
           "sortable": true,
           "primary": false,
           "archived": true
@@ -164,7 +183,7 @@
           "id": "12b56d26-02bf-5068-a2f8-15605e979f34",
           "name": "Old notes",
           "type": "TEXT",
-          "position": 16,
+          "position": 18,
           "sortable": true,
           "primary": false,
           "archived": true
@@ -354,6 +373,15 @@
         },
         {
           "cardId": "20a456dd-0ddf-593b-aa94-9b195a9d24ef",
+          "fieldId": "12bd2f06-0538-5a94-ad08-25e39b4a575d",
+          "text": "Comedy\nHorror",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "choiceOptionId": null
+        },
+        {
+          "cardId": "20a456dd-0ddf-593b-aa94-9b195a9d24ef",
           "fieldId": "1bcace6a-e594-59bc-931a-d30c897ea3d7",
           "text": null,
           "number": "-2.5",
@@ -444,6 +472,15 @@
         },
         {
           "cardId": "20a456dd-0ddf-593b-aa94-9b195a9d24ef",
+          "fieldId": "d804c512-171a-5614-a005-28c87651c811",
+          "text": "Alex",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "choiceOptionId": null
+        },
+        {
+          "cardId": "20a456dd-0ddf-593b-aa94-9b195a9d24ef",
           "fieldId": "deafe12c-6998-5eae-9e6a-f72025edd543",
           "text": null,
           "number": "1",
@@ -464,6 +501,15 @@
           "cardId": "20a456dd-0ddf-593b-aa94-9b195a9d24ef",
           "fieldId": "fa6d6429-26cc-5e45-b3ae-8f271fab8a45",
           "text": "2000",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "choiceOptionId": null
+        },
+        {
+          "cardId": "2566e07e-6400-5a9a-b495-f596aa6dfa49",
+          "fieldId": "12bd2f06-0538-5a94-ad08-25e39b4a575d",
+          "text": "Café, Paris\nScience fiction",
           "number": null,
           "firstYear": null,
           "latestYear": null,
@@ -527,6 +573,24 @@
           "cardId": "2566e07e-6400-5a9a-b495-f596aa6dfa49",
           "fieldId": "cbd839a6-b389-5e3e-a1cf-d7c3954aeb90",
           "text": "Accent-insensitive search: resume.",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "choiceOptionId": null
+        },
+        {
+          "cardId": "2566e07e-6400-5a9a-b495-f596aa6dfa49",
+          "fieldId": "d804c512-171a-5614-a005-28c87651c811",
+          "text": "Élodie",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "choiceOptionId": null
+        },
+        {
+          "cardId": "2da72999-37ce-52c4-b36e-e25154000b49",
+          "fieldId": "12bd2f06-0538-5a94-ad08-25e39b4a575d",
+          "text": "Horror\nDrama",
           "number": null,
           "firstYear": null,
           "latestYear": null,
@@ -617,6 +681,15 @@
           "cardId": "2da72999-37ce-52c4-b36e-e25154000b49",
           "fieldId": "a085792f-8aea-531e-a39c-4447744b71d4",
           "text": "2024-02",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "choiceOptionId": null
+        },
+        {
+          "cardId": "2da72999-37ce-52c4-b36e-e25154000b49",
+          "fieldId": "d804c512-171a-5614-a005-28c87651c811",
+          "text": "Morgan\nSam",
           "number": null,
           "firstYear": null,
           "latestYear": null,
@@ -840,6 +913,15 @@
         },
         {
           "cardId": "b5bca19b-dd31-578c-a6bf-caa58cb02a5a",
+          "fieldId": "12bd2f06-0538-5a94-ad08-25e39b4a575d",
+          "text": "Drama\nScience fiction",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "choiceOptionId": null
+        },
+        {
+          "cardId": "b5bca19b-dd31-578c-a6bf-caa58cb02a5a",
           "fieldId": "1bcace6a-e594-59bc-931a-d30c897ea3d7",
           "text": null,
           "number": "1234567890.0000000000000001",
@@ -948,6 +1030,15 @@
         },
         {
           "cardId": "b5bca19b-dd31-578c-a6bf-caa58cb02a5a",
+          "fieldId": "d804c512-171a-5614-a005-28c87651c811",
+          "text": "Alex\nMorgan",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "choiceOptionId": null
+        },
+        {
+          "cardId": "b5bca19b-dd31-578c-a6bf-caa58cb02a5a",
           "fieldId": "deafe12c-6998-5eae-9e6a-f72025edd543",
           "text": null,
           "number": "12",
@@ -968,6 +1059,15 @@
           "cardId": "b5bca19b-dd31-578c-a6bf-caa58cb02a5a",
           "fieldId": "fa6d6429-26cc-5e45-b3ae-8f271fab8a45",
           "text": "2001-04,2026-12-25",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "choiceOptionId": null
+        },
+        {
+          "cardId": "f1ce39c9-acbd-58bd-a879-988f8f275ccd",
+          "fieldId": "12bd2f06-0538-5a94-ad08-25e39b4a575d",
+          "text": "Comedy",
           "number": null,
           "firstYear": null,
           "latestYear": null,
@@ -1011,6 +1111,7 @@
       "descending": true,
       "secondaryFieldId": "5fb94390-2490-5169-8b29-0b36d9947f55",
       "sortChoiceId": null,
+      "sortTagKeys": null,
       "fields": [
         {
           "id": "f828e36b-47cd-5e07-98bd-e3b4d5a7d1a2",
@@ -1257,6 +1358,7 @@
       "descending": false,
       "secondaryFieldId": "0a020198-a203-522e-a209-49ed420b3650",
       "sortChoiceId": null,
+      "sortTagKeys": null,
       "fields": [
         {
           "id": "1f667e4f-91be-5c69-9570-da4ba289682b",
@@ -1400,6 +1502,7 @@
       "descending": true,
       "secondaryFieldId": "baba01a8-86ca-5d72-b102-a32936184277",
       "sortChoiceId": null,
+      "sortTagKeys": null,
       "fields": [
         {
           "id": "329690b8-3667-534d-ab16-df5859db0b7a",
@@ -1564,6 +1667,7 @@
       "descending": true,
       "secondaryFieldId": "a4718ce1-d5d2-59a4-9b87-f737a74a181f",
       "sortChoiceId": null,
+      "sortTagKeys": null,
       "fields": [
         {
           "id": "78921706-f07c-5640-8ad1-28195e1e6eed",
@@ -1728,6 +1832,7 @@
       "descending": false,
       "secondaryFieldId": "5da44ab2-5b71-587c-9704-9f9b58bf722e",
       "sortChoiceId": null,
+      "sortTagKeys": null,
       "fields": [
         {
           "id": "b0dba53b-6a36-5840-9893-532086824e2d",
@@ -1938,6 +2043,7 @@
       "descending": false,
       "secondaryFieldId": "176e7d82-1cc5-5a84-b0f7-b9d4fccc9b42",
       "sortChoiceId": null,
+      "sortTagKeys": null,
       "fields": [
         {
           "id": "59d2e21f-412a-58fa-9855-9c0f5e9d6418",
@@ -2128,14 +2234,252 @@
       ]
     },
     {
+      "id": "f1e8112e-8d24-516e-8038-8930e0edde32",
+      "name": "Tags primary",
+      "archived": false,
+      "creationOrder": 8,
+      "sortFieldId": "8516be87-80f6-59f9-9deb-1137a74c5d34",
+      "descending": false,
+      "secondaryFieldId": "62feace8-dfcd-5af6-9e96-292d4110f616",
+      "sortChoiceId": null,
+      "sortTagKeys": null,
+      "fields": [
+        {
+          "id": "8516be87-80f6-59f9-9deb-1137a74c5d34",
+          "name": "Genres",
+          "type": "TAGS",
+          "position": 0,
+          "sortable": true,
+          "primary": true,
+          "archived": false
+        },
+        {
+          "id": "62feace8-dfcd-5af6-9e96-292d4110f616",
+          "name": "Description",
+          "type": "TEXT",
+          "position": 1,
+          "sortable": true,
+          "primary": false,
+          "archived": false
+        },
+        {
+          "id": "2dee28bb-ba23-553b-8179-5d501f2b7b39",
+          "name": "Actors",
+          "type": "TAGS",
+          "position": 2,
+          "sortable": true,
+          "primary": false,
+          "archived": false
+        },
+        {
+          "id": "e5026d52-1bac-57e9-8723-0d0d2d094881",
+          "name": "Former tags",
+          "type": "TAGS",
+          "position": 3,
+          "sortable": true,
+          "primary": false,
+          "archived": true
+        }
+      ],
+      "cards": [
+        {
+          "id": "213fa4b7-f2e7-5d00-9c93-28ac366dbc12"
+        },
+        {
+          "id": "289a693c-0833-5d0f-a50a-62f7bab376a2"
+        },
+        {
+          "id": "2ef875a6-013f-5279-b26e-d87dc2e20d39"
+        },
+        {
+          "id": "362abbb7-638c-5a63-a8f3-716976fe018e"
+        },
+        {
+          "id": "3e0e3a1a-3a46-502a-81e8-127018345904"
+        },
+        {
+          "id": "694aba62-c272-5d80-b58e-a7d10da05ff8"
+        },
+        {
+          "id": "fced31d6-2d30-5fb0-864d-ec4a08d19cab"
+        }
+      ],
+      "choiceOptions": [],
+      "values": [
+        {
+          "cardId": "213fa4b7-f2e7-5d00-9c93-28ac366dbc12",
+          "fieldId": "62feace8-dfcd-5af6-9e96-292d4110f616",
+          "text": "Remove this card to remove Unique from suggestions",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "choiceOptionId": null
+        },
+        {
+          "cardId": "213fa4b7-f2e7-5d00-9c93-28ac366dbc12",
+          "fieldId": "8516be87-80f6-59f9-9deb-1137a74c5d34",
+          "text": "Unique",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "choiceOptionId": null
+        },
+        {
+          "cardId": "289a693c-0833-5d0f-a50a-62f7bab376a2",
+          "fieldId": "2dee28bb-ba23-553b-8179-5d501f2b7b39",
+          "text": "Alex\nMorgan",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "choiceOptionId": null
+        },
+        {
+          "cardId": "289a693c-0833-5d0f-a50a-62f7bab376a2",
+          "fieldId": "62feace8-dfcd-5af6-9e96-292d4110f616",
+          "text": "First tag Horror; two values",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "choiceOptionId": null
+        },
+        {
+          "cardId": "289a693c-0833-5d0f-a50a-62f7bab376a2",
+          "fieldId": "8516be87-80f6-59f9-9deb-1137a74c5d34",
+          "text": "Horror\nDrama",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "choiceOptionId": null
+        },
+        {
+          "cardId": "289a693c-0833-5d0f-a50a-62f7bab376a2",
+          "fieldId": "e5026d52-1bac-57e9-8723-0d0d2d094881",
+          "text": "Archived label",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "choiceOptionId": null
+        },
+        {
+          "cardId": "2ef875a6-013f-5279-b26e-d87dc2e20d39",
+          "fieldId": "8516be87-80f6-59f9-9deb-1137a74c5d34",
+          "text": "Horror\nCom",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "choiceOptionId": null
+        },
+        {
+          "cardId": "2ef875a6-013f-5279-b26e-d87dc2e20d39",
+          "fieldId": "e5026d52-1bac-57e9-8723-0d0d2d094881",
+          "text": "Archived label",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "choiceOptionId": null
+        },
+        {
+          "cardId": "362abbb7-638c-5a63-a8f3-716976fe018e",
+          "fieldId": "2dee28bb-ba23-553b-8179-5d501f2b7b39",
+          "text": "Alex",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "choiceOptionId": null
+        },
+        {
+          "cardId": "362abbb7-638c-5a63-a8f3-716976fe018e",
+          "fieldId": "62feace8-dfcd-5af6-9e96-292d4110f616",
+          "text": "Missing primary, other field filled",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "choiceOptionId": null
+        },
+        {
+          "cardId": "3e0e3a1a-3a46-502a-81e8-127018345904",
+          "fieldId": "62feace8-dfcd-5af6-9e96-292d4110f616",
+          "text": "Punctuation and wrapping",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "choiceOptionId": null
+        },
+        {
+          "cardId": "3e0e3a1a-3a46-502a-81e8-127018345904",
+          "fieldId": "8516be87-80f6-59f9-9deb-1137a74c5d34",
+          "text": "Café, Paris\nOne; two\nA tag with a very long label that should wrap without losing text\ncom",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "choiceOptionId": null
+        },
+        {
+          "cardId": "694aba62-c272-5d80-b58e-a7d10da05ff8",
+          "fieldId": "2dee28bb-ba23-553b-8179-5d501f2b7b39",
+          "text": "Élodie",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "choiceOptionId": null
+        },
+        {
+          "cardId": "694aba62-c272-5d80-b58e-a7d10da05ff8",
+          "fieldId": "62feace8-dfcd-5af6-9e96-292d4110f616",
+          "text": "Both case variants; matches All (Com and com)",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "choiceOptionId": null
+        },
+        {
+          "cardId": "694aba62-c272-5d80-b58e-a7d10da05ff8",
+          "fieldId": "8516be87-80f6-59f9-9deb-1137a74c5d34",
+          "text": "Comedy\nScience fiction\nCom\ncom",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "choiceOptionId": null
+        },
+        {
+          "cardId": "fced31d6-2d30-5fb0-864d-ec4a08d19cab",
+          "fieldId": "2dee28bb-ba23-553b-8179-5d501f2b7b39",
+          "text": "Morgan",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "choiceOptionId": null
+        },
+        {
+          "cardId": "fced31d6-2d30-5fb0-864d-ec4a08d19cab",
+          "fieldId": "62feace8-dfcd-5af6-9e96-292d4110f616",
+          "text": "Same tag set in reverse order",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "choiceOptionId": null
+        },
+        {
+          "cardId": "fced31d6-2d30-5fb0-864d-ec4a08d19cab",
+          "fieldId": "8516be87-80f6-59f9-9deb-1137a74c5d34",
+          "text": "Drama\nHorror",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "choiceOptionId": null
+        }
+      ]
+    },
+    {
       "id": "a09cf4dc-6cb4-552e-a77b-7e9f439d60a6",
       "name": "Test lab",
       "archived": true,
-      "creationOrder": 8,
+      "creationOrder": 9,
       "sortFieldId": "6b34d1be-e9c4-5eb5-8477-2afa93cdac58",
       "descending": false,
       "secondaryFieldId": "82a2d83e-b770-5c34-8593-2c752c1f6dc4",
       "sortChoiceId": null,
+      "sortTagKeys": null,
       "fields": [
         {
           "id": "6b34d1be-e9c4-5eb5-8477-2afa93cdac58",
@@ -2260,11 +2604,12 @@
       "id": "28e7a466-0fa3-5aa4-9e52-8b8765b87689",
       "name": "Empty collection",
       "archived": false,
-      "creationOrder": 9,
+      "creationOrder": 10,
       "sortFieldId": "0b57be46-b0cb-567d-8b4a-77e27d3d6ace",
       "descending": false,
       "secondaryFieldId": null,
       "sortChoiceId": null,
+      "sortTagKeys": null,
       "fields": [
         {
           "id": "0b57be46-b0cb-567d-8b4a-77e27d3d6ace",

@@ -31,6 +31,7 @@ class ProfileBackupValidationTest {
                 FieldType.PERIOD -> row.copy(textValue = "2024-02-29:2025-03")
                 FieldType.PERIODS -> row.copy(textValue = "2000:2024,2025-03-01:2026")
                 FieldType.CHOICE -> row.copy(choiceOptionId = option.id)
+                FieldType.TAGS -> row.copy(textValue = "Drama\nScience fiction")
                 FieldType.TEXT -> row.copy(textValue = "Été")
             }
         }
@@ -125,6 +126,25 @@ class ProfileBackupValidationTest {
         val archived = s.values.first { v -> s.fields.any { f -> f.id == v.fieldId && f.archived } }
         ProfileBackupValidation.validate(p.copy(collections = listOf(s.copy(values = listOf(archived)))))
         rejected(modified { it.copy(cards = it.cards + it.cards.single().copy(id = Rules.newId())) })
+    }
+
+    @Test fun tagsRequireOrderedCanonicalLabelsAndValidFieldScopedFilters() {
+        val p = fixture()
+        val s = p.collections.single()
+        val field = s.fields.single { it.type == "TAGS" }
+        val row = s.values.single { it.fieldId == field.id }
+        fun withRow(raw: String) = p.copy(collections = listOf(s.copy(values = s.values.map { if (it == row) it.copy(textValue = raw) else it })))
+        for (invalid in listOf("", "Drama\nDrama", " Drama", "Drama\n", "Drama\n\nScience fiction", "Drama\r")) rejected(withRow(invalid))
+        val c = s.collection.copy(sortFieldId = field.id, sortChoiceId = null, sortTagKeys = "\nANY\nDrama\nScience fiction")
+        ProfileBackupValidation.validate(p.copy(collections = listOf(s.copy(collection = c))))
+        ProfileBackupValidation.validate(p.copy(collections = listOf(s.copy(collection = c.copy(sortTagKeys = "\nALL\nDrama\nScience fiction")))))
+        ProfileBackupValidation.validate(withRow("Drama\nDRAMA"))
+        for (bad in listOf("Drama", "\nANY\nunknown", "\nANY\ndrama", "\nANY\nScience fiction\nDrama", "\nANY\nDrama\nDrama", "", "\n", "\nALL\n", "\nALL\n\nDrama"))
+            rejected(p.copy(collections = listOf(s.copy(collection = c.copy(sortTagKeys = bad)))))
+        rejected(p.copy(collections = listOf(s.copy(collection = s.collection.copy(sortTagKeys = "\nANY\nDrama")))))
+        val newCard = CardEntity(Rules.newId(), s.collection.id)
+        ProfileBackupValidation.validate(p.copy(collections = listOf(s.copy(cards = s.cards + newCard,
+            values = s.values + row.copy(cardId = newCard.id, textValue = "drama")))))
     }
 
 }

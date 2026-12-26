@@ -4,6 +4,7 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.lazy.LazyListState
 import com.valenting.ratinglist.ui.components.RatingListLazyColumn
 import androidx.compose.foundation.lazy.items
@@ -39,11 +40,13 @@ import com.valenting.ratinglist.data.local.browseCards
 import com.valenting.ratinglist.data.local.sortValueCount
 import com.valenting.ratinglist.data.local.sortField
 import com.valenting.ratinglist.data.local.sortDescending
-import com.valenting.ratinglist.data.local.choiceFilter
+import com.valenting.ratinglist.data.local.sortFilterToken
+import com.valenting.ratinglist.data.local.tagVocabulary
 import com.valenting.ratinglist.data.local.rawValue
 import com.valenting.ratinglist.data.local.FieldEntity
 import com.valenting.ratinglist.data.local.ChoiceOptionEntity
 import com.valenting.ratinglist.domain.FieldType
+import com.valenting.ratinglist.domain.TagValues
 import com.valenting.ratinglist.domain.isReverseSortMode
 import com.valenting.ratinglist.domain.sortDescendingForMode
 import com.valenting.ratinglist.domain.sortOrderIsDescending
@@ -81,25 +84,28 @@ fun CollectionScreen(snapshot: CollectionSnapshot, onBack: () -> Unit,
     val fields = remember(snapshot) { snapshot.activeFields() }
     val storedSort = remember(snapshot) { snapshot.sortField() }
     val storedDescending = snapshot.sortDescending(storedSort)
-    val storedChoice = snapshot.choiceFilter(storedSort)
+    val storedFilter = snapshot.sortFilterToken(storedSort)
     val pending = pendingSort
     val sort = fields.firstOrNull { it.id == pending?.first && it.sortable } ?: storedSort
     val descending = pending?.second ?: storedDescending
     val sortType = FieldType.valueOf(sort.type)
     val reverseMode = sortType.isReverseSortMode(descending)
-    val choice = if (pending != null) pending.third else storedChoice
-    LaunchedEffect(storedSort.id, storedDescending, storedChoice, pendingSort) {
-        if (pendingSort == Triple(storedSort.id, storedDescending, storedChoice)) pendingSort = null
+    val filter = if (pending != null) pending.third else storedFilter
+    val choice = filter.takeIf { sortType == FieldType.CHOICE }
+    val tags = if (sortType == FieldType.TAGS) TagValues.filterKeys(filter) else emptySet()
+    val requireAllTags = sortType == FieldType.TAGS && TagValues.filterRequiresAll(filter)
+    LaunchedEffect(storedSort.id, storedDescending, storedFilter, pendingSort) {
+        if (pendingSort == Triple(storedSort.id, storedDescending, storedFilter)) pendingSort = null
     }
     val primary = fields.single { it.isPrimary }
     val locale = LocalResources.current.configuration.locales[0]
-    val visibleCards = remember(snapshot, query, sort.id, descending, choice, locale) {
-        snapshot.browseCards(query, sort, descending, choice) { raw ->
+    val visibleCards = remember(snapshot, query, sort.id, descending, filter, locale) {
+        snapshot.browseCards(query, sort, descending, choice, tags, requireAllTags) { raw ->
             formatCardValue(primary, raw, snapshot.choiceOptions, locale)
         }
     }
     val filledCount = remember(snapshot, sort.id) { if (sort.isPrimary) null else snapshot.sortValueCount(sort) }
-    val hasFilter = query.isNotBlank() || choice != null
+    val hasFilter = query.isNotBlank() || filter != null
     val resetAvailable = !sort.isPrimary || reverseMode || hasFilter
     val secondary = fields.firstOrNull { it.id == snapshot.collection.secondaryFieldId && !it.isPrimary }
     val sorting = sort.takeUnless { it.isPrimary || it.id == secondary?.id }
@@ -142,15 +148,15 @@ fun CollectionScreen(snapshot: CollectionSnapshot, onBack: () -> Unit,
         dismissInput()
         onOpenCard(cardId)
     }
-    fun saveSort(id: String, reverse: Boolean, filter: String?, afterSave: () -> Unit = {}) {
+    fun saveSort(id: String, reverse: Boolean, newFilter: String?, afterSave: () -> Unit = {}) {
         sortDialog = false
         if (operationsLocked()) return
-        if (id == sort.id && reverse == descending && filter == choice) { afterSave(); return }
+        if (id == sort.id && reverse == descending && newFilter == filter) { afterSave(); return }
         sortSaving = true
         scope.launch {
             try {
-                onSort(id, reverse, filter)
-                pendingSort = Triple(id, reverse, filter)
+                onSort(id, reverse, newFilter)
+                pendingSort = Triple(id, reverse, newFilter)
                 listState.requestScrollToItem(0)
                 onSorted()
                 afterSave()
@@ -232,7 +238,11 @@ fun CollectionScreen(snapshot: CollectionSnapshot, onBack: () -> Unit,
                     }
                     val fieldName = if (fields.count { it.nameKey == sort.nameKey && it.sortable } > 1)
                         "${sort.position + 1}. ${sort.name}" else sort.name
-                    val sortName = if (choice == null) fieldName else "$fieldName: ${snapshot.choiceOptions.firstOrNull { it.id == choice && it.fieldId == sort.id }?.label.orEmpty()}"
+                    val sortName = when {
+                        tags.isNotEmpty() -> "$fieldName: ${pluralStringResource(R.plurals.tag_filter_count, tags.size, tags.size)} (${stringResource(if (requireAllTags) R.string.tag_filter_all_short else R.string.tag_filter_any_short)})"
+                        choice != null -> "$fieldName: ${snapshot.choiceOptions.firstOrNull { it.id == choice && it.fieldId == sort.id }?.label.orEmpty()}"
+                        else -> fieldName
+                    }
                     RatingListButton(stringResource(R.string.sort_label, sortName),
                         { if (!operationsLocked()) { dismissInput(); sortDialog = true } },
                         Modifier.weight(1f).testTag("sortCards"), enabled = !busy,
@@ -241,7 +251,7 @@ fun CollectionScreen(snapshot: CollectionSnapshot, onBack: () -> Unit,
                     val directionDescription = stringResource(if (orderDescending) R.string.sort_reverse else R.string.sort_forward)
                     val modeDescription = stringResource(if (reverseMode) R.string.sort_mode_reverse else R.string.sort_mode_default)
                     RatingListSquareButton(onClick = {
-                        if (!operationsLocked()) { dismissInput(); saveSort(sort.id, !descending, choice) }
+                        if (!operationsLocked()) { dismissInput(); saveSort(sort.id, !descending, filter) }
                     },
                         modifier = Modifier.testTag("sortDirection").semantics {
                             contentDescription = directionDescription
@@ -342,7 +352,9 @@ fun CollectionScreen(snapshot: CollectionSnapshot, onBack: () -> Unit,
             }, Modifier.weight(1f), enabled = !busy)
         }
     }
-    if (sortDialog) CollectionSortDialog(fields.filter { it.sortable }, snapshot.choiceOptions, sort.id, reverseMode, choice,
+    if (sortDialog) CollectionSortDialog(fields.filter { it.sortable }, snapshot.choiceOptions,
+        fields.filter { it.type == FieldType.TAGS.name }.associate { it.id to snapshot.tagVocabulary(it.id) },
+        sort.id, reverseMode, filter,
         onClose = { sortDialog = false }, onSelect = { id, reverse, filter -> saveSort(id, reverse, filter) })
     if (renameDialog) RenameCollectionDialog(snapshot.collection.id, snapshot.collection.name, collections,
         onClose = { renameDialog = false }, onRename = onRename, onRenamed = { renameDialog = false; onRenamed() })
@@ -375,33 +387,88 @@ private fun FullNotepadPreview(value: String, modifier: Modifier = Modifier,
         maxLines = Int.MAX_VALUE, overflow = TextOverflow.Clip)
 }
 
-private data class SortMenuRow(val field: FieldEntity, val option: ChoiceOptionEntity? = null)
+private data class SortMenuRow(val field: FieldEntity, val option: ChoiceOptionEntity? = null, val tagPicker: Boolean = false)
 
 @Composable
-private fun CollectionSortDialog(fields: List<FieldEntity>, options: List<ChoiceOptionEntity>, selectedId: String, reverseMode: Boolean,
-    selectedChoice: String?, onClose: () -> Unit, onSelect: (String, Boolean, String?) -> Unit) {
-    val rows = remember(fields, options) {
+private fun CollectionSortDialog(fields: List<FieldEntity>, options: List<ChoiceOptionEntity>,
+    vocabularies: Map<String, List<String>>, selectedId: String, reverseMode: Boolean,
+    selectedFilter: String?, onClose: () -> Unit, onSelect: (String, Boolean, String?) -> Unit) {
+    var pickerId by rememberSaveable { mutableStateOf<String?>(null) }
+    val picker = fields.firstOrNull { it.id == pickerId }
+    if (picker != null) {
+        TagFilterDialog(picker.name, vocabularies[picker.id].orEmpty(),
+            if (picker.id == selectedId) selectedFilter else null,
+            onClose = { pickerId = null }, onApply = { token ->
+                onSelect(picker.id, FieldType.TAGS.sortDescendingForMode(reverseMode), token)
+            })
+        return
+    }
+    val rows = remember(fields, options, vocabularies) {
         fields.flatMap { field ->
-            listOf(SortMenuRow(field)) + options.filter { it.fieldId == field.id }.sortedBy { it.position }.map { SortMenuRow(field, it) }
+            listOf(SortMenuRow(field)) + options.filter { it.fieldId == field.id }.sortedBy { it.position }.map { SortMenuRow(field, it) } +
+                if (field.type == FieldType.TAGS.name && vocabularies[field.id].orEmpty().isNotEmpty()) listOf(SortMenuRow(field, tagPicker = true)) else emptyList()
         }
     }
     AlertDialog(onDismissRequest = onClose,
         title = { Text(stringResource(R.string.sort_title)) },
         text = { Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             RatingListLazyColumn(Modifier.heightIn(max = 300.dp).selectableGroup().testTag("sortOptions")) {
-                items(rows, key = { row -> row.option?.let { "option-${row.field.id}-${it.id}" } ?: "field-${row.field.id}" }) { row ->
+                items(rows, key = { row -> if (row.tagPicker) "tags-${row.field.id}" else row.option?.let { "option-${row.field.id}-${it.id}" } ?: "field-${row.field.id}" }) { row ->
                     val field = row.field
                     val option = row.option
-                    val label = option?.label ?: if (fields.count { it.nameKey == field.nameKey } > 1)
+                    val label = if (row.tagPicker) stringResource(R.string.tag_filter_title) else option?.label ?: if (fields.count { it.nameKey == field.nameKey } > 1)
                         stringResource(R.string.duplicate_field_item, field.position + 1, field.name,
                             stringResource(FieldType.valueOf(field.type).labelResource())) else field.name
-                    val tag = option?.let { "sortChoiceId-${field.id}-${it.id}" } ?: "sortField-${field.id}"
-                    SortChoice(label, selectedId == field.id && selectedChoice == option?.id, tag, indent = option != null) {
-                        onSelect(field.id, FieldType.valueOf(field.type).sortDescendingForMode(reverseMode), option?.id)
+                    val tag = if (row.tagPicker) "sortTagPicker-${field.id}" else option?.let { "sortChoiceId-${field.id}-${it.id}" } ?: "sortField-${field.id}"
+                    val selected = selectedId == field.id && (if (row.tagPicker) selectedFilter != null else selectedFilter == option?.id)
+                    SortChoice(label, selected, tag, indent = option != null || row.tagPicker) {
+                        if (row.tagPicker) pickerId = field.id
+                        else onSelect(field.id, FieldType.valueOf(field.type).sortDescendingForMode(reverseMode), option?.id)
                     }
                 }
             }
         } }, confirmButton = {}, dismissButton = { RatingListDialogButton(onClick = onClose) { Text(stringResource(R.string.action_cancel)) } })
+}
+
+/** Match any or all exact labels; an empty selection means ordinary sorting. */
+@Composable
+private fun TagFilterDialog(fieldName: String, labels: List<String>, initial: String?,
+    onClose: () -> Unit, onApply: (String?) -> Unit) {
+    var token by rememberSaveable { mutableStateOf(initial) }
+    var requireAll by rememberSaveable { mutableStateOf(TagValues.filterRequiresAll(initial)) }
+    val selected = TagValues.filterKeys(token)
+    val colors = RatingListTokens.colors
+    AlertDialog(onDismissRequest = onClose, title = { Text(fieldName) },
+        text = { Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(Modifier.fillMaxWidth().selectableGroup(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                for (all in listOf(false, true)) {
+                    Row(Modifier.weight(1f).heightIn(min = 48.dp)
+                        .selectable(selected = requireAll == all, role = Role.RadioButton, onClick = { requireAll = all })
+                        .testTag(if (all) "tagFilterAll" else "tagFilterAny"), verticalAlignment = Alignment.CenterVertically) {
+                        RadioButton(selected = requireAll == all, onClick = null,
+                            colors = RadioButtonDefaults.colors(selectedColor = colors.dialogAction, unselectedColor = colors.muted))
+                        Text(stringResource(if (all) R.string.tag_filter_all_short else R.string.tag_filter_any_short), color = colors.text)
+                    }
+                }
+            }
+            Text(stringResource(if (requireAll) R.string.tag_filter_all_instructions else R.string.tag_filter_instructions),
+                style = MaterialTheme.typography.bodySmall)
+            RatingListLazyColumn(Modifier.weight(1f, fill = false).heightIn(max = 240.dp).testTag("tagFilterOptions")) {
+                items(labels, key = TagValues::key) { label ->
+                    val key = TagValues.key(label)
+                    val checked = key in selected
+                    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                        .toggleable(value = checked, role = Role.Checkbox, onValueChange = { value ->
+                            token = TagValues.filterToken(if (value) selected + key else selected - key, requireAll)
+                        }).testTag("tagFilterOption-$key"), verticalAlignment = Alignment.CenterVertically) {
+                        Checkbox(checked, onCheckedChange = null, colors = CheckboxDefaults.colors(checkedColor = colors.dialogAction))
+                        Text(label, Modifier.weight(1f).padding(horizontal = 8.dp), color = colors.text)
+                    }
+                }
+            }
+        } }, confirmButton = { RatingListDialogButton(onClick = { onApply(TagValues.filterToken(selected, requireAll)) }, modifier = Modifier.testTag("applyTagFilter")) {
+            Text(stringResource(R.string.action_confirm))
+        } }, dismissButton = { RatingListDialogButton(onClick = onClose) { Text(stringResource(R.string.action_cancel)) } })
 }
 
 @Composable

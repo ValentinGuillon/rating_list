@@ -49,6 +49,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.collectLatest
 
@@ -204,7 +205,7 @@ fun TemplateCreationScreen(
             focusReadyId = null
             return@LaunchedEffect
         }
-        val visible = withTimeoutOrNull(2_000) {
+        val visible = withTimeoutOrNull(2.seconds) {
             snapshotFlow { listState.layoutInfo.visibleItemsInfo.any { it.key == id } }.first { it }
         } == true
         if (pendingFocusId == id) {
@@ -217,7 +218,7 @@ fun TemplateCreationScreen(
     // handoff must still expire rather than disabling keyboard dismissal forever.
     LaunchedEffect(focusReadyId) {
         val id = focusReadyId ?: return@LaunchedEffect
-        delay(2_000)
+        delay(2.seconds)
         if (focusReadyId == id) focusReadyId = null
     }
 
@@ -742,4 +743,5 @@ fun FieldType.labelResource(): Int = when (this) {
     FieldType.PERIOD -> R.string.type_period
     FieldType.PERIODS -> R.string.type_periods
     FieldType.CHOICE -> R.string.type_choice
+    FieldType.TAGS -> R.string.type_tags
 }

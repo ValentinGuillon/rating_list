@@ -15,7 +15,7 @@ fun browseTextKey(text: String): String {
 
 /** Natural comparator direction for Default mode. Choice stores its highest rank at position zero. */
 fun FieldType.defaultSortDescending(): Boolean = when (this) {
-    FieldType.TEXT, FieldType.LONG_TEXT, FieldType.CHOICE -> false
+    FieldType.TEXT, FieldType.LONG_TEXT, FieldType.CHOICE, FieldType.TAGS -> false
     FieldType.NUMBER, FieldType.YEAR, FieldType.MONTH_YEAR, FieldType.YEARS,
     FieldType.YEAR_PERIOD, FieldType.DATE, FieldType.DATES, FieldType.PERIOD, FieldType.PERIODS -> true
 }
@@ -55,6 +55,7 @@ object CardBrowsing {
         is FieldValue.Period -> value.value.first.orderKey
         is FieldValue.Periods -> value.values.minOfOrNull { it.first.orderKey }
         is FieldValue.Choice -> choicePositions[value.optionId]
+        is FieldValue.Tags -> value.values.firstOrNull()?.let(::browseTextKey)
     }
 
     // All non-null keys in a collection come from a single validated field type.
@@ -66,13 +67,15 @@ object CardBrowsing {
 
     fun ordered(cards: List<BrowsableCard>, query: String, descending: Boolean,
         choicePositions: Map<String, Int> = emptyMap(), choiceFilter: String? = null,
-        primaryType: FieldType = FieldType.TEXT): List<BrowsableCard> {
+        primaryType: FieldType = FieldType.TEXT, tagFilter: Set<String> = emptySet(),
+        requireAllTags: Boolean = false): List<BrowsableCard> {
         val needle = browseTextKey(query.trim())
         val rows = cards.mapNotNull { card ->
             val primaryKey = browseTextKey(card.primary)
             val sortKey = key(card.value, choicePositions)
             if (needle !in primaryKey ||
-                (choiceFilter != null && (card.value as? FieldValue.Choice)?.optionId != choiceFilter)) null
+                (choiceFilter != null && (card.value as? FieldValue.Choice)?.optionId != choiceFilter) ||
+                !TagValues.matches((card.value as? FieldValue.Tags)?.values.orEmpty(), tagFilter, requireAllTags)) null
             else Row(card, key(card.primaryValue, choicePositions), sortKey)
         }
         return rows.sortedWith { a, b ->

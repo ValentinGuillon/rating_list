@@ -57,6 +57,7 @@ internal fun formatCardValue(field: FieldEntity, raw: String, options: List<Choi
     if (raw.isBlank()) return ""
     return when (FieldType.valueOf(field.type)) {
         FieldType.CHOICE -> options.firstOrNull { it.id == raw && it.fieldId == field.id }?.label.orEmpty()
+        FieldType.TAGS -> TagValues.decode(raw).joinToString(if (multiline) "\n" else ", ")
         FieldType.MONTH_YEAR -> (CardValueDraft.parse(FieldType.MONTH_YEAR, raw) as FieldValue.MonthYear).let {
             "${monthLabel(it.month, locale)} ${it.year}"
         }
@@ -311,6 +312,8 @@ fun CardEditorScreen(snapshot: CollectionSnapshot, cardId: String?, onBack: () -
                                 if (!requested) { withFrameNanos { }; primaryRequester.requestFocus(); requested = true }
                             }
                         }
+                        FieldType.TAGS -> TagFieldEditor(field.id, TagValues.decode(raw), !busy && !leaving,
+                            onSelect = { select(field.id, it) }, onChange = { change(field.id, TagValues.encode(it)) })
                         FieldType.YEAR, FieldType.MONTH_YEAR, FieldType.CHOICE -> {
                             val display = cardValueDisplay(field, raw, choices[field.id].orEmpty())
                             SelectorValue(if (type == FieldType.CHOICE) display.ifBlank { "-" } else display,
@@ -413,7 +416,7 @@ fun CardEditorScreen(snapshot: CollectionSnapshot, cardId: String?, onBack: () -
                 // A year/month-only end covers its full calendar extent, without storing invented components.
                 fun allowed(date: PartialDate): Boolean {
                     if (isDate) return date !in dates
-                    if (!isDate && periodEndpoint == "multiLatest") {
+                    if (periodEndpoint == "multiLatest") {
                         val start = multiStart ?: return false
                         return PartialPeriod.canEnd(start, date) && PartialPeriod(start, date) !in periods
                     }
@@ -503,6 +506,29 @@ fun CardEditorScreen(snapshot: CollectionSnapshot, cardId: String?, onBack: () -
                         if (selecting.id !in checkedFields) checkedFields = ArrayList(checkedFields + selecting.id)
                         close()
                     })
+            }
+            FieldType.TAGS -> {
+                val labels = TagValues.decode(raw)
+                val mode = selectorMode
+                val index = mode.substringAfter(':', "").toIntOrNull()?.takeIf { it in labels.indices }
+                if (mode.startsWith("tagRemove:") && index != null) {
+                    AlertDialog(onDismissRequest = close, title = { Text(stringResource(R.string.tag_remove)) },
+                        text = { Text(stringResource(R.string.tag_remove_message, labels[index])) },
+                        confirmButton = { RatingListDialogButton(onClick = {
+                            change(selecting.id, TagValues.encode(labels.filterIndexed { i, _ -> i != index })); close()
+                        }, modifier = Modifier.testTag("confirmRemoveTag")) { Text(stringResource(R.string.tag_remove), color = colors.duplicate) } },
+                        dismissButton = { RatingListDialogButton(onClick = close, modifier = Modifier.testTag("cancelRemoveTag")) { Text(stringResource(R.string.action_cancel)) } })
+                } else {
+                    val editIndex = index?.takeIf { mode.startsWith("tagEdit:") }
+                    val vocabulary = remember(snapshot, selecting.id) { snapshot.tagVocabulary(selecting.id) }
+                    val excluded = labels.filterIndexed { i, _ -> i != editIndex }.map(TagValues::key).toSet()
+                    TagEntryDialog(selecting.name, editIndex?.let { labels[it] }.orEmpty(),
+                        vocabulary, excluded, editing = editIndex != null, onClose = close, onSelect = { label ->
+                            val next = if (editIndex == null) labels + label
+                            else labels.mapIndexed { i, previous -> if (i == editIndex) label else previous }
+                            change(selecting.id, TagValues.encode(next)); close()
+                        })
+                }
             }
             FieldType.CHOICE -> {
                 val entries = listOf("" to "-") + choices[selecting.id].orEmpty().sortedBy { it.position }.map { it.id to it.label }

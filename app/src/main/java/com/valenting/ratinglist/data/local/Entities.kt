@@ -17,6 +17,7 @@ data class CollectionEntity(
     val secondaryFieldId: String? = null,
     @ColumnInfo(defaultValue = "0") val creationOrder: Long = 0,
     val sortChoiceId: String? = null,
+    val sortTagKeys: String? = null,
 )
 
 @Entity(

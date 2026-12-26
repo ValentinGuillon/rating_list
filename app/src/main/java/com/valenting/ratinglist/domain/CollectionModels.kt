@@ -7,11 +7,11 @@ import java.util.UUID
 
 // Persist enum names, never ordinals. The current development schema is authoritative.
 enum class FieldType {
-    TEXT, LONG_TEXT, NUMBER, YEAR, MONTH_YEAR, YEARS, YEAR_PERIOD, CHOICE, DATE, DATES, PERIOD, PERIODS;
+    TEXT, LONG_TEXT, NUMBER, YEAR, MONTH_YEAR, YEARS, YEAR_PERIOD, CHOICE, DATE, DATES, PERIOD, PERIODS, TAGS;
 
     companion object {
         // Historical date helpers are not selectable or valid in current profiles.
-        val selectable = listOf(TEXT, LONG_TEXT, NUMBER, DATE, PERIOD, CHOICE)
+        val selectable = listOf(TEXT, LONG_TEXT, NUMBER, DATE, PERIOD, CHOICE, TAGS)
     }
 }
 
@@ -122,4 +122,5 @@ sealed interface FieldValue {
     data class Period(val value: PartialPeriod) : FieldValue
     data class Periods(val values: List<PartialPeriod>) : FieldValue
     data class Choice(val optionId: String) : FieldValue
+    data class Tags(val values: List<String>) : FieldValue
 }

@@ -1,25 +1,26 @@
 # Manual test profile
 
-The synthetic profile is maintained alongside development: `app/src/androidTest/assets/rating-list-test-profile.json`. It is deliberately an instrumentation asset, not included in the production app. The standalone download is the identical file. Current profile format: **7**, current Room schema: **9**. To regenerate it, run `python3 tools/generate_test_profile.py` from the repository root. The generator uses deterministic IDs and no third-party Python packages.
+The synthetic profile is maintained alongside development: `app/src/androidTest/assets/rating-list-test-profile.json`. It is deliberately an instrumentation asset, not included in the production app. The standalone download is the identical file. Current profile format: **8**, current Room schema: **10**. To regenerate it, run `python3 tools/generate_test_profile.py` from the repository root. The generator uses deterministic IDs and no third-party Python packages.
 
 ## Import
 
 1. Copy the JSON to the test phone's Downloads folder.
 2. Open **Rating List (debug)** → Home menu → **Import / Export** → **Import profile**.
-3. Select the JSON. The app should report 9 collections, including 1 archived collection, and 53 cards. Import replaces all collections and cards in the current debug profile; export anything you want to retain first. Uncheck preference restoration to keep your language/theme.
+3. Select the JSON. The app should report 10 collections, including 1 archived collection, and 60 cards. Import replaces all collections and cards in the current debug profile; export anything you want to retain first. Uncheck preference restoration to keep your language/theme.
 4. Confirm replacement. Reimport the same JSON whenever you want to return to the original test data.
 
 ## Inventory
 
 | Collection (home creation order) | Primary type | Cards | Purpose |
 |---|---|---:|---|
-| Test lab (first) | Text | 9 | 14 active fields, two of each non-Choice type and four Choice fields; three archived fields. Duplicate Title fields, duplicate primary values, empty values, archive-only card, multiline notes, precise numbers, dates and periods, rating-style and status-style Choice fields. |
+| Test lab (first) | Text | 9 | 16 active fields, two of each non-Choice type and four Choice fields; three archived fields. Duplicate Title fields, duplicate primary values, empty values, archive-only card, multiline notes, precise numbers, dates and periods, rating-style and status-style Choice fields, Genres and Actors tags. |
 | Test lab (second) | Number | 7 | Duplicate collection name, precise decimals, negatives, duplicate zero and empty values; extra filled Choice field. |
 | Notepad primary | Notepad | 6 | Full multiline, long wrapping content, duplicate and empty primary values. |
 | Date primary | Date(s) | 7 | Year, month, day, leap day, multiple dates, duplicate and empty values. |
 | Period primary | Period(s) | 7 | Independent precisions, multiple periods, duplicate and empty values. |
 | Choice primary - Rating | Choice | 7 | Custom choice hierarchy, choice-only card and archived Choice. |
 | Choice primary - Status | Choice | 7 | Status-style choices, one-option Watched field, choice-only card and empty values. |
+| Tags primary | Tags | 7 | Ordered multi-tag values, duplicates with different entry order, punctuation, long label, separate Com/com labels and both together, unique/unused-tag checks, missing primary and archived Tags. |
 | Test lab (archived) | Text | 3 | Archived same-name collection, duplicate cards and preserved values. |
 | Empty collection | Text | 0 | Empty collection behavior. |
 
@@ -35,4 +36,8 @@ The automated `ProfileBackupTest.manualTestProfileImportsAndCoversEveryCurrentPr
 
 Use the first Test lab and both Choice-primary collections. Add a Choice field with one real label, then add options and reorder them. The `-` card selection always means absence and is not an actual choice. Empty/duplicate labels and the reserved `-` label are invalid. Test a used option rename and reorder, verify stored selections follow the same ID, and inspect the existing Before/After comparison. Remove a used option and cancel the warning; repeat and confirm. Check the usage count in the final summary. In Choice primary - Rating, removing Poor should delete the card that has only that selection; other cards keep their remaining values. Archived values must survive. Sort by a Choice field and select an individual choice filter; reverse and reset sorting. Reorder/rename the filtered option and verify that the filter remains attached to it; removing that option clears the filter. Reimport to restore the fixture.
 
-Schema 9 requires an explicit debug data reset when updating from Redesign 4. Earlier profile versions are unsupported. The reset clears debug preferences too; the independent release installation is unaffected.
+Schema 10 requires an explicit debug data reset when updating from Redesign 5. Earlier profile versions are unsupported. The reset clears debug preferences too; the independent release installation is unaffected.
+
+## Redesign 6 manual checks
+
+In the first Test lab or Tags primary, edit a card and add a tag. Type `horror` and tap the `Horror` suggestion to reuse that exact label. Confirm typed `horror` instead to add a separate tag, even on the same card. Adding exactly `Horror` twice must be rejected. Add a new label, cancel the card edit, and reopen: the new label must not appear in autocomplete. Save a new label and verify other cards in that field can reuse it, while Actors remains independent. Reorder tags and inspect the saved order in Card View. Edit a tag on one card and verify other cards are unchanged. Remove the final use of `Unique` (delete that card or remove its tag) and verify it disappears from suggestions and filters. Select Genres as the sort field, choose Filter by tags, select `Com` and `com` in the Tags primary collection, and verify Any returns three cards while All returns only the card containing both. Additional unselected tags are allowed. Verify mode persists when changing direction and reopening the filter, and Random respects the visible set; Reset restores all cards. R2 requires no database reset; reimport its updated fixture if desired. R1 tag-filter selections are discarded; reselect them using the new modes. Check tag-only card deletion/archived value survival, empty fields and all existing template summary behavior. Reimport to restore the test fixture.

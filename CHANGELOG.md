@@ -1,5 +1,11 @@
 # Changelog
 
+## Field-system redesign 6 — Tags
+
+- Add ordered free-entry Tags with field-scoped case-insensitive autocomplete, exact case-sensitive label creation and draft-local edits. Preserve punctuation and entry order, prevent duplicate keys, and derive vocabulary from saved values so unused labels disappear.
+- Support Tags as Primary/Secondary, alphabetical first-tag sorting, Any/All filters and automatic cleanup of unused selected filter keys. Preserve Choice and existing archive/empty-card rules.
+- Advance to current-only Room schema 10 and profile format 8 for persistent tag filters. Refresh the synthetic 60-card profile and regression tests. Device validation pending.
+
 ## Field-system redesign 5 — Choice
 
 - Replace Rating and Status with a single ordered Choice field. A card can store one option ID or no value (`-`). Keep the default rating preset for convenience.

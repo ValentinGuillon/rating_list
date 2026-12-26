@@ -239,7 +239,7 @@ class CollectionRepositoryTest {
         assertEquals(saved, repo.snapshot(id))
     }
 
-    @Test fun choicesMustBelongToTheirOwnFieldAndKeepAtLeastOneOption() = runBlocking {
+    @Test fun choicesMustBelongToTheirOwnFieldAndKeepAtLeastOneOption() = runBlocking<Unit> {
         val id = repo.createCollection("Choices", listOf(name, FieldDraft("A", FieldType.CHOICE, choiceLabels = listOf("Yes")), FieldDraft("B", FieldType.CHOICE, choiceLabels = listOf("Yes"))))
         val snapshot = repo.snapshot(id)!!
         val f = snapshot.fields[1]; val other = snapshot.choiceOptions.single { it.fieldId == snapshot.fields[2].id }
@@ -250,7 +250,6 @@ class CollectionRepositoryTest {
         assertTrue(runCatching { repo.updateTemplate(snapshot, draft.replace(row.copy(choiceEdit = ChoiceScaleEdit(emptyList())))) }.isFailure)
         assertEquals(snapshot, repo.snapshot(id))
         assertTrue(runCatching { repo.createCollection("Invalid", listOf(FieldDraft("Choice", FieldType.CHOICE, isPrimary = true, choiceLabels = listOf("-")))) }.isFailure)
-        Unit
     }
 
     @Test fun sortingPersistsAndFallsBackToPrimaryWithoutChangingPreview() = runBlocking {
@@ -508,6 +507,7 @@ class CollectionRepositoryTest {
                 FieldType.DATE -> FieldValue.Dates(PartialDate.decodeList("2001,2024-02-29"))
                 FieldType.PERIOD -> FieldValue.Periods(PartialPeriod.decodeList("2001:2004,2024-02-29:2025-03"))
                 FieldType.CHOICE -> FieldValue.Choice(start.choiceOptions.first().id)
+                FieldType.TAGS -> FieldValue.Tags(listOf("Horror", "Comedy"))
                 else -> error("Unexpected selectable type")
             }
             assertEquals(type.defaultSortDescending(), start.collection.descending)
@@ -664,6 +664,85 @@ class CollectionRepositoryTest {
         repo.deleteField(id, b)
         assertEquals(listOf(protected), repo.snapshot(id)!!.cards.map { it.id })
         assertEquals("Keep", repo.snapshot(id)!!.values.single().textValue)
+    }
+
+    @Test fun tagsPreserveCaseWithinEachFieldAndOnlySavedValuesDefineVocabulary() = runBlocking {
+        val id = repo.createCollection("Tags", listOf(FieldDraft("Title", FieldType.TEXT, isPrimary = true),
+            FieldDraft("Tags", FieldType.TAGS), FieldDraft("Tags", FieldType.TAGS)))
+        val start = repo.snapshot(id)!!
+        val (title, first, second) = start.activeFields()
+        val a = repo.createCard(id, mapOf(title.id to FieldValue.Text("A"), first.id to FieldValue.Tags(listOf(" Horror ", "Drama")), second.id to FieldValue.Tags(listOf("horror"))))
+        val b = repo.createCard(id, mapOf(title.id to FieldValue.Text("B"), first.id to FieldValue.Tags(listOf("HORROR", "Science fiction"))))
+        var snapshot = repo.snapshot(id)!!
+        assertEquals(listOf("Drama", "HORROR", "Horror", "Science fiction"), snapshot.tagVocabulary(first.id))
+        assertEquals(listOf("horror"), snapshot.tagVocabulary(second.id))
+        assertEquals("HORROR\nScience fiction", snapshot.cardDraft(b)[first.id])
+        assertTrue(runCatching { repo.updateCard(a, mapOf(first.id to FieldValue.Tags(listOf("Drama", "Drama")))) }.isFailure)
+        assertEquals(snapshot, repo.snapshot(id))
+        repo.updateCard(a, mapOf(first.id to FieldValue.Tags(listOf("Drama", "drama", "Thriller"))))
+        snapshot = repo.snapshot(id)!!
+        assertEquals(listOf("Drama", "drama", "HORROR", "Science fiction", "Thriller"), snapshot.tagVocabulary(first.id))
+        assertEquals("Drama\ndrama\nThriller", snapshot.cardDraft(a)[first.id])
+        repo.updateCard(a, mapOf(first.id to FieldValue.Tags(listOf("Drama", "Thriller"))))
+        snapshot = repo.snapshot(id)!!
+        assertEquals("HORROR\nScience fiction", snapshot.cardDraft(b)[first.id])
+        repo.deleteCard(b)
+        snapshot = repo.snapshot(id)!!
+        assertEquals(listOf("Drama", "Thriller"), snapshot.tagVocabulary(first.id))
+        assertEquals(listOf("horror"), snapshot.tagVocabulary(second.id))
+        repo.setFieldArchived(id, first.id, true)
+        assertEquals(listOf("Drama", "Thriller"), repo.snapshot(id)!!.tagVocabulary(first.id))
+        repo.setFieldArchived(id, first.id, false)
+        assertEquals("Drama\nThriller", repo.snapshot(id)!!.cardDraft(a)[first.id])
+    }
+
+    @Test fun tagFiltersPersistUseAnyOrAllAndPruneUnusedKeys() = runBlocking {
+        val id = repo.createCollection("Filter tags", listOf(FieldDraft("Title", FieldType.TEXT, isPrimary = true), FieldDraft("Tags", FieldType.TAGS)))
+        val (title, tags) = repo.snapshot(id)!!.activeFields()
+        val a = repo.createCard(id, mapOf(title.id to FieldValue.Text("A"), tags.id to FieldValue.Tags(listOf("Horror", "Drama"))))
+        val b = repo.createCard(id, mapOf(title.id to FieldValue.Text("B"), tags.id to FieldValue.Tags(listOf("Comedy"))))
+        val c = repo.createCard(id, mapOf(title.id to FieldValue.Text("C")))
+        val d = repo.createCard(id, mapOf(tags.id to FieldValue.Tags(listOf("Thriller"))))
+        val filter = TagValues.filterToken(setOf("Horror", "Comedy"))
+        repo.updateSorting(id, tags.id, false, filter)
+        var snapshot = repo.snapshot(id)!!
+        assertEquals(filter, snapshot.collection.sortTagKeys)
+        val profile = repo.exportProfile(com.valenting.ratinglist.data.preferences.AppPreferences())
+        val restored = com.valenting.ratinglist.data.backup.ProfileBackupCodec.decode(
+            com.valenting.ratinglist.data.backup.ProfileBackupCodec.encode(profile))
+        assertEquals(profile, restored)
+        repo.replaceProfile(restored)
+        assertEquals(snapshot, repo.snapshot(id))
+        assertEquals(setOf(a, b), snapshot.browseCards("").map { it.id }.toSet())
+        assertEquals(listOf(a), snapshot.browseCards("A").map { it.id })
+        assertTrue(runCatching { repo.updateSorting(id, tags.id, false, "unknown") }.isFailure)
+        assertEquals(snapshot, repo.snapshot(id))
+        repo.updateSorting(id, tags.id, false, TagValues.filterToken(setOf("Horror", "Drama"), true))
+        snapshot = repo.snapshot(id)!!
+        assertTrue(snapshot.tagFilterRequiresAll())
+        assertEquals(listOf(a), snapshot.browseCards("").map { it.id })
+        val allProfile = repo.exportProfile(com.valenting.ratinglist.data.preferences.AppPreferences())
+        repo.replaceProfile(com.valenting.ratinglist.data.backup.ProfileBackupCodec.decode(
+            com.valenting.ratinglist.data.backup.ProfileBackupCodec.encode(allProfile)))
+        assertEquals(snapshot, repo.snapshot(id))
+        repo.updateSorting(id, tags.id, false, TagValues.filterToken(setOf("Horror", "Comedy"), true))
+        assertTrue(repo.snapshot(id)!!.browseCards("").isEmpty())
+        repo.updateCard(a, mapOf(tags.id to FieldValue.Tags(listOf("Drama"))))
+        snapshot = repo.snapshot(id)!!
+        assertEquals(setOf("Comedy"), snapshot.tagFilter())
+        assertTrue(snapshot.tagFilterRequiresAll())
+        assertEquals(listOf(b), snapshot.browseCards("").map { it.id })
+        repo.deleteCard(b)
+        snapshot = repo.snapshot(id)!!
+        assertNull(snapshot.collection.sortTagKeys)
+        assertEquals(setOf(a, c, d), snapshot.browseCards("").map { it.id }.toSet())
+        assertEquals(c, snapshot.browseCards("").last().id)
+        repo.updateSorting(id, tags.id, true, TagValues.filterToken(setOf("Drama")))
+        repo.setFieldArchived(id, tags.id, true)
+        snapshot = repo.snapshot(id)!!
+        assertNull(snapshot.collection.sortTagKeys)
+        assertEquals(title.id, snapshot.sortField().id)
+        assertTrue(snapshot.cards.any { it.id == d }) // archived tag-only card is retained
     }
 
 }

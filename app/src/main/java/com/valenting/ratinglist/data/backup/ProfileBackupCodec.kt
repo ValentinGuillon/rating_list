@@ -15,7 +15,7 @@ import java.nio.charset.CodingErrorAction
 /** UTF-8 JSON. Explicit fields and schema version; no serialization of SQLite internals. */
 object ProfileBackupCodec {
     const val FORMAT = "rating-list-profile"
-    const val VERSION = 7
+    const val VERSION = 8
     const val MAX_BYTES = 32 * 1024 * 1024
 
     fun encode(profile: ProfileBackup): ByteArray {
@@ -77,7 +77,7 @@ object ProfileBackupCodec {
         val c = s.collection
         return obj("id" to c.id, "name" to c.name, "archived" to c.archived,
             "creationOrder" to c.creationOrder, "sortFieldId" to c.sortFieldId, "descending" to c.descending,
-            "secondaryFieldId" to c.secondaryFieldId, "sortChoiceId" to c.sortChoiceId,
+            "secondaryFieldId" to c.secondaryFieldId, "sortChoiceId" to c.sortChoiceId, "sortTagKeys" to c.sortTagKeys,
             "fields" to arr(s.fields.map { f -> obj("id" to f.id, "name" to f.name, "type" to f.type, "position" to f.position,
                 "sortable" to f.sortable, "primary" to f.isPrimary, "archived" to f.archived) }),
             "cards" to arr(s.cards.map { k -> obj("id" to k.id) }),
@@ -90,7 +90,7 @@ object ProfileBackupCodec {
     private fun decodeCollection(j: JSONObject): CollectionSnapshot {
         val id = j.str("id"); val name = j.str("name")
         val c = CollectionEntity(id, name, Rules.nameKey(name), j.bool("archived"), j.nullStr("sortFieldId"),
-            j.bool("descending"), j.nullStr("secondaryFieldId"), j.long("creationOrder"), j.nullStr("sortChoiceId"))
+            j.bool("descending"), j.nullStr("secondaryFieldId"), j.long("creationOrder"), j.nullStr("sortChoiceId"), j.nullStr("sortTagKeys"))
         val fields = j.objects("fields").map { f ->
             val n = f.str("name")
             FieldEntity(f.str("id"), id, n, Rules.nameKey(n), f.str("type"), f.int("position"), f.bool("sortable"), f.bool("primary"), f.bool("archived"))
