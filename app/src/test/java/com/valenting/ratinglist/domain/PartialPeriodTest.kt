@@ -21,18 +21,22 @@ class PartialPeriodTest {
         assertFalse(PartialPeriod.canEnd(first, PartialDate(2024, 3)))
     }
 
-    @Test fun periodListsAreCanonicalAndRejectExactDuplicates() {
+    @Test fun periodListsPreserveOrderAndExactDuplicates() {
         val first = PartialPeriod.decode("2001:2004-05")
         val second = PartialPeriod.decode("2001:2005")
         val third = PartialPeriod.decode("2024-02-29:2024-04-01")
         val encoded = PartialPeriod.encodeList(listOf(third, second, first, second))
-        assertEquals("2001:2004-05,2001:2005,2024-02-29:2024-04-01", encoded)
-        assertEquals(listOf(first, second, third), PartialPeriod.decodeList(encoded))
-        assertEquals(FieldValue.Periods(listOf(first, second, third)), CardValueDraft.parse(FieldType.PERIOD, encoded))
-        assertEquals("2001:2004-05,2024-02-29:2024-04-01", PartialPeriod.encodeList(PartialPeriod.decodeList(encoded) - second))
-        for (raw in listOf("2001:2004,2001:2004", "2024:2025,2001:2004", "2001:2004,2025:2024", "2001:2004,")) {
+        assertEquals("2024-02-29:2024-04-01,2001:2005,2001:2004-05,2001:2005", encoded)
+        assertEquals(listOf(third, second, first, second), PartialPeriod.decodeList(encoded))
+        assertEquals(FieldValue.Periods(listOf(third, second, first, second)), CardValueDraft.parse(FieldType.PERIOD, encoded))
+        assertEquals("2024-02-29:2024-04-01,2001:2004-05,2001:2005", PartialPeriod.encodeList(PartialPeriod.decodeList(encoded).filterIndexed { i, _ -> i != 1 }))
+        for (raw in listOf("2001:2004,2025:2024", "2001:2004,2025:")) {
             assertFalse(CardValueDraft.valid(FieldType.PERIOD, raw))
         }
+        assertTrue(CardValueDraft.valid(FieldType.PERIOD, "2001:2004,2001:2004"))
+        assertTrue(CardValueDraft.valid(FieldType.PERIOD, "2024:2025,2001:2004"))
+        assertTrue(CardValueDraft.valid(FieldType.PERIOD, "2001:2004,")) // draft-only blank row
+        assertThrows(IllegalArgumentException::class.java) { PartialPeriod.decodeList("2001:2004,") }
         assertNull(CardValueDraft.parse(FieldType.PERIOD, ""))
     }
 

@@ -91,11 +91,11 @@ class ProfileBackupValidationTest {
         rejected(modified { s -> s.copy(values = s.values.map { v -> if (v.numberValue != null) v.copy(numberValue = "1E+100001") else v }) })
         rejected(modified { s -> s.copy(values = s.values.map { v -> if (v.textValue == "2024-02-29:2025-03") v.copy(latestYear = 1999) else v }) })
         rejected(modified { s -> s.copy(values = s.values.map { v -> if (v.textValue == "2024-02-29") v.copy(textValue = "2024-13") else v }) })
-        rejected(modified { s -> s.copy(values = s.values.map { v -> if (v.textValue == "2024-02-29") v.copy(textValue = "2024,1999") else v }) })
+        rejected(modified { s -> s.copy(values = s.values.map { v -> if (v.textValue == "2024-02-29") v.copy(textValue = "2024,,1999") else v }) })
         rejected(modified { s -> s.copy(values = s.values.map { v -> if (v.textValue == "2024-02-29") v.copy(textValue = "2023-02-29") else v }) })
-        rejected(modified { s -> s.copy(values = s.values.map { v -> if (v.textValue == "2024-02-29") v.copy(textValue = "2024-02-29,1998") else v }) })
+        rejected(modified { s -> s.copy(values = s.values.map { v -> if (v.textValue == "2024-02-29") v.copy(textValue = "2024-02-29,1998,") else v }) })
         rejected(modified { s -> s.copy(values = s.values.map { v -> if (v.textValue == "2024-02-29:2025-03") v.copy(textValue = "2024-02-29:2024-02-28") else v }) })
-        rejected(modified { s -> s.copy(values = s.values.map { v -> if (v.textValue == "2024-02-29:2025-03") v.copy(textValue = "2000:2024,2000:2024") else v }) })
+        rejected(modified { s -> s.copy(values = s.values.map { v -> if (v.textValue == "2024-02-29:2025-03") v.copy(textValue = "2000:2024,2000:") else v }) })
         rejected(modified { s -> s.copy(values = s.values.map { v -> if (v.choiceOptionId != null) v.copy(choiceOptionId = Rules.newId()) else v }) })
         rejected(modified { s -> s.copy(fields = s.fields.map { f -> if (f.isPrimary) f.copy(archived = true) else f }) })
         rejected(modified { s -> s.copy(fields = s.fields.map { f -> if (f.isPrimary) f.copy(sortable = false) else f }) })
@@ -147,4 +147,15 @@ class ProfileBackupValidationTest {
             values = s.values + row.copy(cardId = newCard.id, textValue = "drama")))))
     }
 
+    @Test fun orderedRepeatedListsAreValidButEmptyOrMalformedStoredTokensAreRejected() {
+        val profile = modified { s -> s.copy(values = s.values.map { v -> when {
+            v.numberValue != null -> v.copy(numberValue = "1E+3,-2.5,0,-2.5,2/4,-1/3")
+            v.textValue == "2024-02-29" -> v.copy(textValue = "2024-02-29,1999,2024-02-29")
+            v.textValue == "2024-02-29:2025-03" -> v.copy(textValue = "2024:2025,1999:2000,2024:2025")
+            else -> v
+        } }) }
+        ProfileBackupValidation.validate(profile)
+        for (raw in listOf("", "1,,2", "1,2,", "01,2", "1,2.00", "1,NaN", "1,1E+100001", "1/0", "1/-2", "01/2", "1 / 2", "1.5/2", "1/2/3"))
+            rejected(modified { s -> s.copy(values = s.values.map { if (it.numberValue != null) it.copy(numberValue = raw) else it }) })
+    }
 }

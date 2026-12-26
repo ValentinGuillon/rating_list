@@ -9,8 +9,8 @@ class CardValueDraftTest {
         FieldType.entries.forEach { assertNull(CardValueDraft.parse(it, "")) }
         assertEquals(FieldValue.Text("Title"), CardValueDraft.parse(FieldType.TEXT, "Title"))
         assertEquals(FieldValue.Text("First\nSecond"), CardValueDraft.parse(FieldType.LONG_TEXT, "First\nSecond"))
-        assertEquals(FieldValue.Number(BigDecimal("12.5")), CardValueDraft.parse(FieldType.NUMBER, "12,500"))
-        assertEquals(FieldValue.Number(BigDecimal("-0.125")), CardValueDraft.parse(FieldType.NUMBER, "-.125"))
+        assertEquals(FieldValue.Numbers(BigDecimal("12.5")), CardValueDraft.parse(FieldType.NUMBER, "12,500"))
+        assertEquals(FieldValue.Numbers(BigDecimal("-0.125")), CardValueDraft.parse(FieldType.NUMBER, "-.125"))
         assertEquals(FieldValue.Year(2020), CardValueDraft.parse(FieldType.YEAR, "2020"))
         assertEquals(FieldValue.MonthYear(2024, 4), CardValueDraft.parse(FieldType.MONTH_YEAR, "2024-04"))
         assertEquals(FieldValue.MonthYear(1, 1), CardValueDraft.parse(FieldType.MONTH_YEAR, "0001-01"))

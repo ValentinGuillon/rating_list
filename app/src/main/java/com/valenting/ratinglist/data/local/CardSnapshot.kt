@@ -1,13 +1,12 @@
 package com.valenting.ratinglist.data.local
 
 import com.valenting.ratinglist.domain.*
-import java.math.BigDecimal
 
 fun CollectionSnapshot.activeFields(): List<FieldEntity> = fields.filterNot { it.archived }.sortedBy { it.position }
 
 fun FieldValueEntity.rawValue(type: FieldType): String = when (type) {
     FieldType.TEXT, FieldType.LONG_TEXT, FieldType.YEARS, FieldType.MONTH_YEAR, FieldType.DATE, FieldType.DATES, FieldType.PERIOD, FieldType.PERIODS -> textValue.orEmpty()
-    FieldType.NUMBER -> numberValue?.let { BigDecimal(it).toPlainString() }.orEmpty()
+    FieldType.NUMBER -> NumberValues.decode(numberValue.orEmpty()).joinToString("\n") { it.toPlainString() }
     FieldType.YEAR -> firstYear?.toString().orEmpty()
     FieldType.YEAR_PERIOD -> CardValueDraft.period(firstYear, latestYear)
     FieldType.CHOICE -> choiceOptionId.orEmpty()

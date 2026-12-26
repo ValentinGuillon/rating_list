@@ -72,7 +72,7 @@
     <string name="choice_no">Non</string>
     <string name="type_text">Texte</string>
     <string name="type_long_text">Bloc-notes</string>
-    <string name="type_number">Nombre</string>
+    <string name="type_number">Nombre(s)</string>
     <string name="type_year">Année</string>
     <string name="type_years">Années</string>
     <string name="type_year_period">Période</string>
@@ -135,7 +135,7 @@
     <string name="card_unavailable">Cette fiche est indisponible.</string>
     <string name="card_name_duplicate">Cette valeur du champ principal est déjà utilisée dans cette collection.</string>
     <string name="card_value_invalid">Vérifiez les valeurs de champs invalides.</string>
-    <string name="number_invalid">Saisissez un nombre valide.</string>
+    <string name="number_invalid">Saisissez un nombre ou une fraction valide (ex. : 1/3).</string>
     <string name="year_period_invalid">Sélectionnez les deux années ; la dernière ne doit pas précéder la première.</string>
     <string name="action_add_year">+ Année</string>
     <string name="action_remove_year">Retirer</string>
@@ -186,7 +186,7 @@
     <string name="type_periods">Périodes</string>
     <string name="first_date">Date de début</string>
     <string name="latest_date">Date de fin</string>
-    <string name="action_add_period">Ajouter une période</string>
+    <string name="action_add_period">+ Période</string>
     <string name="action_remove_period">Retirer</string>
     <string name="action_remove_date">Retirer</string>
     <string name="period_invalid">Sélectionnez les deux dates ; la fin ne doit pas précéder le début.</string>
@@ -211,7 +211,6 @@
     <string name="confirm_card_changes_title">Enregistrer les modifications de la fiche ?</string>
     <string name="confirm_card_changes_message">Voulez-vous enregistrer les modifications de cette fiche ?</string>
     <string name="collection_name_archived_duplicate">Ce nom est utilisé dans les archives. Les collections archivées le resteront.</string>
-    <string name="card_requires_value">Renseignez au moins un champ pour créer une fiche.</string>
     <string name="empty_card_delete_title">Supprimer la fiche vide ?</string>
     <string name="empty_card_delete_message">Tous les champs sont vides. Confirmez la suppression définitive de cette fiche ou poursuivez la modification.</string>
     <string name="empty_card_archived_title">Seules des valeurs archivées subsistent</string>
@@ -251,4 +250,10 @@
         <item quantity="many">%d d’étiquettes</item>
         <item quantity="other">%d étiquettes</item>
     </plurals>
+    <string name="entry_add_number">+ Nombre</string>
+    <string name="entry_number">Nombre</string>
+    <string name="entry_move_up">Monter la valeur</string>
+    <string name="entry_move_down">Descendre la valeur</string>
+    <string name="entry_remove">Retirer la valeur</string>
+    <string name="entry_remove_message">Retirer la valeur %1$d de « %2$s » ?</string>
 </resources>

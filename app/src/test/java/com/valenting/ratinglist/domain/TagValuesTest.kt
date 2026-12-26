@@ -10,8 +10,8 @@ class TagValuesTest {
         val raw = TagValues.encode(labels)
         assertEquals("Café, Paris\nA; B\n日本語\nSci-fi", raw)
         assertEquals(listOf("Café, Paris", "A; B", "日本語", "Sci-fi"), TagValues.decode(raw))
-        val expectedTags = FieldValue.Tags(listOf("Café, Paris", "A; B", "日本語", "Sci-fi"))
-        assertEquals(expectedTags, CardValueDraft.parse(FieldType.TAGS, raw))
+        val parsed = CardValueDraft.parse(FieldType.TAGS, raw) as FieldValue.Tags
+        assertEquals(listOf("Café, Paris", "A; B", "日本語", "Sci-fi"), parsed.values)
         assertTrue(TagValues.decode("").isEmpty())
         assertNull(CardValueDraft.parse(FieldType.TAGS, ""))
         assertEquals("Café", TagValues.encode(listOf("Cafe\u0301")))

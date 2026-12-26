@@ -17,6 +17,7 @@ import com.valenting.ratinglist.domain.FieldRemoval
 import com.valenting.ratinglist.domain.ChoiceScaleEdit
 import com.valenting.ratinglist.domain.validChoiceLabels
 import com.valenting.ratinglist.domain.TagValues
+import com.valenting.ratinglist.domain.NumberValues
 
 /** Persist only confirmed edits. All multi-table writes and validation are atomic. */
 class CollectionRepository(private val db: RatingListDatabase) {
@@ -332,6 +333,11 @@ class CollectionRepository(private val db: RatingListDatabase) {
             }
             // YEARS uses the existing textValue column for a canonical list;
             // it is a separate typed payload, never accepted for Text fields.
+            if (value is FieldValue.Numbers && value.values.isEmpty()) {
+                require(field.type == FieldType.NUMBER.name)
+                dao.clearValue(card.id, fieldId)
+                continue
+            }
             if (value is FieldValue.Years && value.values.isEmpty()) {
                 require(field.type == FieldType.YEARS.name)
                 dao.clearValue(card.id, fieldId)
@@ -359,7 +365,7 @@ class CollectionRepository(private val db: RatingListDatabase) {
                     if (field.type == FieldType.TEXT.name) require('\n' !in value.value && '\r' !in value.value)
                     empty.copy(textValue = value.value)
                 }
-                is FieldValue.Number -> { require(field.type == FieldType.NUMBER.name); empty.copy(numberValue = Rules.number(value.value)) }
+                is FieldValue.Numbers -> { require(field.type == FieldType.NUMBER.name); empty.copy(numberValue = NumberValues.encode(value.values)) }
                 is FieldValue.Year -> { require(field.type == FieldType.YEAR.name); empty.copy(firstYear = Rules.year(value.value)) }
                 is FieldValue.MonthYear -> {
                     require(field.type == FieldType.MONTH_YEAR.name)

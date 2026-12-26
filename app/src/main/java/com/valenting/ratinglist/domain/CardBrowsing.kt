@@ -45,7 +45,7 @@ object CardBrowsing {
     private fun key(value: FieldValue?, choicePositions: Map<String, Int>): Comparable<*>? = when (value) {
         null -> null
         is FieldValue.Text -> value.value.takeUnless { it.isBlank() }?.let(::browseTextKey)
-        is FieldValue.Number -> value.value
+        is FieldValue.Numbers -> value.values.firstOrNull()
         is FieldValue.Year -> value.value
         is FieldValue.MonthYear -> value.year * 12 + value.month
         is FieldValue.Years -> value.values.minOrNull()

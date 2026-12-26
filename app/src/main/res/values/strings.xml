@@ -71,7 +71,7 @@
     <string name="choice_no">No</string>
     <string name="type_text">Text</string>
     <string name="type_long_text">Notepad</string>
-    <string name="type_number">Number</string>
+    <string name="type_number">Number(s)</string>
     <string name="type_year">Year</string>
     <string name="type_years">Years</string>
     <string name="type_year_period">Year period</string>
@@ -134,7 +134,7 @@
     <string name="card_unavailable">This card is unavailable.</string>
     <string name="card_name_duplicate">This primary field value is already in use in this collection.</string>
     <string name="card_value_invalid">Check the invalid field values.</string>
-    <string name="number_invalid">Enter a valid number.</string>
+    <string name="number_invalid">Enter a valid number or fraction (e.g. 1/3).</string>
     <string name="year_period_invalid">Select both years; the latest year must not precede the first.</string>
     <string name="action_add_year">+ Year</string>
     <string name="action_remove_year">Remove</string>
@@ -185,7 +185,7 @@
     <string name="type_periods">Periods</string>
     <string name="first_date">Start date</string>
     <string name="latest_date">End date</string>
-    <string name="action_add_period">Add period</string>
+    <string name="action_add_period">+ Period</string>
     <string name="action_remove_period">Remove</string>
     <string name="action_remove_date">Remove</string>
     <string name="period_invalid">Select both dates; the end must not be before the start.</string>
@@ -210,7 +210,6 @@
     <string name="confirm_card_changes_title">Save card changes?</string>
     <string name="confirm_card_changes_message">Do you want to save the changes to this card?</string>
     <string name="collection_name_archived_duplicate">This name is used in the collection archives. Archived collections will remain archived.</string>
-    <string name="card_requires_value">Fill at least one field to create a card.</string>
     <string name="empty_card_delete_title">Delete empty card?</string>
     <string name="empty_card_delete_message">All fields are empty. Confirm deletion to remove this card permanently, or keep editing.</string>
     <string name="empty_card_archived_title">Only archived values remain</string>
@@ -249,4 +248,10 @@
         <item quantity="one">%d tag</item>
         <item quantity="other">%d tags</item>
     </plurals>
+    <string name="entry_add_number">+ Number</string>
+    <string name="entry_number">Number</string>
+    <string name="entry_move_up">Move entry up</string>
+    <string name="entry_move_down">Move entry down</string>
+    <string name="entry_remove">Remove entry</string>
+    <string name="entry_remove_message">Remove entry %1$d from “%2$s”?</string>
 </resources>
