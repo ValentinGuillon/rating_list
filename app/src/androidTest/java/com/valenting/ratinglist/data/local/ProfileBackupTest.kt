@@ -51,11 +51,11 @@ class ProfileBackupTest {
             FieldType.RATING -> FieldValue.Rating(options.first().id)
             FieldType.STATUS -> FieldValue.Status(ItemStatus.ONGOING)
         } }
-        repo.createCard(collection, "Épisode", values)
+        repo.createNamedCard(collection, "Épisode", values)
         repo.setFieldArchived(collection, s.fields.single { it.type == "LONG_TEXT" }.id, true)
         repo.updateSorting(collection, s.fields.single { it.type == "STATUS" }.id, true, ItemStatus.ONGOING)
         val archived = repo.createCollection("Archives", listOf(primary))
-        repo.createCard(archived, "Ancien")
+        repo.createNamedCard(archived, "Ancien")
         repo.setCollectionArchived(archived, true)
         val original = repo.exportProfile(preferences)
         val encoded = ProfileBackupCodec.encode(original)
@@ -75,20 +75,39 @@ class ProfileBackupTest {
         Unit
     }
 
+    private fun legacyJson(profile: ProfileBackup, version: Int): org.json.JSONObject {
+        val json = org.json.JSONObject(ProfileBackupCodec.encode(profile).toString(Charsets.UTF_8)).put("version", version)
+        val collections = json.getJSONArray("collections")
+        profile.collections.forEachIndexed { index, snapshot ->
+            val collection = collections.getJSONObject(index)
+            val cards = collection.getJSONArray("cards")
+            for (i in 0 until cards.length()) {
+                val card = cards.getJSONObject(i)
+                card.put("name", snapshot.primaryRaw(card.getString("id")))
+            }
+            val primary = snapshot.primaryField().id
+            val values = collection.getJSONArray("values")
+            val legacyValues = org.json.JSONArray()
+            for (i in 0 until values.length()) if (values.getJSONObject(i).getString("fieldId") != primary)
+                legacyValues.put(values.getJSONObject(i))
+            collection.put("values", legacyValues)
+        }
+        return json
+    }
+
     @Test fun versionOneBackupStillImportsWithUnifiedDates() = runBlocking {
         val id = repo.createCollection("Legacy", listOf(primary, FieldDraft("Release", FieldType.YEAR)))
         val field = repo.snapshot(id)!!.fields.single { !it.isPrimary }
-        repo.createCard(id, "Film", mapOf(field.id to FieldValue.Year(2020)))
+        repo.createNamedCard(id, "Film", mapOf(field.id to FieldValue.Year(2020)))
         val legacy = repo.exportProfile(preferences)
-        val json = org.json.JSONObject(ProfileBackupCodec.encode(legacy).toString(Charsets.UTF_8))
-        json.put("version", 1)
+        val json = legacyJson(legacy, 1)
         val collection = json.getJSONArray("collections").getJSONObject(0)
         val fields = collection.getJSONArray("fields")
         for (i in 0 until fields.length()) if (fields.getJSONObject(i).getString("id") == field.id) fields.getJSONObject(i).put("type", "YEAR")
         collection.getJSONArray("values").getJSONObject(0).put("text", org.json.JSONObject.NULL).put("firstYear", 2020)
         val imported = ProfileBackupCodec.decode(json.toString().toByteArray())
         assertEquals("DATE", imported.collections.single().fields.single { it.id == field.id }.type)
-        assertEquals("2020", imported.collections.single().values.single().textValue)
+        assertEquals("2020", imported.collections.single().values.single { it.fieldId == field.id }.textValue)
         repo.replaceProfile(imported)
         assertEquals("DATE", repo.snapshot(id)!!.fields.single { it.id == field.id }.type)
         Unit
@@ -97,9 +116,8 @@ class ProfileBackupTest {
     @Test fun versionTwoBackupConvertsLegacyPeriod() = runBlocking {
         val id = repo.createCollection("Legacy periods", listOf(primary, FieldDraft("Release", FieldType.YEAR_PERIOD)))
         val field = repo.snapshot(id)!!.fields.single { !it.isPrimary }
-        repo.createCard(id, "Film", mapOf(field.id to FieldValue.YearPeriod(2001, 2004)))
-        val json = org.json.JSONObject(ProfileBackupCodec.encode(repo.exportProfile(preferences)).toString(Charsets.UTF_8))
-        json.put("version", 2)
+        repo.createNamedCard(id, "Film", mapOf(field.id to FieldValue.YearPeriod(2001, 2004)))
+        val json = legacyJson(repo.exportProfile(preferences), 2)
         val collection = json.getJSONArray("collections").getJSONObject(0)
         val fields = collection.getJSONArray("fields")
         for (i in 0 until fields.length()) if (fields.getJSONObject(i).getString("id") == field.id) fields.getJSONObject(i).put("type", "YEAR_PERIOD")
@@ -108,9 +126,9 @@ class ProfileBackupTest {
         repo.replaceProfile(decoded)
         val saved = repo.snapshot(id)!!
         assertEquals("PERIOD", saved.fields.single { it.id == field.id }.type)
-        assertEquals("2001:2004", saved.values.single().textValue)
-        assertNull(saved.values.single().firstYear)
-        assertNull(saved.values.single().latestYear)
+        assertEquals("2001:2004", saved.values.single { it.fieldId == field.id }.textValue)
+        assertNull(saved.values.single { it.fieldId == field.id }.firstYear)
+        assertNull(saved.values.single { it.fieldId == field.id }.latestYear)
         Unit
     }
 
@@ -119,12 +137,11 @@ class ProfileBackupTest {
         val before = repo.snapshot(id)!!
         val dates = before.fields.single { it.type == "DATES" }
         val periods = before.fields.single { it.type == "PERIODS" }
-        repo.createCard(id, "Show", mapOf(dates.id to FieldValue.Dates(PartialDate.decodeList("2001,2024-04")),
+        repo.createNamedCard(id, "Show", mapOf(dates.id to FieldValue.Dates(PartialDate.decodeList("2001,2024-04")),
             periods.id to FieldValue.Periods(PartialPeriod.decodeList("2001:2004,2024-02-29:2025-03"))))
         repo.setFieldArchived(id, periods.id, true)
         val original = repo.exportProfile(preferences)
-        val json = org.json.JSONObject(ProfileBackupCodec.encode(original).toString(Charsets.UTF_8))
-        json.put("version", 3)
+        val json = legacyJson(original, 3)
         val fields = json.getJSONArray("collections").getJSONObject(0).getJSONArray("fields")
         for (i in 0 until fields.length()) {
             val f = fields.getJSONObject(i)
@@ -143,7 +160,7 @@ class ProfileBackupTest {
 
     @Test fun corruptUnsupportedOrInvalidProfilesNeverReplaceExistingData() = runBlocking {
         val id = repo.createCollection("Keep", listOf(primary))
-        repo.createCard(id, "Keep me")
+        repo.createNamedCard(id, "Keep me")
         val original = repo.exportProfile(preferences)
         val good = ProfileBackupCodec.encode(original).toString(Charsets.UTF_8)
         assertTrue(runCatching { ProfileBackupCodec.decode("{bad".toByteArray()) }.isFailure)
@@ -160,32 +177,99 @@ class ProfileBackupTest {
         val id = repo.createCollection("Old", listOf(primary, FieldDraft("Rating", FieldType.RATING)))
         val s = repo.snapshot(id)!!
         val o = s.ratingOptions.first()
-        repo.createCard(id, "Old card", mapOf(o.fieldId to FieldValue.Rating(o.id)))
+        repo.createNamedCard(id, "Old card", mapOf(o.fieldId to FieldValue.Rating(o.id)))
         repo.replaceProfile(ProfileBackup(AppPreferences(), emptyList()))
         assertTrue(repo.collections.first().isEmpty())
         assertNull(repo.snapshot(id))
         Unit
     }
-    @Test fun versionFiveRoundTripPreservesDuplicateNamesAndVersionFourStillReads() = runBlocking {
+    @Test fun versionSixRoundTripPreservesDuplicateNamesAndVersionsFourAndFiveStillRead() = runBlocking {
         val id = repo.createCollection("Same", listOf(primary, FieldDraft("Review", FieldType.TEXT), FieldDraft("Other", FieldType.TEXT)))
         val fields = repo.snapshot(id)!!.fields.filterNot { it.isPrimary }
-        repo.createCard(id, "Title", mapOf(fields[0].id to FieldValue.Text("First"), fields[1].id to FieldValue.Text("Second")))
+        repo.createNamedCard(id, "Title", mapOf(fields[0].id to FieldValue.Text("First"), fields[1].id to FieldValue.Text("Second")))
         val originalUnique = repo.exportProfile(preferences)
-        val v4 = org.json.JSONObject(ProfileBackupCodec.encode(originalUnique).toString(Charsets.UTF_8)).put("version", 4)
+        val v4 = legacyJson(originalUnique, 4)
         assertEquals(originalUnique, ProfileBackupCodec.decode(v4.toString().toByteArray()))
         val snapshot = repo.snapshot(id)!!
         val draft = snapshot.templateEditRules().initial(snapshot.collection.name, null)
         repo.updateTemplate(snapshot, draft.replace(draft.fields.last().copy(name = "Review")))
-        repo.createCard(id, "title")
+        repo.createNamedCard(id, "title")
         val archived = repo.createCollection("same", listOf(primary))
         repo.setCollectionArchived(archived, true)
         val before = repo.exportProfile(preferences)
         val encoded = ProfileBackupCodec.encode(before)
-        assertEquals(5, org.json.JSONObject(encoded.toString(Charsets.UTF_8)).getInt("version"))
+        assertEquals(6, org.json.JSONObject(encoded.toString(Charsets.UTF_8)).getInt("version"))
+        assertEquals(before, ProfileBackupCodec.decode(legacyJson(before, 5).toString().toByteArray()))
         val decoded = ProfileBackupCodec.decode(encoded)
         assertEquals(before, decoded)
         repo.replaceProfile(decoded)
         assertEquals(before.collections.map { it.copy(values = it.values.sortedBy { v -> v.fieldId }) },
             repo.exportProfile(preferences).collections.map { it.copy(values = it.values.sortedBy { v -> v.fieldId }) })
     }
+
+    @Test fun versionSixRoundTripsEveryTypedPrimaryIncludingEmptyAndDuplicateCards() = runBlocking {
+        for (type in FieldType.selectable) {
+            val id = repo.createCollection(type.name, listOf(FieldDraft("Primary", type, isPrimary = true), FieldDraft("Other", FieldType.TEXT)))
+            val snapshot = repo.snapshot(id)!!
+            val field = snapshot.primaryField()
+            val raw = when (type) {
+                FieldType.TEXT -> "Été"
+                FieldType.LONG_TEXT -> "First\nSecond"
+                FieldType.NUMBER -> "1234567890.000000001"
+                FieldType.DATE -> "2024-02-29"
+                FieldType.PERIOD -> "2024-02-29:2025-03"
+                FieldType.RATING -> snapshot.ratingOptions.first().id
+                FieldType.STATUS -> "COMPLETED"
+                else -> error("Unexpected type")
+            }
+            val value = CardValueDraft.parse(type, raw)
+            repo.createCard(id, mapOf(field.id to value))
+            repo.createCard(id, mapOf(field.id to value))
+            repo.createCard(id)
+            if (type == FieldType.RATING) repo.setCollectionArchived(id, true)
+        }
+        val profile = repo.exportProfile(preferences)
+        val encoded = ProfileBackupCodec.encode(profile)
+        val json = org.json.JSONObject(encoded.toString(Charsets.UTF_8))
+        val collections = json.getJSONArray("collections")
+        for (i in 0 until collections.length()) {
+            val cards = collections.getJSONObject(i).getJSONArray("cards")
+            for (j in 0 until cards.length()) assertFalse(cards.getJSONObject(j).has("name"))
+        }
+        val decoded = ProfileBackupCodec.decode(encoded)
+        assertEquals(profile, decoded)
+        repo.replaceProfile(decoded)
+        assertEquals(profile, repo.exportProfile(preferences))
+        Unit
+    }
+
+    @Test fun legacyPrimaryReorderingAndInvalidOldOrNewPayloadsAreHandledBeforeReplacement() = runBlocking {
+        val id = repo.createCollection("Legacy", listOf(primary, FieldDraft("Notes", FieldType.LONG_TEXT)))
+        val before = repo.snapshot(id)!!
+        val primaryId = before.primaryField().id
+        val cardId = repo.createCard(id, mapOf(primaryId to FieldValue.Text("Été")))
+        repo.setCollectionArchived(id, true)
+        val profile = repo.exportProfile(preferences)
+        val legacy = legacyJson(profile, 5)
+        val oldCollection = legacy.getJSONArray("collections").getJSONObject(0)
+        val fields = oldCollection.getJSONArray("fields")
+        fields.getJSONObject(0).put("position", 1)
+        fields.getJSONObject(1).put("position", 0)
+        val decoded = ProfileBackupCodec.decode(legacy.toString().toByteArray())
+        val restored = decoded.collections.single()
+        assertEquals(primaryId, restored.fields.first().id)
+        assertEquals("Été", restored.primaryRaw(cardId))
+        assertTrue(restored.collection.archived)
+        // Contradictory old primary payload must be rejected, never overwrite the title.
+        oldCollection.getJSONArray("values").put(org.json.JSONObject().put("cardId", cardId).put("fieldId", primaryId)
+            .put("text", "Conflict").put("number", org.json.JSONObject.NULL).put("firstYear", org.json.JSONObject.NULL)
+            .put("latestYear", org.json.JSONObject.NULL).put("ratingOptionId", org.json.JSONObject.NULL).put("status", org.json.JSONObject.NULL))
+        assertTrue(runCatching { ProfileBackupCodec.decode(legacy.toString().toByteArray()) }.isFailure)
+        val newJson = org.json.JSONObject(ProfileBackupCodec.encode(profile).toString(Charsets.UTF_8))
+        newJson.getJSONArray("collections").getJSONObject(0).getJSONArray("cards").getJSONObject(0).put("name", "Obsolete")
+        assertTrue(runCatching { ProfileBackupCodec.decode(newJson.toString().toByteArray()) }.isFailure)
+        assertEquals(profile, repo.exportProfile(preferences))
+        Unit
+    }
+
 }

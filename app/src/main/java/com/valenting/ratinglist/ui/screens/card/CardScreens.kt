@@ -54,39 +54,49 @@ internal fun statusLabel(status: ItemStatus): String = stringResource(when (stat
 /** Rating IDs are resolved through the current scale; other values use their typed display format. */
 @Composable
 fun cardValueDisplay(field: FieldEntity, raw: String, options: List<RatingOptionEntity>, multiline: Boolean = false): String {
+    val locale = LocalResources.current.configuration.locales[0]
+    val statusLabels = if (field.type == FieldType.STATUS.name) ItemStatus.entries.associateWith { statusLabel(it) } else emptyMap()
+    return formatCardValue(field, raw, options, locale, statusLabels, multiline)
+}
+
+internal fun formatCardValue(field: FieldEntity, raw: String, options: List<RatingOptionEntity>,
+    locale: java.util.Locale, statusLabels: Map<ItemStatus, String>, multiline: Boolean = false): String {
     if (raw.isBlank()) return ""
     return when (FieldType.valueOf(field.type)) {
         FieldType.RATING -> options.firstOrNull { it.id == raw && it.fieldId == field.id }?.label.orEmpty()
-        FieldType.STATUS -> statusLabel(ItemStatus.valueOf(raw))
+        FieldType.STATUS -> statusLabels[ItemStatus.valueOf(raw)] ?: raw
         FieldType.MONTH_YEAR -> (CardValueDraft.parse(FieldType.MONTH_YEAR, raw) as FieldValue.MonthYear).let {
-            "${monthLabel(it.month)} ${it.year}"
+            "${monthLabel(it.month, locale)} ${it.year}"
         }
         FieldType.YEARS -> CollectionRules.decodeYears(raw).joinToString(if (multiline) "\n" else ", ")
-        FieldType.DATE, FieldType.DATES -> PartialDate.decodeList(raw).map { partialDateLabel(it) }.joinToString(if (multiline) "\n" else "; ")
-        FieldType.PERIOD, FieldType.PERIODS -> PartialPeriod.decodeList(raw).map { partialPeriodLabel(it) }.joinToString(if (multiline) "\n" else "; ")
+        FieldType.DATE, FieldType.DATES -> PartialDate.decodeList(raw).map { partialDateLabel(it, locale) }.joinToString(if (multiline) "\n" else "; ")
+        FieldType.PERIOD, FieldType.PERIODS -> PartialPeriod.decodeList(raw).map { partialPeriodLabel(it, locale) }.joinToString(if (multiline) "\n" else "; ")
         FieldType.YEAR_PERIOD -> raw.replace(":", "–")
         else -> raw
     }
 }
 
 @Composable
-private fun monthLabel(month: Int): String {
-    val locale = LocalResources.current.configuration.locales[0]
-    return Month.of(month).getDisplayName(TextStyle.FULL, locale).replaceFirstChar { it.titlecase(locale) }
-}
+private fun monthLabel(month: Int): String = monthLabel(month, LocalResources.current.configuration.locales[0])
+
+private fun monthLabel(month: Int, locale: java.util.Locale): String =
+    Month.of(month).getDisplayName(TextStyle.FULL, locale).replaceFirstChar { it.titlecase(locale) }
 
 @Composable
-private fun partialDateLabel(date: PartialDate): String {
+private fun partialDateLabel(date: PartialDate): String = partialDateLabel(date, LocalResources.current.configuration.locales[0])
+
+private fun partialDateLabel(date: PartialDate, locale: java.util.Locale): String {
     val month = date.month ?: return date.year.toString()
-    val label = monthLabel(month)
+    val label = monthLabel(month, locale)
     val day = date.day ?: return "$label ${date.year}"
-    val locale = LocalResources.current.configuration.locales[0]
     return if (locale.language == "fr") "$day $label ${date.year}" else "$label $day, ${date.year}"
 }
 
 @Composable
-private fun partialPeriodLabel(period: PartialPeriod): String =
-    "${partialDateLabel(period.first)} – ${partialDateLabel(period.latest)}"
+private fun partialPeriodLabel(period: PartialPeriod): String = partialPeriodLabel(period, LocalResources.current.configuration.locales[0])
+
+private fun partialPeriodLabel(period: PartialPeriod, locale: java.util.Locale): String =
+    "${partialDateLabel(period.first, locale)} – ${partialDateLabel(period.latest, locale)}"
 
 @Composable
 fun CardViewScreen(snapshot: CollectionSnapshot, card: CardEntity, onBack: () -> Unit,
@@ -121,7 +131,7 @@ fun CardViewScreen(snapshot: CollectionSnapshot, card: CardEntity, onBack: () ->
                     Text(field.name, style = MaterialTheme.typography.bodyMedium, color = colors.text,
                         textAlign = TextAlign.Center, modifier = Modifier.testTag("cardViewLabel-${field.id}"))
                     RatingListCard(Modifier.fillMaxWidth().testTag("cardViewValue-${field.id}"), detail = true) {
-                        Text(display.ifBlank { "—" }, modifier = Modifier.fillMaxWidth(), style = MaterialTheme.typography.titleLarge,
+                        Text(display.ifBlank { if (field.isPrimary) "-" else "—" }, modifier = Modifier.fillMaxWidth(), style = MaterialTheme.typography.titleLarge,
                             color = colors.text, textAlign = TextAlign.Center)
                     }
                 }
@@ -131,7 +141,11 @@ fun CardViewScreen(snapshot: CollectionSnapshot, card: CardEntity, onBack: () ->
     }
     if (confirmDelete) AlertDialog(onDismissRequest = { confirmDelete = false },
         title = { Text(stringResource(R.string.action_delete_permanently)) },
-        text = { Text(stringResource(R.string.delete_card_message, card.name)) },
+        text = {
+            val primary = fields.single { it.isPrimary }
+            val label = cardValueDisplay(primary, values[primary.id].orEmpty(), snapshot.ratingOptions).ifBlank { "-" }
+            Text(stringResource(R.string.delete_card_message, label))
+        },
         confirmButton = { RatingListDialogButton(onClick = {
             confirmDelete = false; busy = true
             scope.launch {
@@ -148,12 +162,11 @@ fun CardViewScreen(snapshot: CollectionSnapshot, card: CardEntity, onBack: () ->
 
 @Composable
 fun CardEditorScreen(snapshot: CollectionSnapshot, cardId: String?, onBack: () -> Unit,
-    onSave: suspend (String, Map<String, FieldValue?>) -> String, onSaved: (String) -> Unit) {
+    onSave: suspend (Map<String, FieldValue?>) -> String, onSaved: (String) -> Unit) {
     val fields = remember(snapshot) { snapshot.activeFields() }
     val primary = fields.single { it.isPrimary }
     val initial = remember(snapshot, cardId) { snapshot.cardDraft(cardId) }
     var draft by rememberSaveable(stateSaver = CardDraftSaver) { mutableStateOf(initial) }
-    var checked by rememberSaveable { mutableStateOf(false) }
     var focusedId by remember { mutableStateOf<String?>(null) }
     var checkedFields by rememberSaveable { mutableStateOf(arrayListOf<String>()) }
     var requested by rememberSaveable { mutableStateOf(false) }
@@ -177,28 +190,28 @@ fun CardEditorScreen(snapshot: CollectionSnapshot, cardId: String?, onBack: () -
     val primaryRequester = remember { FocusRequester() }
     val colors = RatingListTokens.colors
     val choices = remember(snapshot) { snapshot.ratingOptions.groupBy { it.fieldId } }
-    val name = draft[primary.id].orEmpty()
-    val nameKey = nameKeyOrNull(name)
-    val duplicateCount = if (nameKey == null) 0 else snapshot.cards.count { it.id != cardId && it.nameKey == nameKey }
+    val primaryType = FieldType.valueOf(primary.type)
+    val primaryRaw = draft[primary.id].orEmpty()
+    val primaryValue = runCatching { CardValueDraft.parse(primaryType, primaryRaw) }.getOrNull()
+    val duplicateCount = remember(snapshot, cardId, primaryValue) { snapshot.primaryDuplicateCount(cardId, primaryValue) }
     val duplicate = duplicateCount > 0
-    val newDuplicate = duplicate && (cardId == null || nameKey != nameKeyOrNull(initial[primary.id].orEmpty()))
-    val invalidName = nameKey == null
-    val invalidFields = fields.filterNot { it.isPrimary }.filterNot { field ->
+    val newDuplicate = duplicate && (cardId == null || primaryEqualityKey(primaryValue) !=
+        primaryEqualityKey(CardValueDraft.parse(primaryType, initial[primary.id].orEmpty())))
+    val invalidFields = fields.filterNot { field ->
         CardValueDraft.valid(FieldType.valueOf(field.type), draft[field.id].orEmpty(), choices[field.id].orEmpty().map { it.id }.toSet())
     }.map { it.id }.toSet()
     val showFeedback = !busy && !leaving && !discardDialog && !saveChangesDialog
-    val missingVisible = invalidName && checked && focusedId != primary.id
     val visibleInvalid = invalidFields.filter { it in checkedFields && focusedId != it }.toSet()
-    val hasInvalid = invalidName || invalidFields.isNotEmpty()
-    val hasUncheckedError = (invalidName && !missingVisible) || invalidFields.any { it !in visibleInvalid }
+    val hasInvalid = invalidFields.isNotEmpty()
+    val hasUncheckedError = invalidFields.any { it !in visibleInvalid }
     val confirmEnabled = !busy && !leaving && (!hasInvalid || hasUncheckedError)
     fun dismissInput() { focus.clearFocus(); keyboard?.hide() }
     fun change(id: String, value: String) { draft = draft + (id to value) }
     fun exit() { leaving = true; dismissInput(); onBack() }
     fun cancel() {
         if (busy || leaving) return
-        val changed = if (invalidName || invalidFields.isNotEmpty()) draft != initial else {
-            CollectionRules.name(name) != initial[primary.id] || fields.filterNot { it.isPrimary }.any {
+        val changed = if (invalidFields.isNotEmpty()) draft != initial else {
+            fields.any {
                 val type = FieldType.valueOf(it.type)
                 CardValueDraft.parse(type, draft[it.id].orEmpty()) != CardValueDraft.parse(type, initial[it.id].orEmpty())
             }
@@ -207,23 +220,23 @@ fun CardEditorScreen(snapshot: CollectionSnapshot, cardId: String?, onBack: () -
     }
     fun confirm(confirmed: Boolean = false) {
         if (busy || leaving) return
-        if (invalidName || invalidFields.isNotEmpty()) {
-            checked = true; checkedFields = ArrayList(fields.map { it.id }); dismissInput(); return
+        if (invalidFields.isNotEmpty()) {
+            checkedFields = ArrayList(fields.map { it.id }); dismissInput(); return
         }
-        val changes = fields.filterNot { it.isPrimary }.mapNotNull { field ->
+        val changes = fields.mapNotNull { field ->
             val type = FieldType.valueOf(field.type)
             val value = CardValueDraft.parse(type, draft[field.id].orEmpty())
             val before = CardValueDraft.parse(type, initial[field.id].orEmpty())
             if (cardId == null) { if (value == null) null else field.id to value }
             else if (value == before) null else field.id to value
         }.toMap()
-        if (cardId != null && CollectionRules.name(name) == initial[primary.id] && changes.isEmpty()) { exit(); return }
+        if (cardId != null && changes.isEmpty()) { exit(); return }
         if (!confirmed && (cardId != null || newDuplicate)) {
             saveChangesDialog = true; dismissInput(); return
         }
         busy = true; dismissInput()
         scope.launch {
-            try { val id = onSave(name, changes); leaving = true; onSaved(id) }
+            try { val id = onSave(changes); leaving = true; onSaved(id) }
             catch (e: CancellationException) { throw e }
             catch (_: Exception) { error = true }
             finally { busy = false }
@@ -249,7 +262,7 @@ fun CardEditorScreen(snapshot: CollectionSnapshot, cardId: String?, onBack: () -
             items(fields, key = { it.id }) { field ->
                 val type = FieldType.valueOf(field.type)
                 val raw = draft[field.id].orEmpty()
-                val fieldError = showFeedback && (if (field.isPrimary) missingVisible else field.id in visibleInvalid)
+                val fieldError = showFeedback && field.id in visibleInvalid
                 Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(field.name, style = MaterialTheme.typography.titleMedium, color = colors.text)
                     when (type) {
@@ -261,7 +274,6 @@ fun CardEditorScreen(snapshot: CollectionSnapshot, cardId: String?, onBack: () -
                                     if (state.isFocused) focusedId = field.id
                                     else if (focusedId == field.id) {
                                         focusedId = null
-                                        if (field.isPrimary) checked = true
                                         if (field.id !in checkedFields) checkedFields = ArrayList(checkedFields + field.id)
                                     }
                                 }.textInputRegion(regions, field.id).testTag("cardInput-${field.id}"),
@@ -338,7 +350,6 @@ fun CardEditorScreen(snapshot: CollectionSnapshot, cardId: String?, onBack: () -
                     if (showFeedback && field.isPrimary && duplicate) Text(stringResource(R.string.card_name_duplicate),
                         color = colors.duplicateWarning, style = MaterialTheme.typography.bodySmall)
                     if (fieldError) Text(stringResource(when {
-                        field.isPrimary -> R.string.card_name_required
                         type == FieldType.NUMBER -> R.string.number_invalid
                         type == FieldType.PERIOD || type == FieldType.PERIODS -> R.string.period_invalid
                         type == FieldType.YEAR_PERIOD -> R.string.year_period_invalid
@@ -347,11 +358,7 @@ fun CardEditorScreen(snapshot: CollectionSnapshot, cardId: String?, onBack: () -
                 }
             }
         }
-        val anyVisibleError = missingVisible || visibleInvalid.isNotEmpty()
-        if (showFeedback && anyVisibleError) Text(stringResource(when {
-            missingVisible -> R.string.card_name_required
-            else -> R.string.card_value_invalid
-        }), modifier = Modifier.fillMaxWidth().padding(horizontal = 22.dp, vertical = 6.dp), color = colors.duplicate,
+        if (showFeedback && visibleInvalid.isNotEmpty()) Text(stringResource(R.string.card_value_invalid), modifier = Modifier.fillMaxWidth().padding(horizontal = 22.dp, vertical = 6.dp), color = colors.duplicate,
             style = MaterialTheme.typography.bodySmall)
         ScreenBottomBar {
             // Cancel and Confirm own their focus dismissal, preventing validation flashes on exit.
@@ -494,7 +501,7 @@ fun CardEditorScreen(snapshot: CollectionSnapshot, cardId: String?, onBack: () -
             if (cardId != null) Text(stringResource(R.string.confirm_card_changes_message))
             if (newDuplicate) {
                 Text(stringResource(R.string.card_name_duplicate), color = colors.duplicateWarning)
-                Text(name.trim(), style = MaterialTheme.typography.titleSmall)
+                Text(cardValueDisplay(primary, primaryRaw, snapshot.ratingOptions), style = MaterialTheme.typography.titleSmall)
                 Text(stringResource(R.string.duplicate_card_count, duplicateCount))
             }
         } }, confirmButton = { RatingListDialogButton(onClick = { saveChangesDialog = false; confirm(confirmed = true) },

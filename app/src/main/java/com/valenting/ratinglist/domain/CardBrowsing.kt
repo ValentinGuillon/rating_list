@@ -34,12 +34,13 @@ fun FieldType.sortDescendingForMode(reverseMode: Boolean): Boolean = defaultSort
 fun sortDirectionForSelection(currentType: FieldType, currentDescending: Boolean,
     selectedType: FieldType): Boolean = selectedType.sortDescendingForMode(currentType.isReverseSortMode(currentDescending))
 
-data class BrowsableCard(val id: String, val primary: String, val value: FieldValue?)
+data class BrowsableCard(val id: String, val primary: String, val value: FieldValue?,
+    val primaryValue: FieldValue? = primary.takeIf { it.isNotBlank() }?.let { FieldValue.Text(it) })
 
 /** Typed sort and optional Status filtering. Missing sort values are included last in either direction.
- * Only the chosen field is reversed, never the alphabetical tie-breaker. */
+ * Only the chosen field is reversed, never the default primary tie-breaker. */
 object CardBrowsing {
-    private data class Row(val card: BrowsableCard, val primaryKey: String, val sortKey: Comparable<*>?)
+    private data class Row(val card: BrowsableCard, val primaryKey: Comparable<*>?, val sortKey: Comparable<*>?)
 
     private fun key(value: FieldValue?, ratingPositions: Map<String, Int>): Comparable<*>? = when (value) {
         null -> null
@@ -69,14 +70,15 @@ object CardBrowsing {
         cards.count { key(it.value, ratingPositions) != null }
 
     fun ordered(cards: List<BrowsableCard>, query: String, descending: Boolean,
-        ratingPositions: Map<String, Int> = emptyMap(), statusFilter: ItemStatus? = null): List<BrowsableCard> {
+        ratingPositions: Map<String, Int> = emptyMap(), statusFilter: ItemStatus? = null,
+        primaryType: FieldType = FieldType.TEXT): List<BrowsableCard> {
         val needle = browseTextKey(query.trim())
         val rows = cards.mapNotNull { card ->
             val primaryKey = browseTextKey(card.primary)
             val sortKey = key(card.value, ratingPositions)
             if (needle !in primaryKey ||
                 (statusFilter != null && (card.value as? FieldValue.Status)?.value != statusFilter)) null
-            else Row(card, primaryKey, sortKey)
+            else Row(card, key(card.primaryValue, ratingPositions), sortKey)
         }
         return rows.sortedWith { a, b ->
             val x = a.sortKey; val y = b.sortKey
@@ -88,13 +90,19 @@ object CardBrowsing {
                 else -> compare(x, y)
             }
             if (main != 0) main else {
+                val xPrimary = a.primaryKey; val yPrimary = b.primaryKey
                 val primary = when {
-                    a.card.primary.isBlank() && b.card.primary.isNotBlank() -> 1
-                    b.card.primary.isBlank() && a.card.primary.isNotBlank() -> -1
-                    else -> a.primaryKey.compareTo(b.primaryKey)
+                    xPrimary == null && yPrimary == null -> 0
+                    xPrimary == null -> 1
+                    yPrimary == null -> -1
+                    primaryType.defaultSortDescending() -> compare(yPrimary, xPrimary)
+                    else -> compare(xPrimary, yPrimary)
                 }
                 if (primary != 0) primary else {
-                    val original = (nameKeyOrNull(a.card.primary) ?: "").compareTo(nameKeyOrNull(b.card.primary) ?: "")
+                    // Preserve the existing normalized original-text tie-break (including accents).
+                    val original = if (primaryType == FieldType.TEXT || primaryType == FieldType.LONG_TEXT)
+                        (primaryEqualityKey(a.card.primaryValue) as? String).orEmpty()
+                            .compareTo((primaryEqualityKey(b.card.primaryValue) as? String).orEmpty()) else 0
                     if (original != 0) original else a.card.id.compareTo(b.card.id)
                 }
             }

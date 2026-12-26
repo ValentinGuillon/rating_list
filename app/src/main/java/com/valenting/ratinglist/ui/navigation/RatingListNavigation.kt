@@ -254,9 +254,9 @@ private fun CardEditDestination(repository: CollectionRepository, collectionId: 
     }
     val snapshot = result?.getOrNull()
     if (snapshot != null && !snapshot.collection.archived && (cardId == null || snapshot.cards.any { it.id == cardId })) {
-        CardEditorScreen(snapshot, cardId, onBack, onSave = { name, values ->
-            if (cardId == null) repository.createCard(collectionId, name, values)
-            else { repository.updateCard(cardId, name, values); cardId }
+        CardEditorScreen(snapshot, cardId, onBack, onSave = { values ->
+            if (cardId == null) repository.createCard(collectionId, values)
+            else { repository.updateCard(cardId, values); cardId }
         }, onSaved = onSaved)
     } else CardDestinationUnavailable(result, onBack)
 }

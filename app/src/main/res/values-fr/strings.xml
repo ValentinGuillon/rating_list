@@ -126,7 +126,6 @@
     <string name="action_delete_card">Supprimer la fiche</string>
     <string name="delete_card_message">Supprimer définitivement %1$s et toutes ses valeurs, y compris celles des champs archivés ? Cette action est irréversible.</string>
     <string name="card_unavailable">Cette fiche est indisponible.</string>
-    <string name="card_name_required">Saisissez une valeur pour le champ principal.</string>
     <string name="card_name_duplicate">Cette valeur du champ principal est déjà utilisée dans cette collection.</string>
     <string name="card_value_invalid">Vérifiez les valeurs de champs invalides.</string>
     <string name="number_invalid">Saisissez un nombre valide.</string>

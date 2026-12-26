@@ -56,7 +56,7 @@ class CollectionRepository(private val db: RatingListDatabase) {
 
     suspend fun createCollection(name: String, drafts: List<FieldDraft>, secondaryFieldIndex: Int? = null): String = db.withTransaction {
         val primary = drafts.singleOrNull { it.isPrimary }
-        require(primary != null && primary.type == FieldType.TEXT && primary.sortable) { "Exactly one sortable Text primary field required" }
+        require(primary != null && primary.type in FieldType.selectable && primary.sortable) { "Exactly one sortable primary field required" }
         require(drafts.firstOrNull()?.isPrimary == true) { "Primary field must be first" }
         val id = Rules.newId()
         val fields = drafts.mapIndexed { position, draft ->
@@ -69,7 +69,7 @@ class CollectionRepository(private val db: RatingListDatabase) {
             require(labels.map(Rules::nameKey).distinct().size == labels.size) { "Duplicate rating labels" }
             labels.mapIndexed { index, label -> RatingOptionEntity(Rules.newId(), field.id, Rules.name(label), Rules.nameKey(label), index) }
         }
-        dao.insertCollection(CollectionEntity(id, Rules.name(name), Rules.nameKey(name), sortFieldId = fields.single { it.isPrimary }.id, secondaryFieldId = secondaryFieldIndex?.let { fields[it].id }, creationOrder = dao.nextCreationOrder()))
+        dao.insertCollection(CollectionEntity(id, Rules.name(name), Rules.nameKey(name), sortFieldId = fields.single { it.isPrimary }.id, descending = primary.type.defaultSortDescending(), secondaryFieldId = secondaryFieldIndex?.let { fields[it].id }, creationOrder = dao.nextCreationOrder()))
         dao.insertFields(fields)
         if (options.isNotEmpty()) dao.insertOptions(options)
         id
@@ -104,10 +104,12 @@ class CollectionRepository(private val db: RatingListDatabase) {
                 f.type.name, position, f.sortable, f.primary, archived = false)
         }
         val archived = stored.filter { it.id !in activeIds && draft.removals[it.id] != FieldRemoval.DELETE }
-            .mapIndexed { index, f -> f.copy(archived = true, position = active.size + index) }
+            .mapIndexed { index, f -> f.copy(archived = true, isPrimary = false, position = active.size + index) }
         val finalFields = active + archived
         val primary = active.single { it.isPrimary }
-        val sort = active.firstOrNull { it.id == current.sortFieldId && it.sortable } ?: primary
+        val oldPrimary = stored.single { it.isPrimary }
+        val sort = if (current.sortFieldId == oldPrimary.id) primary
+            else active.firstOrNull { it.id == current.sortFieldId && it.sortable } ?: primary
         val secondary = draft.secondaryId?.let { requireNotNull(resolvedIds[it]) }
         require(secondary == null || secondary != primary.id)
         dao.updateCollection(current.copy(name = Rules.name(draft.name), nameKey = Rules.nameKey(draft.name),
@@ -162,21 +164,19 @@ class CollectionRepository(private val db: RatingListDatabase) {
         }
     }
 
-    suspend fun createCard(collectionId: String, name: String, values: Map<String, FieldValue?> = emptyMap()): String = db.withTransaction {
+    suspend fun createCard(collectionId: String, values: Map<String, FieldValue?> = emptyMap()): String = db.withTransaction {
         activeCollection(collectionId)
-        val card = CardEntity(Rules.newId(), collectionId, Rules.name(name), Rules.nameKey(name))
+        val card = CardEntity(Rules.newId(), collectionId)
         dao.insertCard(card)
         applyValues(card, values)
         card.id
     }
 
     /** Missing map keys are unchanged; null explicitly clears a value. Archived fields are untouched. */
-    suspend fun updateCard(cardId: String, name: String, changes: Map<String, FieldValue?> = emptyMap()) = db.withTransaction {
+    suspend fun updateCard(cardId: String, changes: Map<String, FieldValue?> = emptyMap()) = db.withTransaction {
         val card = requireNotNull(dao.card(cardId)) { "Unknown card" }
         activeCollection(card.collectionId)
-        val updated = card.copy(name = Rules.name(name), nameKey = Rules.nameKey(name))
-        dao.updateCard(updated)
-        applyValues(updated, changes)
+        applyValues(card, changes)
     }
 
     suspend fun restoreArchivedCollection(id: String) = db.withTransaction {
@@ -273,7 +273,7 @@ class CollectionRepository(private val db: RatingListDatabase) {
         val fields = dao.fields(card.collectionId).associateBy { it.id }
         for ((fieldId, value) in changes) {
             val field = requireNotNull(fields[fieldId]) { "Field belongs to another collection or does not exist" }
-            require(!field.isPrimary && !field.archived) { "Field is not editable" }
+            require(!field.archived) { "Field is not editable" }
             if (value == null || (value is FieldValue.Text && value.value.isBlank())) {
                 // Blank text is absence, but a text payload must still match a text field.
                 if (value is FieldValue.Text) require(field.type in listOf(FieldType.TEXT.name, FieldType.LONG_TEXT.name))

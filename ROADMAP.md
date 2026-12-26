@@ -1,5 +1,9 @@
 # Roadmap
 
+## Current redesign sequence
+
+Redesigns 1 (UI foundations) and 2 (duplicate names, archives and browsing) are merged. Redesign 3 implements interchangeable typed Primary fields and empty Primary values; device validation is pending. Subsequent increments are separate: 4 template modification summary; 5 Choice; 6 Tags; 7 unified multiple-entry controls and Number(s); 8 Date(s) precision and time preferences; 9 Period(s), Present and duration calculations; 10 Duration(s); 11 advanced sorting/filtering; 12 field-type conversion design and implementation after approval; 13 card previews and comprehensive test profile. The historical increments below document earlier development, not new requirements.
+
 | Phase | Objective | Status |
 |---:|---|---|
 | 0 | Android Studio, initial app build, phone test, GitHub repository | Completed by user |

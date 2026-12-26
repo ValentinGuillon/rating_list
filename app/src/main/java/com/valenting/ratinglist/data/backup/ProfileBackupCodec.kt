@@ -15,7 +15,7 @@ import java.nio.charset.CodingErrorAction
 /** UTF-8 JSON. Explicit fields and schema version; no serialization of SQLite internals. */
 object ProfileBackupCodec {
     const val FORMAT = "rating-list-profile"
-    const val VERSION = 5
+    const val VERSION = 6
     const val MAX_BYTES = 32 * 1024 * 1024
 
     fun encode(profile: ProfileBackup): ByteArray {
@@ -49,11 +49,12 @@ object ProfileBackupCodec {
         val root = tokener.nextValue() as? JSONObject ?: error("Expected profile object")
         require(tokener.nextClean() == '\u0000') { "Trailing data" }
         require(root.str("format") == FORMAT) { "Unknown backup format" }
-        if (root.long("version") !in 1L..VERSION.toLong()) throw UnsupportedProfileVersion()
+        val version = root.long("version")
+        if (version !in 1L..VERSION.toLong()) throw UnsupportedProfileVersion()
         val prefs = root.getJSONObject("preferences")
         val lang = AppLanguage.entries.singleOrNull { it.tag == prefs.str("language") } ?: error("Unknown language")
         val profile = ProfileBackup(AppPreferences(lang, prefs.optional("darkTheme")?.let { it as? Boolean ?: error("Invalid theme") }),
-            root.objects("collections").map(::decodeCollection))
+            root.objects("collections").map { decodeCollection(it, version) })
         ProfileBackupValidation.validate(profile)
         return profile.withUnifiedDates().also(ProfileBackupValidation::validate)
     }
@@ -81,14 +82,14 @@ object ProfileBackupCodec {
             "secondaryFieldId" to c.secondaryFieldId, "sortStatus" to c.sortStatus,
             "fields" to arr(s.fields.map { f -> obj("id" to f.id, "name" to f.name, "type" to f.type, "position" to f.position,
                 "sortable" to f.sortable, "primary" to f.isPrimary, "archived" to f.archived) }),
-            "cards" to arr(s.cards.map { k -> obj("id" to k.id, "name" to k.name) }),
+            "cards" to arr(s.cards.map { k -> obj("id" to k.id) }),
             "ratingOptions" to arr(s.ratingOptions.map { o -> obj("id" to o.id, "fieldId" to o.fieldId, "label" to o.label, "position" to o.position) }),
             "values" to arr(s.values.map { v -> obj("cardId" to v.cardId, "fieldId" to v.fieldId, "text" to v.textValue,
                 "number" to v.numberValue, "firstYear" to v.firstYear, "latestYear" to v.latestYear,
                 "ratingOptionId" to v.ratingOptionId, "status" to v.statusValue) }))
     }
 
-    private fun decodeCollection(j: JSONObject): CollectionSnapshot {
+    private fun decodeCollection(j: JSONObject, version: Long): CollectionSnapshot {
         val id = j.str("id"); val name = j.str("name")
         val c = CollectionEntity(id, name, Rules.nameKey(name), j.bool("archived"), j.nullStr("sortFieldId"),
             j.bool("descending"), j.nullStr("secondaryFieldId"), j.long("creationOrder"), j.nullStr("sortStatus"))
@@ -96,11 +97,30 @@ object ProfileBackupCodec {
             val n = f.str("name")
             FieldEntity(f.str("id"), id, n, Rules.nameKey(n), f.str("type"), f.int("position"), f.bool("sortable"), f.bool("primary"), f.bool("archived"))
         }
-        val cards = j.objects("cards").map { k -> val n = k.str("name"); CardEntity(k.str("id"), id, n, Rules.nameKey(n)) }
+        val cardRows = j.objects("cards")
+        val cards = cardRows.map { k -> CardEntity(k.str("id"), id) }
         val options = j.objects("ratingOptions").map { o -> val n = o.str("label"); RatingOptionEntity(o.str("id"), o.str("fieldId"), n, Rules.nameKey(n), o.int("position")) }
         val values = j.objects("values").map { v -> FieldValueEntity(v.str("cardId"), v.str("fieldId"), id,
             v.nullStr("text"), v.nullStr("number"), v.nullInt("firstYear"), v.nullInt("latestYear"), v.nullStr("ratingOptionId"), v.nullStr("status")) }
-        return CollectionSnapshot(c, fields, cards, values, options)
+        if (version >= 6) {
+            require(cardRows.none { it.has("name") }) { "Obsolete card name in typed profile" }
+            return CollectionSnapshot(c, fields, cards, values, options)
+        }
+        val primary = fields.singleOrNull { it.isPrimary } ?: error("Invalid legacy primary field")
+        require(!primary.archived && primary.sortable && primary.type == "TEXT")
+        require(values.none { it.fieldId == primary.id }) { "Conflicting legacy primary value" }
+        val primaryValues = cardRows.zip(cards).map { (row, card) ->
+            val legacyName = row.str("name")
+            require(Rules.name(legacyName) == legacyName) { "Invalid legacy card name" }
+            FieldValueEntity(card.id, primary.id, id, textValue = legacyName)
+        }
+        // Old backups permitted moving the primary. Keep every other field in its old relative order.
+        require(fields.all { it.position >= 0 })
+        val ordered = if (primary.position == 0 && fields.none { !it.isPrimary && it.position == 0 }) fields
+            else (listOf(primary) + fields.filterNot { it.isPrimary }.sortedWith(compareBy({ it.position }, { it.id })))
+                .mapIndexed { index, f -> f.copy(position = index) }
+        return CollectionSnapshot(c, ordered, cards.sortedBy { it.id },
+            (values + primaryValues).sortedWith(compareBy({ it.cardId }, { it.fieldId })), options)
     }
 
     private fun obj(vararg values: Pair<String, Any?>) = JSONObject().apply { values.forEach { (k, v) -> put(k, v ?: JSONObject.NULL) } }

@@ -15,9 +15,9 @@ class ProfileBackupValidationTest {
             FieldEntity(Rules.newId(), id, type.name, Rules.nameKey(type.name), type.name, index,
                 sortable = true, isPrimary = index == 0, archived = type == FieldType.LONG_TEXT)
         }
-        val card = CardEntity(Rules.newId(), id, "Été", Rules.nameKey("Été"))
+        val card = CardEntity(Rules.newId(), id)
         val option = RatingOptionEntity(Rules.newId(), fields.single { it.type == "RATING" }.id, "S", "s", 0)
-        val values = fields.filterNot { it.isPrimary }.map { f ->
+        val values = fields.map { f ->
             val row = FieldValueEntity(card.id, f.id, id)
             when (FieldType.valueOf(f.type)) {
                 FieldType.LONG_TEXT -> row.copy(textValue = "Line 1\nLine 2")
@@ -32,7 +32,7 @@ class ProfileBackupValidationTest {
                 FieldType.PERIODS -> row.copy(textValue = "2000:2024,2025-03-01:2026")
                 FieldType.RATING -> row.copy(ratingOptionId = option.id)
                 FieldType.STATUS -> row.copy(statusValue = "ONGOING")
-                FieldType.TEXT -> error("Primary has no stored value")
+                FieldType.TEXT -> row.copy(textValue = "Été")
             }
         }
         val c = CollectionEntity(id, "Animé", Rules.nameKey("Animé"), archived = true,
@@ -51,7 +51,7 @@ class ProfileBackupValidationTest {
         ProfileBackupValidation.validate(profile)
         assertEquals(1, profile.cardCount)
         assertEquals(1, profile.archivedCount)
-        assertEquals(12, profile.collections.single().values.size)
+        assertEquals(13, profile.collections.single().values.size)
         ProfileBackupValidation.validate(ProfileBackup(AppPreferences(), emptyList()))
     }
 
@@ -100,7 +100,7 @@ class ProfileBackupValidationTest {
         rejected(modified { it.copy(collection = it.collection.copy(sortFieldId = it.fields.single { f -> f.archived }.id)) })
         rejected(modified { it.copy(collection = it.collection.copy(sortStatus = "UNKNOWN")) })
         rejected(modified { it.copy(collection = it.collection.copy(sortFieldId = it.fields.single { f -> f.isPrimary }.id)) })
-        rejected(modified { it.copy(cards = it.cards.map { k -> k.copy(nameKey = "wrong") }) })
+        rejected(modified { it.copy(cards = it.cards.map { k -> k.copy(collectionId = Rules.newId()) }) })
     }
 
     @Test fun malformedTypedValuesAndInvalidPrimaryAreRejected() {
@@ -126,7 +126,8 @@ class ProfileBackupValidationTest {
         val first = old.fields.first()
         val repeated = first.copy(id = Rules.newId(), position = old.fields.size, isPrimary = false)
         val anotherCard = old.cards.single().copy(id = Rules.newId())
-        val withDuplicates = old.copy(fields = old.fields + repeated, cards = old.cards + anotherCard)
+        val withDuplicates = old.copy(fields = old.fields + repeated, cards = old.cards + anotherCard,
+            values = old.values + old.values.single { it.fieldId == first.id }.copy(cardId = anotherCard.id))
         val secondId = Rules.newId()
         val second = CollectionSnapshot(old.collection.copy(id = secondId, creationOrder = old.collection.creationOrder + 1,
             sortFieldId = null, secondaryFieldId = null, sortStatus = null),

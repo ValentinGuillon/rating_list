@@ -31,8 +31,8 @@ class CardEditorTest {
         CollectionEntity("films", "Films", "films", secondaryFieldId = "rating"),
         listOf(FieldEntity("title", "films", "Title", "title", "TEXT", 0, true, true),
             FieldEntity("rating", "films", "Rating", "rating", "RATING", 1, true)),
-        listOf(CardEntity("existing", "films", "Existing", "existing")),
-        emptyList(), listOf(RatingOptionEntity("a", "rating", "A", "a", 0)))
+        listOf(CardEntity("existing", "films")),
+        listOf(FieldValueEntity("existing", "title", "films", textValue = "Existing")), listOf(RatingOptionEntity("a", "rating", "A", "a", 0)))
 
     private fun open(cardId: String? = null, data: CollectionSnapshot = snapshot) {
         compose.setContent {
@@ -40,7 +40,7 @@ class CardEditorTest {
                 RatingListLanguage(AppLanguage.ENGLISH) {
                     editorView = LocalView.current
                     CardEditorScreen(data, cardId, onBack = { backs++ },
-                        onSave = { _, values -> saves++; savedValues = values; "saved" }, onSaved = {})
+                        onSave = { values -> saves++; savedValues = values; "saved" }, onSaved = {})
                 }
             }
         }
@@ -111,7 +111,7 @@ class CardEditorTest {
         compose.runOnIdle { assertEquals(0, saves) }
         compose.onNodeWithTag("confirmCard").clickWhenStable()
         compose.onNodeWithTag("confirmCardChanges").clickWhenStable()
-        compose.runOnIdle { assertEquals(1, saves); assertTrue(savedValues.isEmpty()) }
+        compose.runOnIdle { assertEquals(1, saves); assertEquals(mapOf("title" to FieldValue.Text("Existing")), savedValues) }
     }
 
     @Test fun editingChangedCardRequiresConfirmationAndCancelKeepsDraft() {
@@ -232,7 +232,7 @@ class CardEditorTest {
     @Test fun multiDateAndPeriodValuesUseOneLinePerEntryInCardView() {
         val dates = FieldEntity("dates", "films", "Releases", "releases", "DATE", 2, true)
         val periods = FieldEntity("periods", "films", "Runs", "runs", "PERIOD", 3, true)
-        val data = snapshot.copy(fields = snapshot.fields + listOf(dates, periods), values = listOf(
+        val data = snapshot.copy(fields = snapshot.fields + listOf(dates, periods), values = snapshot.values + listOf(
             FieldValueEntity("existing", dates.id, "films", textValue = "2001,2024-04-05"),
             FieldValueEntity("existing", periods.id, "films", textValue = "2001:2004,2024-02-29:2025-03")))
         compose.setContent {
@@ -258,6 +258,43 @@ class CardEditorTest {
             }
         }
         compose.onNodeWithText("Avril 2024").assertExists()
+    }
+
+
+    @Test fun emptyPrimaryAndCompletelyEmptyCardCanBeCreatedWithoutWarning() {
+        open()
+        compose.onNodeWithTag("cardInput-title").assertIsFocused()
+        compose.onNodeWithTag("confirmCard").assertIsEnabled().clickWhenStable()
+        compose.runOnIdle { assertEquals(1, saves); assertTrue(savedValues.isEmpty()) }
+        compose.onNodeWithText("Duplicate primary value").assertDoesNotExist()
+    }
+
+    @Test fun ratingPrimaryUsesSelectorAndDuplicateConfirmationWithoutTextFocus() {
+        val data = snapshot.copy(collection = snapshot.collection.copy(sortFieldId = "rating", secondaryFieldId = null),
+            fields = listOf(snapshot.fields[1].copy(position = 0, isPrimary = true),
+                snapshot.fields[0].copy(position = 1, isPrimary = false)),
+            values = snapshot.values + FieldValueEntity("existing", "rating", "films", ratingOptionId = "a"))
+        open(data = data)
+        compose.onNodeWithTag("cardInput-title").assertIsNotFocused()
+        compose.onNodeWithText("Select", substring = false).clickWhenStable()
+        compose.onNodeWithText("A", substring = false).clickWhenStable()
+        compose.onNodeWithText("This primary field value is already in use in this collection.").assertExists()
+        compose.onNodeWithTag("confirmCard").clickWhenStable()
+        compose.onNodeWithText("Duplicate primary value").assertExists()
+        compose.onNodeWithText("Other cards with this value: 1").assertExists()
+        compose.onNodeWithTag("confirmCardChanges").clickWhenStable()
+        compose.runOnIdle { assertEquals(1, saves); assertEquals(mapOf("rating" to FieldValue.Rating("a")), savedValues) }
+    }
+
+    @Test fun clearingExistingPrimaryStillRequiresSaveConfirmation() {
+        open("existing")
+        val title = compose.onNodeWithTag("cardInput-title")
+        title.clickWhenStable().performTextClearance()
+        compose.onNodeWithTag("confirmCard").clickWhenStable()
+        compose.onNodeWithTag("confirmCardChanges").assertExists()
+        compose.runOnIdle { assertEquals(0, saves) }
+        compose.onNodeWithTag("confirmCardChanges").clickWhenStable()
+        compose.runOnIdle { assertEquals(1, saves); assertEquals(mapOf("title" to null), savedValues) }
     }
 
 }
