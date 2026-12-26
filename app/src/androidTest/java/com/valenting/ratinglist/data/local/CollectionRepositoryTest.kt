@@ -1,7 +1,6 @@
 package com.valenting.ratinglist.data.local
 
 import android.content.Context
-import android.database.sqlite.SQLiteConstraintException
 import androidx.room.Room
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -27,19 +26,27 @@ class CollectionRepositoryTest {
     }
     @After fun close() { db.close() }
 
-    @Test fun namesAreScopedAndArchivedNamesReserved() = runBlocking {
-        val a = repo.createCollection(" Anime ", listOf(name))
-        repo.createCollection("Films", listOf(name))
-        repo.createCard(a, "Title")
+    @Test fun duplicateNamesKeepIndependentIdsValuesAndArchives() = runBlocking {
+        val a = repo.createCollection(" Anime ", listOf(name, FieldDraft("Name", FieldType.TEXT), FieldDraft("Name", FieldType.TEXT)))
+        val first = repo.snapshot(a)!!
+        val optional = first.fields.filterNot { it.isPrimary }
+        val card = repo.createCard(a, "Title", mapOf(optional[0].id to FieldValue.Text("One"), optional[1].id to FieldValue.Text("Two")))
         repo.setCollectionArchived(a, true)
-        try { repo.createCollection("anime", listOf(name)); fail("Duplicate collection accepted") }
-        catch (_: SQLiteConstraintException) { }
-        repo.setCollectionArchived(a, false)
-        try { repo.createCard(a, " TITLE "); fail("Duplicate card accepted") }
-        catch (_: SQLiteConstraintException) { }
-        val films = repo.collections.first().single { it.name == "Films" }.id
-        repo.createCard(films, "Title")
-        assertEquals(listOf(1, 1), repo.collections.first().map { it.cardCount })
+        val b = repo.createCollection("anime", listOf(name))
+        assertNotEquals(a, b)
+        assertTrue(repo.snapshot(a)!!.collection.archived)
+        repo.restoreArchivedCollection(a)
+        val other = repo.createCard(a, " TITLE ")
+        assertNotEquals(card, other)
+        repo.createCard(b, "Title")
+        assertEquals(listOf(2, 1), repo.collections.first().map { it.cardCount })
+        val saved = repo.snapshot(a)!!
+        assertEquals(3, saved.fields.size)
+        assertEquals(mapOf(optional[0].id to "One", optional[1].id to "Two"), saved.values.associate { it.fieldId to it.textValue })
+        repo.deleteCard(other)
+        assertEquals(saved.values.toSet(), repo.snapshot(a)!!.values.toSet())
+        repo.renameCollection(b, "ANIME")
+        assertEquals(listOf(a, b), repo.collections.first().map { it.id })
     }
 
     @Test fun archiveRetainsValuesAndDeletionCascades() = runBlocking {
@@ -170,9 +177,10 @@ class CollectionRepositoryTest {
         assertNull(archived.collection.secondaryFieldId)
         assertEquals(before.values.toSet(), archived.values.toSet())
         val restoreRules = archived.templateEditRules()
-        val restoredDraft = restoreRules.initial(archived.collection.name, null).add().let {
+        val matchingDraft = restoreRules.initial(archived.collection.name, null).add().let {
             it.replace(it.fields.last().copy(name = " episodes ", type = FieldType.TEXT))
         }
+        val restoredDraft = restoreRules.restoreInto(matchingDraft, matchingDraft.fields.last().id, rating.id)
         repo.updateTemplate(archived, restoredDraft)
         val restored = repo.snapshot(id)!!
         assertFalse(restored.fields.single { it.id == rating.id }.archived)
@@ -233,7 +241,8 @@ class CollectionRepositoryTest {
         assertEquals(release.id, sorted.collection.sortFieldId)
         assertTrue(sorted.collection.descending)
         assertEquals(rating.id, sorted.collection.secondaryFieldId)
-        assertEquals(listOf("Été", "Alpha", "Zulu"), sorted.browseCards("").map { it.name })
+        assertEquals(listOf("Été", "Alpha", "Zulu", "No date"), sorted.browseCards("").map { it.name })
+        assertEquals(3, sorted.sortValueCount(release))
         assertEquals(listOf("Été"), sorted.browseCards("ETE").map { it.name })
         try { repo.updateSorting(id, review.id, false); fail("Non-sortable field accepted") }
         catch (_: IllegalArgumentException) { }
@@ -276,9 +285,10 @@ class CollectionRepositoryTest {
         try { repo.updateTemplate(before, initial.replace(initial.fields.last().copy(type = FieldType.TEXT))); fail("Changed existing type") }
         catch (_: IllegalArgumentException) { }
         assertEquals(before, repo.snapshot(id))
-        try { repo.renameCollection(id, " reserved "); fail("Renamed over archived collection") }
-        catch (_: SQLiteConstraintException) { }
-        assertEquals(before, repo.snapshot(id))
+        repo.renameCollection(id, " reserved ")
+        assertEquals("reserved", repo.snapshot(id)!!.collection.name)
+        assertEquals(before.fields, repo.snapshot(id)!!.fields)
+        assertTrue(repo.snapshot(archivedId)!!.collection.archived)
         repo.renameCollection(id, "Two")
         assertEquals("Two", repo.snapshot(id)!!.collection.name)
         assertTrue(repo.snapshot(archivedId)!!.collection.archived)
@@ -386,7 +396,7 @@ class CollectionRepositoryTest {
         catch (_: IllegalArgumentException) { }
         assertEquals(filtered, repo.snapshot(id))
         repo.updateSorting(id, status.id, true)
-        assertEquals(listOf("Watching", "Finished"), repo.snapshot(id)!!.browseCards("").map { it.name })
+        assertEquals(listOf("Watching", "Finished", "No status"), repo.snapshot(id)!!.browseCards("").map { it.name })
         repo.updateSorting(id, status.id, false, ItemStatus.ONGOING)
         repo.setFieldArchived(id, status.id, true)
         val restored = repo.snapshot(id)!!
@@ -415,4 +425,47 @@ class CollectionRepositoryTest {
         assertTrue(repo.snapshot(id)!!.values.isEmpty())
     }
 
+    @Test fun ignoringArchivedFieldMatchCreatesIndependentFieldAndExplicitRestoreRetainsValues() = runBlocking {
+        val id = repo.createCollection("Films", listOf(name, FieldDraft("Review", FieldType.TEXT)))
+        val before = repo.snapshot(id)!!
+        val old = before.fields.last()
+        val card = repo.createCard(id, "Film", mapOf(old.id to FieldValue.Text("Original")))
+        repo.setFieldArchived(id, old.id, true)
+        val archived = repo.snapshot(id)!!
+        val rules = archived.templateEditRules()
+        val draft = rules.initial(archived.collection.name, null).add().let {
+            it.replace(it.fields.last().copy(name = "Review", type = FieldType.TEXT))
+        }
+        repo.updateTemplate(archived, draft) // Ignore: no explicit restoration ID.
+        val separate = repo.snapshot(id)!!
+        val new = separate.fields.single { !it.isPrimary && !it.archived }
+        assertNotEquals(old.id, new.id)
+        assertTrue(separate.fields.single { it.id == old.id }.archived)
+        repo.updateCard(card, "Film", mapOf(new.id to FieldValue.Text("New")))
+        val filled = repo.snapshot(id)!!
+        val restore = filled.templateEditRules()
+        val current = restore.initial(filled.collection.name, null)
+        repo.updateTemplate(filled, restore.restore(current, old.id))
+        val both = repo.snapshot(id)!!
+        assertEquals(2, both.fields.count { it.nameKey == "review" && !it.archived })
+        assertEquals(mapOf(old.id to "Original", new.id to "New"), both.values.associate { it.fieldId to it.textValue })
+    }
+
+    @Test fun allSortsIncludeEmptyValuesLast() = runBlocking {
+        val id = repo.createCollection("Sort", listOf(name, FieldDraft("Other", FieldType.TEXT)))
+        val fields = repo.snapshot(id)!!.fields
+        val a = repo.createCard(id, "Alpha", mapOf(fields[1].id to FieldValue.Text("X")))
+        val z = repo.createCard(id, "Zulu")
+        // Future primary-field redesign permits blank values. Inject an empty
+        // legacy/future row to verify the browsing rule independently of creation.
+        val empty = CollectionRules.newId()
+        db.collectionDao().insertCard(CardEntity(empty, id, "", ""))
+        val snapshot = repo.snapshot(id)!!
+        assertEquals(listOf(a, z, empty), snapshot.browseCards("", fields[0], false).map { it.id })
+        assertEquals(listOf(z, a, empty), snapshot.browseCards("", fields[0], true).map { it.id })
+        assertEquals(listOf(a, z, empty), snapshot.browseCards("", fields[1], false).map { it.id })
+        assertEquals(listOf(a, z, empty), snapshot.browseCards("", fields[1], true).map { it.id })
+        assertEquals(1, snapshot.sortValueCount(fields[1]))
+        assertEquals(2, snapshot.sortValueCount(fields[0]))
+    }
 }

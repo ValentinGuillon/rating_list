@@ -58,7 +58,6 @@ class CollectionRepository(private val db: RatingListDatabase) {
         val primary = drafts.singleOrNull { it.isPrimary }
         require(primary != null && primary.type == FieldType.TEXT && primary.sortable) { "Exactly one sortable Text primary field required" }
         require(drafts.firstOrNull()?.isPrimary == true) { "Primary field must be first" }
-        require(drafts.map { Rules.nameKey(it.name) }.distinct().size == drafts.size) { "Duplicate field names" }
         val id = Rules.newId()
         val fields = drafts.mapIndexed { position, draft ->
             FieldEntity(Rules.newId(), id, Rules.name(draft.name), Rules.nameKey(draft.name), draft.type.name, position, draft.sortable, draft.isPrimary)
@@ -107,21 +106,14 @@ class CollectionRepository(private val db: RatingListDatabase) {
         val archived = stored.filter { it.id !in activeIds && draft.removals[it.id] != FieldRemoval.DELETE }
             .mapIndexed { index, f -> f.copy(archived = true, position = active.size + index) }
         val finalFields = active + archived
-        require(finalFields.map { it.nameKey }.distinct().size == finalFields.size) { "Duplicate field names" }
         val primary = active.single { it.isPrimary }
         val sort = active.firstOrNull { it.id == current.sortFieldId && it.sortable } ?: primary
         val secondary = draft.secondaryId?.let { requireNotNull(resolvedIds[it]) }
         require(secondary == null || secondary != primary.id)
-        // Collection-name conflicts (including archived records) are enforced by Room.
         dao.updateCollection(current.copy(name = Rules.name(draft.name), nameKey = Rules.nameKey(draft.name),
             sortFieldId = sort.id, descending = retainedSortDirection(current, stored, sort), secondaryFieldId = secondary,
             sortStatus = current.sortStatus.takeIf { sort.id == current.sortFieldId && sort.type == FieldType.STATUS.name }))
         stored.filter { draft.removals[it.id] == FieldRemoval.DELETE }.forEach { dao.deleteField(it.id) }
-        // Park changed keys before applying final names, allowing safe name swaps without deleting IDs.
-        val usedKeys = (stored + finalFields).map { it.nameKey }.toMutableSet()
-        finalFields.forEach { final -> originalById[final.id]?.let { old ->
-            if (old.nameKey != final.nameKey) dao.updateField(old.copy(nameKey = temporaryKey(usedKeys)))
-        } }
         finalFields.filter { it.id in originalById }.forEach { dao.updateField(it) }
         val added = finalFields.filter { it.id !in originalById }
         if (added.isNotEmpty()) dao.insertFields(added)
@@ -187,6 +179,12 @@ class CollectionRepository(private val db: RatingListDatabase) {
         applyValues(updated, changes)
     }
 
+    suspend fun restoreArchivedCollection(id: String) = db.withTransaction {
+        val collection = requireNotNull(dao.collection(id)) { "Unknown collection" }
+        require(collection.archived) { "Collection is not archived" }
+        dao.updateCollection(collection.copy(archived = false))
+    }
+
     suspend fun setCollectionArchived(id: String, archived: Boolean) = db.withTransaction {
         val collection = requireNotNull(dao.collection(id)) { "Unknown collection" }
         dao.updateCollection(collection.copy(archived = archived))
@@ -226,11 +224,6 @@ class CollectionRepository(private val db: RatingListDatabase) {
         require(!field.isPrimary) { "Primary field cannot be deleted" }
         repairReferences(collection, fields, fieldId)
         dao.deleteField(fieldId)
-    }
-
-    suspend fun valueCount(collectionId: String, fieldId: String): Int = db.withTransaction {
-        require(dao.fields(collectionId).any { it.id == fieldId }) { "Unknown field" }
-        dao.valueCount(fieldId)
     }
 
     suspend fun deleteCard(id: String) = db.withTransaction {

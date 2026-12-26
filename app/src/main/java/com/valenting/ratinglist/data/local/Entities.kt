@@ -6,7 +6,7 @@ import androidx.room.ForeignKey
 import androidx.room.Index
 import androidx.room.PrimaryKey
 
-@Entity(tableName = "collections", indices = [Index(value = ["nameKey"], unique = true)])
+@Entity(tableName = "collections", indices = [Index(value = ["nameKey"])])
 data class CollectionEntity(
     @PrimaryKey val id: String,
     val name: String,
@@ -22,7 +22,7 @@ data class CollectionEntity(
 @Entity(
     tableName = "fields",
     foreignKeys = [ForeignKey(entity = CollectionEntity::class, parentColumns = ["id"], childColumns = ["collectionId"], onDelete = ForeignKey.CASCADE)],
-    indices = [Index(value = ["collectionId", "nameKey"], unique = true), Index(value = ["collectionId", "id"], unique = true)],
+    indices = [Index(value = ["collectionId", "nameKey"]), Index(value = ["collectionId", "id"], unique = true)],
 )
 data class FieldEntity(
     @PrimaryKey val id: String,
@@ -39,7 +39,7 @@ data class FieldEntity(
 @Entity(
     tableName = "cards",
     foreignKeys = [ForeignKey(entity = CollectionEntity::class, parentColumns = ["id"], childColumns = ["collectionId"], onDelete = ForeignKey.CASCADE)],
-    indices = [Index(value = ["collectionId", "nameKey"], unique = true), Index(value = ["collectionId", "id"], unique = true)],
+    indices = [Index(value = ["collectionId", "nameKey"]), Index(value = ["collectionId", "id"], unique = true)],
 )
 data class CardEntity(
     @PrimaryKey val id: String,

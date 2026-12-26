@@ -120,4 +120,19 @@ class ProfileBackupValidationTest {
         rejected(modified { s -> s.copy(fields = s.fields.map { f -> f.copy(isPrimary = false) }) })
         rejected(fixture().copy(preferences = AppPreferences(readFailed = true)))
     }
+    @Test fun duplicateNamesAreLabelsButIdsRemainUnique() {
+        val profile = fixture()
+        val old = profile.collections.single()
+        val first = old.fields.first()
+        val repeated = first.copy(id = Rules.newId(), position = old.fields.size, isPrimary = false)
+        val anotherCard = old.cards.single().copy(id = Rules.newId())
+        val withDuplicates = old.copy(fields = old.fields + repeated, cards = old.cards + anotherCard)
+        val secondId = Rules.newId()
+        val second = CollectionSnapshot(old.collection.copy(id = secondId, creationOrder = old.collection.creationOrder + 1,
+            sortFieldId = null, secondaryFieldId = null, sortStatus = null),
+            listOf(first.copy(id = Rules.newId(), collectionId = secondId)), emptyList(), emptyList(), emptyList())
+        ProfileBackupValidation.validate(profile.copy(collections = listOf(withDuplicates, second)))
+        rejected(profile.copy(collections = listOf(withDuplicates.copy(cards = withDuplicates.cards + anotherCard))))
+        rejected(profile.copy(collections = listOf(withDuplicates.copy(fields = withDuplicates.fields + repeated))))
+    }
 }

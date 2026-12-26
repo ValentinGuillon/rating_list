@@ -40,8 +40,8 @@ class PartialPeriodTest {
         fun card(name: String, raw: String) = BrowsableCard(name, name, CardValueDraft.parse(FieldType.PERIOD, raw))
         val cards = listOf(card("Zulu", "2001:2020"), card("Alpha", "2001:2002,2024:2025"),
             card("Later", "2001-04:2002"), card("Missing", ""))
-        assertEquals(listOf("Alpha", "Zulu", "Later"), CardBrowsing.ordered(cards, "", false).map { it.primary })
-        assertEquals(listOf("Later", "Alpha", "Zulu"), CardBrowsing.ordered(cards, "", true).map { it.primary })
+        assertEquals(listOf("Alpha", "Zulu", "Later", "Missing"), CardBrowsing.ordered(cards, "", false).map { it.primary })
+        assertEquals(listOf("Later", "Alpha", "Zulu", "Missing"), CardBrowsing.ordered(cards, "", true).map { it.primary })
         val single = listOf(BrowsableCard("a", "A", CardValueDraft.parse(FieldType.PERIOD, "2024-03:2025")),
             BrowsableCard("b", "B", CardValueDraft.parse(FieldType.PERIOD, "2024-04:2024-05")))
         assertEquals(listOf("A", "B"), CardBrowsing.ordered(single, "", false).map { it.primary })

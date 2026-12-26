@@ -1,5 +1,17 @@
 # Changelog
 
+## Field-system redesign — duplicate names and archive recovery
+
+- Permit same-name collections, cards and fields, including fields of the same type. Stable IDs remain unique; database migration 6→7 relaxes only the three name indexes.
+- Show informational duplicate collection/card feedback and confirmation-time warnings for newly introduced duplicate template fields. Distinguish duplicate selector entries by position and type.
+- Offer explicit Restore or Ignore when a new collection/field name matches archives; multiple matches can be selected individually. Preserve original IDs and values on Restore, and create separate objects on Ignore.
+- Include empty sort values at the end in either direction for every field, using default Primary ordering for the empty group. Show a separate non-primary field usage count and retain explicit filtering. The Text primary value remains required until the primary-field redesign.
+- Require explicit confirmation for duplicate collections/cards, display matching collection counts or matching card count and use distinct amber feedback. Confirm changed cards before saving. Add a square reset button to restore default browsing.
+- Replace the Card View overflow with direct matching square bin and pencil buttons; keep the delete confirmation. Use vector sorting arrows. Remove the distinct sorting preview field-name prefix and show complete Notepad content when sorting by it. Collapse blank search on focus loss and enable Reset only for actual browsing overrides. Add UI regression tests.
+- Suppress collection-name conflict warnings for unchanged names during template updates and standalone renames. Warn explicitly about newly matched archived collections without offering restoration; retain the normal final save confirmation.
+- Write profile format v5, continue reading versions 1–4, preserve all validation of IDs and foreign references. Add regression tests for schema 6 migration, backups, duplicate warnings, archived matches and sorting.
+
+
 ## Field-system redesign — UI foundations
 
 - Remove the Home title; keep the launcher label and overflow menu.

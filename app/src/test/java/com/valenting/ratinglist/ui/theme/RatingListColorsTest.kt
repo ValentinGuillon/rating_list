@@ -28,6 +28,10 @@ class RatingListColorsTest {
             assertTrue(contrast(colors.muted, colors.background) >= 4.5f)
             assertTrue(contrast(colors.dialogAction, colors.bar) >= 4.5f)
             assertTrue(contrast(colors.duplicate, colors.bar) >= 4.5f)
+            assertTrue(contrast(colors.duplicateWarning, colors.background) >= 4.5f)
+            assertTrue(contrast(colors.duplicateWarning, colors.input) >= 4.5f)
+            assertTrue(contrast(colors.duplicateWarning, colors.bar) >= 4.5f)
+            assertTrue(colors.duplicateWarning != colors.duplicate && colors.duplicateWarning != colors.archive)
             assertTrue(contrast(colors.onDestructive, colors.duplicate) >= 4.5f)
         }
     }

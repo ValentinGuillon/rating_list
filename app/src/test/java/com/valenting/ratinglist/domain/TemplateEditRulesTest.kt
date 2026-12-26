@@ -11,30 +11,65 @@ class TemplateEditRulesTest {
     private val rules = TemplateEditRules(listOf(primary, number, rating))
     private val initial = rules.initial("Anime", "n")
 
-    @Test fun archivedNameRecoveryInheritsIdentityAndScale() {
+    @Test fun archivedNameMatchNeverRecoversWithoutExplicitSelection() {
         val added = initial.add().let { it.replace(it.fields.last().copy(name = " RATING ", type = FieldType.NUMBER, sortable = false)) }
-        val resolved = rules.resolve(added).last()
+        val draftId = added.fields.last().id
         assertTrue(rules.isValid(added))
+        assertNull(rules.resolve(added).last().stored)
+        assertEquals(FieldType.NUMBER, rules.resolve(added).last().field.type)
+        assertEquals(listOf("r"), rules.matchingArchives(added, draftId).map { it.field.id })
+        val selected = rules.restoreInto(added.copy(secondaryId = draftId), draftId, "r")
+        val resolved = rules.resolve(selected).last()
+        assertTrue(rules.isValid(selected))
         assertTrue(resolved.recovering)
         assertEquals("r", resolved.stored!!.field.id)
         assertEquals(FieldType.RATING, resolved.field.type)
-        assertFalse(resolved.field.sortable)
+        assertEquals(rating.field.sortable, resolved.field.sortable)
         assertEquals(scale, resolved.field.ratingEdit)
-        assertEquals(initial, added.remove(added.fields.last().id))
+        assertEquals("r", selected.secondaryId)
+        assertEquals(selected, decodeCreationDraft(selected.encode()))
+        assertEquals(initial, added.remove(draftId))
         val renamed = added.replace(added.fields.last().copy(name = "New"))
-        assertNull(rules.resolve(renamed).last().stored)
-        assertEquals(FieldType.NUMBER, rules.resolve(renamed).last().field.type)
+        assertTrue(rules.matchingArchives(renamed, draftId).isEmpty())
+        assertEquals(renamed, rules.restoreInto(renamed, draftId, "r"))
     }
 
-    @Test fun existingFieldCannotTakeArchivedIdentityOrChangeType() {
+    @Test fun existingFieldMayShareArchivedNameButCannotTakeItsIdentityOrChangeType() {
         val duplicate = initial.replace(number.field.copy(name = "rating"))
-        assertEquals(setOf("n"), rules.conflicts(duplicate))
-        assertFalse(rules.isValid(duplicate))
+        assertTrue(duplicate.duplicateFieldIds().isEmpty())
+        assertTrue(rules.isValid(duplicate))
+        assertEquals("n", rules.resolve(duplicate).last().stored!!.field.id)
+        assertTrue(rules.matchingArchives(duplicate, "n").isEmpty())
         assertFalse(rules.isValid(initial.replace(number.field.copy(type = FieldType.TEXT))))
-        assertFalse(rules.isValid(initial.remove("n"))) // Removing a saved field requires an explicit action.
+        assertFalse(rules.isValid(initial.remove("n")))
         assertEquals(initial, rules.remove(initial, "p", FieldRemoval.DELETE))
         val deleted = rules.deleteArchived(initial, "r")
         assertTrue(rules.isValid(deleted.replace(number.field.copy(name = "Rating"))))
+    }
+
+    @Test fun multipleArchiveMatchesRequireChoosingOneId() {
+        val other = StoredTemplateField(CreationField("other", "Rating", FieldType.TEXT), true)
+        val multi = TemplateEditRules(listOf(primary, number, rating, other))
+        val added = initial.add().let { it.replace(it.fields.last().copy(name = "rating")) }
+        val id = added.fields.last().id
+        assertEquals(setOf("r", "other"), multi.matchingArchives(added, id).map { it.field.id }.toSet())
+        val restored = multi.restoreInto(added, id, "other")
+        assertTrue(multi.isValid(restored))
+        assertEquals("other", restored.fields.last().id)
+        assertEquals(listOf("r"), multi.archiveCandidates(restored).map { it.field.id })
+        assertEquals(added, multi.restoreInto(added, id, "n"))
+    }
+
+    @Test fun onlyNewDuplicateGroupsRequireConfirmation() {
+        val first = initial.add().let { it.replace(it.fields.last().copy(name = "Episodes", type = FieldType.NUMBER)) }
+        assertTrue(rules.isValid(first))
+        assertEquals(2, first.newDuplicateGroups(initial).single().size)
+        assertTrue(first.newDuplicateGroups(first).isEmpty())
+        val added = first.add().let { it.replace(it.fields.last().copy(name = " EPISODES ")) }
+        assertEquals(3, added.newDuplicateGroups(first).single().size)
+        assertTrue(first.copy(name = "Other collection").newDuplicateGroups(first).isEmpty())
+        assertTrue(first.move(first.fields.last().id, -1).newDuplicateGroups(first).isEmpty())
+        assertFalse(first.copy(fields = first.fields + first.fields.last()).isValid())
     }
 
     @Test fun archiveAndRestoreAreStagedAndSerializable() {

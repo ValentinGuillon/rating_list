@@ -9,7 +9,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 
 @Database(
     entities = [CollectionEntity::class, FieldEntity::class, CardEntity::class, FieldValueEntity::class, RatingOptionEntity::class],
-    version = 6,
+    version = 7,
     exportSchema = true,
 )
 abstract class RatingListDatabase : RoomDatabase() {
@@ -56,11 +56,23 @@ abstract class RatingListDatabase : RoomDatabase() {
             }
         }
 
+        // Names are labels, not identities. Keep lookup indexes and all foreign keys.
+        val MIGRATION_6_7 = object : Migration(6, 7) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("DROP INDEX index_collections_nameKey")
+                db.execSQL("CREATE INDEX index_collections_nameKey ON collections (nameKey)")
+                db.execSQL("DROP INDEX index_fields_collectionId_nameKey")
+                db.execSQL("CREATE INDEX index_fields_collectionId_nameKey ON fields (collectionId, nameKey)")
+                db.execSQL("DROP INDEX index_cards_collectionId_nameKey")
+                db.execSQL("CREATE INDEX index_cards_collectionId_nameKey ON cards (collectionId, nameKey)")
+            }
+        }
+
         @Volatile private var instance: RatingListDatabase? = null
         fun get(context: Context): RatingListDatabase = instance ?: synchronized(this) {
             instance ?: Room.databaseBuilder(context.applicationContext, RatingListDatabase::class.java, "rating_list.db")
                 // No destructive fallback: future schema changes require real migrations.
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7)
                 .build().also { instance = it }
         }
     }

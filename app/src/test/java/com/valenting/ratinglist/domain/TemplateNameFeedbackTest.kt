@@ -37,7 +37,7 @@ class TemplateNameFeedbackTest {
         val editing = TemplateNameFeedback().focusChanged("new", true)
         assertFalse(editing.showsRequiredError("new"))
         assertEquals(setOf("primary", "new"), draft.duplicateFieldIds())
-        assertFalse(draft.isValid())
+        assertTrue(draft.isValid())
         val checked = editing.focusChanged("new", false)
         assertTrue(checked.showsRequiredError("new"))
         assertEquals(setOf("primary", "new"), draft.duplicateFieldIds())

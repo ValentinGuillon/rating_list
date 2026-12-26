@@ -36,10 +36,10 @@ fun sortDirectionForSelection(currentType: FieldType, currentDescending: Boolean
 
 data class BrowsableCard(val id: String, val primary: String, val value: FieldValue?)
 
-/** Typed sort and optional Status filtering. Missing sort values are excluded.
+/** Typed sort and optional Status filtering. Missing sort values are included last in either direction.
  * Only the chosen field is reversed, never the alphabetical tie-breaker. */
 object CardBrowsing {
-    private data class Row(val card: BrowsableCard, val primaryKey: String, val sortKey: Comparable<*>)
+    private data class Row(val card: BrowsableCard, val primaryKey: String, val sortKey: Comparable<*>?)
 
     private fun key(value: FieldValue?, ratingPositions: Map<String, Int>): Comparable<*>? = when (value) {
         null -> null
@@ -65,23 +65,36 @@ object CardBrowsing {
     @Suppress("UNCHECKED_CAST")
     private fun compare(a: Comparable<*>, b: Comparable<*>): Int = (a as Comparable<Any>).compareTo(b)
 
+    fun filledCount(cards: List<BrowsableCard>, ratingPositions: Map<String, Int> = emptyMap()): Int =
+        cards.count { key(it.value, ratingPositions) != null }
+
     fun ordered(cards: List<BrowsableCard>, query: String, descending: Boolean,
         ratingPositions: Map<String, Int> = emptyMap(), statusFilter: ItemStatus? = null): List<BrowsableCard> {
         val needle = browseTextKey(query.trim())
         val rows = cards.mapNotNull { card ->
             val primaryKey = browseTextKey(card.primary)
             val sortKey = key(card.value, ratingPositions)
-            if (needle !in primaryKey || sortKey == null ||
+            if (needle !in primaryKey ||
                 (statusFilter != null && (card.value as? FieldValue.Status)?.value != statusFilter)) null
             else Row(card, primaryKey, sortKey)
         }
         return rows.sortedWith { a, b ->
             val x = a.sortKey; val y = b.sortKey
-            val main = if (descending) compare(y, x) else compare(x, y)
+            val main = when {
+                x == null && y == null -> 0
+                x == null -> 1
+                y == null -> -1
+                descending -> compare(y, x)
+                else -> compare(x, y)
+            }
             if (main != 0) main else {
-                val primary = a.primaryKey.compareTo(b.primaryKey)
+                val primary = when {
+                    a.card.primary.isBlank() && b.card.primary.isNotBlank() -> 1
+                    b.card.primary.isBlank() && a.card.primary.isNotBlank() -> -1
+                    else -> a.primaryKey.compareTo(b.primaryKey)
+                }
                 if (primary != 0) primary else {
-                    val original = CollectionRules.nameKey(a.card.primary).compareTo(CollectionRules.nameKey(b.card.primary))
+                    val original = (nameKeyOrNull(a.card.primary) ?: "").compareTo(nameKeyOrNull(b.card.primary) ?: "")
                     if (original != 0) original else a.card.id.compareTo(b.card.id)
                 }
             }

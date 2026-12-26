@@ -15,7 +15,8 @@ class TemplateCreationDraftTest {
         val field = added.fields.last()
         val duplicate = added.replace(field.copy(name = " NAME "))
         assertEquals(setOf("primary", field.id), duplicate.duplicateFieldIds())
-        assertFalse(duplicate.isValid())
+        assertTrue(duplicate.isValid())
+        assertEquals(setOf("primary", field.id), duplicate.newDuplicateGroups().single().map { it.id }.toSet())
         assertEquals(named, duplicate.remove(field.id))
         assertFalse(named.replace(named.fields.first().copy(sortable = false)).isValid())
     }

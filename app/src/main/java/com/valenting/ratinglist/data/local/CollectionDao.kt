@@ -55,5 +55,4 @@ interface CollectionDao {
     @Query("DELETE FROM cards WHERE id = :id") suspend fun deleteCard(id: String)
     @Query("DELETE FROM fields WHERE id = :id") suspend fun deleteField(id: String)
     @Query("DELETE FROM collections WHERE id = :id") suspend fun deleteCollection(id: String)
-    @Query("SELECT COUNT(*) FROM field_values WHERE fieldId = :id") suspend fun valueCount(id: String): Int
 }

@@ -111,12 +111,12 @@ fun RatingListNavigation(repository: CollectionRepository, collections: List<Col
         composable(Routes.CREATE) {
             NavigationPage { TemplateCreationScreen(currentCollections, onBack = { nav.popBackStack() },
                 onCreate = { draft -> repository.createCollection(draft.name, draft.fields.map { it.toFieldDraft() }, draft.secondaryIndex()) },
-                onRestore = { repository.setCollectionArchived(it, false) },
+                onRestore = { repository.restoreArchivedCollection(it) },
                 onSaved = { id -> if (nav.currentDestination?.route == Routes.CREATE) openCollection(id, Routes.CREATE) }) }
         }
         composable(Routes.ARCHIVES) {
             NavigationPage { ArchivedCollectionsScreen(currentCollections, onBack = { nav.popBackStack() },
-                onRestore = { repository.setCollectionArchived(it, false) },
+                onRestore = { repository.restoreArchivedCollection(it) },
                 onDelete = { repository.deleteArchivedCollection(it) },
                 onRestored = { id -> if (nav.currentDestination?.route == Routes.ARCHIVES) openCollection(id, Routes.ARCHIVES) }) }
         }

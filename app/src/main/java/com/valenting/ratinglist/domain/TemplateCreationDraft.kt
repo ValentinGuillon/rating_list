@@ -45,11 +45,23 @@ data class TemplateCreationDraft(
             fields[from].primary || fields[to].primary || from == to) return this
         return copy(fields = fields.toMutableList().apply { add(to, removeAt(from)) })
     }
-    fun duplicateFieldIds(): Set<String> = fields.mapNotNull { f -> nameKeyOrNull(f.name)?.let { it to f.id } }
-        .groupBy({ it.first }, { it.second }).values.filter { it.size > 1 }.flatten().toSet()
-    fun isValid(): Boolean = nameKeyOrNull(name) != null && fields.firstOrNull()?.primary == true && fields.count { it.primary } == 1 &&
+    private fun duplicateGroups(): Map<String, List<CreationField>> = fields
+        .mapNotNull { f -> nameKeyOrNull(f.name)?.let { it to f } }
+        .groupBy({ it.first }, { it.second }).filterValues { it.size > 1 }
+
+    fun duplicateFieldIds(): Set<String> = duplicateGroups().values.flatten().map { it.id }.toSet()
+
+    /** Warn only about newly introduced conflicts, not duplicates already accepted in the stored template. */
+    fun newDuplicateGroups(original: TemplateCreationDraft? = null): List<List<CreationField>> {
+        val previous = original?.duplicateGroups().orEmpty()
+        return duplicateGroups().filter { (key, rows) ->
+            val oldIds = previous[key].orEmpty().map { it.id }.toSet()
+            rows.any { it.id !in oldIds }
+        }.values.toList()
+    }
+    fun isValid(): Boolean = nameKeyOrNull(name) != null && fields.firstOrNull()?.primary == true && fields.count { it.primary } == 1 && fields.map { it.id }.distinct().size == fields.size &&
         fields.all { nameKeyOrNull(it.name) != null && (!it.primary || (it.type == FieldType.TEXT && it.sortable)) &&
-            (it.type != FieldType.RATING || validRatingLabels(it.ratingEdit?.options?.map { o -> o.label } ?: it.ratingLabels)) } && duplicateFieldIds().isEmpty() &&
+            (it.type != FieldType.RATING || validRatingLabels(it.ratingEdit?.options?.map { o -> o.label } ?: it.ratingLabels)) } &&
         (secondaryId == null || fields.any { it.id == secondaryId && !it.primary })
     fun secondaryIndex(): Int? = secondaryId?.let { id -> fields.indexOfFirst { it.id == id } }
 

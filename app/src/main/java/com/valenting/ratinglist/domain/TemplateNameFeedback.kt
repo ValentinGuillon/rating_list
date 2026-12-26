@@ -1,7 +1,7 @@
 package com.valenting.ratinglist.domain
 
 /** Required-name errors are revealed on blur or an explicit confirmation attempt, not while typing.
- * Duplicate names are checked live by TemplateCreationDraft, independently of focus.
+ * Duplicate-name confirmation is independent of required-name and focus feedback.
  * IDs, rather than row positions, keep this state stable across lazy-list recycling and reordering.
  */
 data class TemplateNameFeedback(

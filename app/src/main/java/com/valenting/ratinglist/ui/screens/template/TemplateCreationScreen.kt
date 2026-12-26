@@ -1,5 +1,6 @@
 package com.valenting.ratinglist.ui.screens.template
 
+import com.valenting.ratinglist.ui.components.DuplicateCollectionNotice
 import com.valenting.ratinglist.ui.components.RatingListDialogButton
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.*
@@ -24,6 +25,7 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -31,6 +33,7 @@ import androidx.compose.ui.text.font.FontStyle
 import com.valenting.ratinglist.R
 import com.valenting.ratinglist.data.local.CollectionSummary
 import com.valenting.ratinglist.data.local.CollectionSnapshot
+import com.valenting.ratinglist.data.local.matchingCollectionNames
 import com.valenting.ratinglist.data.local.templateEditRules
 import com.valenting.ratinglist.domain.*
 import com.valenting.ratinglist.ui.components.ClearFocusOnKeyboardDismiss
@@ -80,7 +83,11 @@ fun TemplateCreationScreen(
     }
     var draft by rememberSaveable(stateSaver = DraftSaver) { mutableStateOf(initial) }
     var discardDialog by rememberSaveable { mutableStateOf(false) }
-    var restoreDialog by rememberSaveable { mutableStateOf(false) }
+    var archivePromptId by rememberSaveable { mutableStateOf<String?>(null) }
+    var ignoredArchives by rememberSaveable { mutableStateOf(arrayListOf<String>()) }
+    var duplicateDialog by rememberSaveable { mutableStateOf(false) }
+    var duplicateCollectionDialog by rememberSaveable { mutableStateOf(false) }
+    val restoreDialog = archivePromptId != null
     var saveChangesDialog by rememberSaveable { mutableStateOf(false) }
     var archivesOpen by rememberSaveable { mutableStateOf(false) }
     var removalId by rememberSaveable { mutableStateOf<String?>(null) }
@@ -103,43 +110,55 @@ fun TemplateCreationScreen(
     var focusReadyId by remember { mutableStateOf<String?>(null) }
     val colors = RatingListTokens.colors
     val collectionKey = nameKeyOrNull(draft.name)
-    val existing = collections.firstOrNull { it.id != editing?.collection?.id && it.nameKey == collectionKey }
-    val activeDuplicate = existing != null && (!existing.archived || editing != null)
-    val archivedDuplicate = existing?.takeIf { it.archived && editing == null }
+    val matchingCollections = collections.matchingCollectionNames(draft.name, editing?.collection?.id,
+        initial.name.takeIf { editing != null })
+    fun archiveKey(id: String): String? {
+        val name = if (id == COLLECTION_NAME_ID) draft.name else draft.fields.firstOrNull { it.id == id }?.name ?: return null
+        return nameKeyOrNull(name)?.let { "$id\u0000$it" }
+    }
+    fun ignored(id: String) = archiveKey(id)?.let { it in ignoredArchives } == true
+    val duplicateCollections = matchingCollections.filter { !it.archived || editing != null || ignored(COLLECTION_NAME_ID) }
+    val hasCollectionDuplicate = duplicateCollections.isNotEmpty()
+    val hasArchivedNameDuplicate = duplicateCollections.any { it.archived }
+    val collectionArchives = matchingCollections.filter { it.archived && editing == null && !ignored(COLLECTION_NAME_ID) }
+    val archivedDuplicate = collectionArchives.isNotEmpty()
     val resolvedFields = editRules?.resolve(draft).orEmpty().associateBy { it.draftId }
     val restoredFields = resolvedFields.values.filter { it.recovering }
-    val availableArchives = editRules?.archiveCandidates(draft).orEmpty().filter { archived ->
-        resolvedFields.values.none { it.stored?.field?.id == archived.field.id }
+    val availableArchives = editRules?.archiveCandidates(draft).orEmpty()
+    val fieldArchives = draft.fields.associate { f -> f.id to
+        if (ignored(f.id)) emptyList() else editRules?.matchingArchives(draft, f.id).orEmpty() }
+    fun hasArchiveMatch(id: String): Boolean {
+        if (ignored(id)) return false
+        return if (id == COLLECTION_NAME_ID) collectionArchives.isNotEmpty()
+        else editRules?.matchingArchives(draft, id).orEmpty().isNotEmpty()
     }
-    val duplicateFields = editRules?.conflicts(draft) ?: draft.duplicateFieldIds()
+    val duplicateGroups = draft.newDuplicateGroups(initial.takeIf { editing != null })
     val draftValid = editRules?.isValid(draft) ?: draft.isValid()
-    val fieldDialogOpen = archivesOpen || removalId != null || deleteFieldId != null || saveChangesDialog
+    val fieldDialogOpen = archivesOpen || removalId != null || deleteFieldId != null || saveChangesDialog || duplicateDialog || duplicateCollectionDialog
     val missingFields = draft.fields.filter { nameKeyOrNull(it.name) == null }
     val collectionMissing = collectionKey == null
     val controlsEnabled = !busy && !leaving
-    // A just-saved collection may appear in Room's live list before this editor
-    // exits. Likewise, clearing focus during Cancel must not flash a new error.
-    val revealFeedback = controlsEnabled && !discardDialog && !saveChangesDialog
+    val revealFeedback = controlsEnabled && !discardDialog && !saveChangesDialog && !duplicateCollectionDialog
     val showCollectionMissing = collectionMissing && feedback.showsRequiredError(COLLECTION_NAME_ID)
     val checkedMissing = missingFields.filter { feedback.showsRequiredError(it.id) }
     val allNameIds = listOf(COLLECTION_NAME_ID) + draft.fields.map { it.id }
-    val hasDuplicate = activeDuplicate || (archivedDuplicate == null && duplicateFields.isNotEmpty())
-    val canConfirm = controlsEnabled && !activeDuplicate && (archivedDuplicate != null || draftValid)
+    val canConfirm = controlsEnabled && draftValid
     val hiddenMissing = (collectionMissing && !showCollectionMissing) ||
-        (archivedDuplicate == null && missingFields.any { !feedback.showsRequiredError(it.id) })
+        missingFields.any { !feedback.showsRequiredError(it.id) }
     val validation = if (!revealFeedback) null else when {
-        activeDuplicate -> R.string.collection_name_duplicate
-        archivedDuplicate != null -> null
-        duplicateFields.isNotEmpty() -> R.string.field_names_duplicate
         checkedMissing.any { it.primary } -> R.string.primary_name_required
         showCollectionMissing -> R.string.collection_name_required
         checkedMissing.isNotEmpty() -> R.string.field_name_required
         !draftValid && !hiddenMissing -> R.string.template_invalid
         else -> null
     }
-    // Only unchecked required-name errors allow an attempted confirmation. Live
-    // duplicate conflicts always block it; archived-name recovery is separate.
-    val canAttemptConfirm = controlsEnabled && !hasDuplicate && (canConfirm || hiddenMissing)
+    val canAttemptConfirm = controlsEnabled && (canConfirm || hiddenMissing || archivedDuplicate || fieldArchives.values.any { it.isNotEmpty() })
+    // Ignore applies to the current normalized name only. Editing it resets the decision.
+    fun resetIgnoreOnChange(id: String, previous: String, next: String) {
+        if (nameKeyOrNull(previous) != nameKeyOrNull(next)) {
+            ignoredArchives = ArrayList(ignoredArchives.filterNot { it.startsWith("$id\u0000") })
+        }
+    }
     ClearFocusOnKeyboardDismiss(enabled = controlsEnabled && !discardDialog && !restoreDialog && !fieldDialogOpen &&
         pendingFocusId == null && focusReadyId == null, focusSessionKey = feedback.focusedId)
 
@@ -150,17 +169,26 @@ fun TemplateCreationScreen(
         keyboard?.hide()
     }
     fun nameFocusChanged(id: String, focused: Boolean) {
+        val previous = feedback.focusedId
         feedback = feedback.focusChanged(id, focused)
+        val blurred = previous?.takeIf { it != feedback.focusedId }
+        if (blurred != null && !busy && !leaving && !discardDialog && !archivesOpen && removalId == null &&
+            deleteFieldId == null && !saveChangesDialog && !duplicateDialog && !duplicateCollectionDialog && archivePromptId == null && hasArchiveMatch(blurred)) {
+            archivePromptId = blurred
+            pendingFocusId = null
+            focusReadyId = null
+            keyboard?.hide()
+        }
     }
 
     // The Add action schedules the scroll with the draft insertion. Wait for the
     // actual keyed row to be laid out, not merely for the item count to change.
     // Avoid a suspending scrollToItem here: competing IME relocation can cancel
     // that scroll and leave the focus handoff unfinished.
-    LaunchedEffect(pendingFocusId, draft.fields.size, archivedDuplicate?.id) {
+    LaunchedEffect(pendingFocusId, draft.fields.size) {
         val id = pendingFocusId ?: return@LaunchedEffect
         val index = draft.fields.indexOfFirst { it.id == id }
-        if (index < 0 || archivedDuplicate != null) {
+        if (index < 0) {
             pendingFocusId = null
             focusReadyId = null
             return@LaunchedEffect
@@ -214,7 +242,7 @@ fun TemplateCreationScreen(
         } else leaveEditor()
     }
     fun save(restoreId: String? = null) {
-        if (busy || leaving || !canConfirm) return
+        if (busy || leaving || (restoreId == null && !canConfirm)) return
         busy = true
         failed = false
         clearTextFocus()
@@ -231,20 +259,22 @@ fun TemplateCreationScreen(
             finally { busy = false }
         }
     }
+    fun finishConfirmation() {
+        if (editing != null) {
+            if (draft == initial) leaveEditor()
+            else { saveChangesDialog = true; clearTextFocus() }
+        } else if (hasCollectionDuplicate) { duplicateCollectionDialog = true; clearTextFocus() }
+        else save()
+    }
     fun confirm() {
-        if (busy || leaving) return
+        if (busy || leaving || archivePromptId != null) return
+        // The confirmation path must also resolve pending matches even if the IME has not blurred.
+        val pending = allNameIds.firstOrNull(::hasArchiveMatch)
+        if (pending != null) { archivePromptId = pending; clearTextFocus(); return }
         feedback = feedback.checkAll(allNameIds)
         if (!canConfirm) { clearTextFocus(); return }
-        if (archivedDuplicate != null) {
-            restoreDialog = true
-            clearTextFocus()
-        } else if (editing != null) {
-            if (draft == initial) leaveEditor()
-            else {
-                saveChangesDialog = true
-                clearTextFocus()
-            }
-        } else save()
+        if (duplicateGroups.isNotEmpty()) { duplicateDialog = true; clearTextFocus() }
+        else finishConfirmation()
     }
     fun removeField(id: String, action: FieldRemoval) {
         val rules = editRules ?: return
@@ -274,31 +304,36 @@ fun TemplateCreationScreen(
                     }
                 }
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    DraftTextField(draft.name, { draft = draft.copy(name = it) },
+                    DraftTextField(draft.name, { resetIgnoreOnChange(COLLECTION_NAME_ID, draft.name, it); draft = draft.copy(name = it) },
                         stringResource(R.string.collection_name), enabled = controlsEnabled,
-                        duplicate = revealFeedback && activeDuplicate, archived = revealFeedback && archivedDuplicate != null,
+                        archived = revealFeedback && archivedDuplicate,
+                        duplicate = revealFeedback && hasCollectionDuplicate,
                         requiredMissing = revealFeedback && showCollectionMissing,
                         modifier = Modifier.testTag("collectionName").focusRequester(collectionNameFocus)
                             .onFocusChanged { nameFocusChanged(COLLECTION_NAME_ID, it.isFocused) }
                             .textInputRegion(regions, COLLECTION_NAME_ID))
-                    if (revealFeedback && activeDuplicate) Text(stringResource(R.string.duplicate_name), color = colors.duplicate)
+                    if (revealFeedback && hasCollectionDuplicate) Text(stringResource(R.string.collection_name_duplicate), color = colors.duplicateWarning)
+                    if (revealFeedback && hasArchivedNameDuplicate) Text(stringResource(R.string.collection_name_archived_duplicate),
+                        color = colors.duplicateWarning, style = MaterialTheme.typography.bodySmall)
                     if (revealFeedback && showCollectionMissing) Text(stringResource(R.string.collection_name_required), color = colors.duplicate,
                         style = MaterialTheme.typography.bodySmall)
-                    if (revealFeedback && archivedDuplicate != null) Text(stringResource(R.string.archived_collection_match), color = colors.archive)
+                    if (revealFeedback && archivedDuplicate) Text(stringResource(R.string.archived_collection_match), color = colors.archive)
                 }
             }
-            if (archivedDuplicate == null) {
+            run {
                 item(key = "secondary") {
                     val available = draft.fields.filterNot { it.primary }
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         Text(stringResource(R.string.preview_secondary_field), style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+                        val labels = available.mapIndexed { i, f ->
+                            val name = f.name.ifBlank { stringResource(R.string.unnamed_field, i + 1) }
+                            f.id to if (available.count { nameKeyOrNull(it.name) == nameKeyOrNull(f.name) } > 1 && f.name.isNotBlank())
+                                stringResource(R.string.duplicate_field_item, i + 2, name, stringResource(f.type.labelResource())) else name
+                        }
                         DraftSelector(
-                            label = available.firstOrNull { it.id == draft.secondaryId }?.name?.takeIf { it.isNotBlank() }
-                                ?: stringResource(R.string.no_secondary_field),
-                            choices = listOf(null to stringResource(R.string.no_secondary_field)) + available.mapIndexed { i, f ->
-                                f.id to f.name.ifBlank { stringResource(R.string.unnamed_field, i + 1) }
-                            }, enabled = controlsEnabled,
+                            label = labels.firstOrNull { it.first == draft.secondaryId }?.second ?: stringResource(R.string.no_secondary_field),
+                            choices = listOf(null to stringResource(R.string.no_secondary_field)) + labels, enabled = controlsEnabled,
                             onSelect = { draft = draft.copy(secondaryId = it) }, modifier = Modifier.weight(1f).testTag("secondaryPreview"))
                     }
                 }
@@ -306,34 +341,33 @@ fun TemplateCreationScreen(
                     val resolved = resolvedFields[field.id]
                     val stored = resolved?.stored
                     val display = resolved?.field ?: field
-                    val implicitRecovery = stored != null && field.id != stored.field.id
-                    CreationFieldRow(display, index, draft.fields.size, revealFeedback && field.id in duplicateFields, controlsEnabled,
+                    CreationFieldRow(display, index, draft.fields.size, controlsEnabled,
                         stored = stored, recovering = resolved?.recovering == true, typeLocked = stored != null,
-                        showRecovery = revealFeedback && resolved?.recovering == true && field.id !in duplicateFields,
+                        showRecovery = revealFeedback && (resolved?.recovering == true || fieldArchives[field.id].orEmpty().isNotEmpty()),
                         showMissing = revealFeedback && checkedMissing.any { it.id == field.id },
                         listState = listState, regions = regions, onNameFocusChanged = { nameFocusChanged(field.id, it) },
                         requestNameFocus = focusReadyId == field.id,
                         relocateFocusedControls = pendingFocusId == null && (focusReadyId == null || focusReadyId == field.id),
                         onNameFocusHandled = { if (focusReadyId == field.id) focusReadyId = null },
                         onChange = { changed ->
-                            // Implicit recovery retains its saved type and scale only while its name matches.
-                            draft = draft.replace(if (implicitRecovery) field.copy(name = changed.name, sortable = changed.sortable) else changed)
+                            resetIgnoreOnChange(field.id, field.name, changed.name)
+                            draft = draft.replace(changed)
                         },
                         onMove = { delta -> moveField(field.id, delta) },
                         onRemove = {
-                            clearTextFocus()
                             if (editRules != null && editRules.stored(field.id) != null) removalId = field.id
                             else { feedback = feedback.forget(field.id); draft = draft.remove(field.id) }
+                            clearTextFocus()
                         })
                 }
 
             }
         }
-        if (archivedDuplicate == null) {
+        run {
             Surface(color = colors.bar, contentColor = colors.text) {
                 Row(Modifier.fillMaxWidth().padding(horizontal = 22.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 if (availableArchives.isNotEmpty()) RatingListButton(stringResource(R.string.action_archives),
-                    { clearTextFocus(); archivesOpen = true }, Modifier.weight(1f).testTag("fieldArchives"), enabled = controlsEnabled)
+                    { archivesOpen = true; clearTextFocus() }, Modifier.weight(1f).testTag("fieldArchives"), enabled = controlsEnabled)
                 RatingListButton(stringResource(R.string.action_add_field), enabled = controlsEnabled,
                     onClick = {
                         // This is a focus transfer, not a dismissal. Keep the existing
@@ -371,15 +405,73 @@ fun TemplateCreationScreen(
         title = { Text(stringResource(R.string.discard_title)) }, text = { Text(stringResource(R.string.discard_message)) },
         confirmButton = { RatingListDialogButton(onClick = { leaving = true; discardDialog = false; leaveEditor() }) { Text(stringResource(R.string.action_discard)) } },
         dismissButton = { RatingListDialogButton(onClick = { discardDialog = false }) { Text(stringResource(R.string.action_keep_editing)) } })
-    if (restoreDialog && archivedDuplicate != null) AlertDialog(onDismissRequest = { restoreDialog = false },
-        title = { Text(stringResource(R.string.restore_collection_title)) },
-        text = { Text(stringResource(R.string.restore_collection_message, archivedDuplicate.name)) },
-        confirmButton = { RatingListDialogButton(onClick = { restoreDialog = false; save(archivedDuplicate.id) }) { Text(stringResource(R.string.action_restore)) } },
-        dismissButton = { RatingListDialogButton(onClick = { restoreDialog = false }) { Text(stringResource(R.string.action_cancel)) } })
+    // A name match only offers a choice; restoration always uses an explicit stored ID.
+    val prompt = archivePromptId
+    if (prompt != null) {
+        val collectionPrompt = prompt == COLLECTION_NAME_ID
+        val candidates = if (collectionPrompt) collectionArchives else emptyList()
+        val archivedFields = if (collectionPrompt) emptyList() else fieldArchives[prompt].orEmpty()
+        if (candidates.isEmpty() && archivedFields.isEmpty()) LaunchedEffect(prompt) { archivePromptId = null }
+        else AlertDialog(onDismissRequest = { archivePromptId = null },
+            title = { Text(stringResource(if (collectionPrompt) R.string.restore_collection_title else R.string.restore_field_title)) },
+            text = { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(stringResource(if (collectionPrompt) R.string.restore_collection_choice else R.string.restore_field_choice))
+                RatingListLazyColumn(Modifier.heightIn(max = 280.dp).testTag("archiveMatchList"), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    itemsIndexed(candidates, key = { _, item -> item.id }) { index, item ->
+                        Text("${index + 1}. ${item.name}", style = MaterialTheme.typography.titleSmall)
+                        Text(pluralStringResource(R.plurals.card_count, item.cardCount, item.cardCount))
+                        RatingListButton(stringResource(R.string.action_restore), onClick = {
+                            archivePromptId = null; save(item.id)
+                        }, modifier = Modifier.fillMaxWidth().testTag("restoreCollection-${item.id}"))
+                    }
+                    itemsIndexed(archivedFields, key = { _, item -> item.field.id }) { index, item ->
+                        Text(stringResource(R.string.duplicate_field_item, index + 1, item.field.name,
+                            stringResource(item.field.type.labelResource())), style = MaterialTheme.typography.titleSmall)
+                        Text(stringResource(R.string.field_value_count, item.valueCount))
+                        RatingListButton(stringResource(R.string.action_restore), onClick = {
+                            draft = requireNotNull(editRules).restoreInto(draft, prompt, item.field.id)
+                            feedback = feedback.forget(prompt)
+                            archivePromptId = null
+                        }, modifier = Modifier.fillMaxWidth().testTag("restoreMatchedField-${item.field.id}"))
+                    }
+                }
+            } },
+            confirmButton = { RatingListDialogButton(onClick = {
+                archiveKey(prompt)?.let { ignoredArchives = ArrayList(ignoredArchives + it) }
+                archivePromptId = null
+            }, modifier = Modifier.testTag("ignoreArchiveMatch")) { Text(stringResource(R.string.action_ignore)) } },
+            dismissButton = { RatingListDialogButton(onClick = { archivePromptId = null }) { Text(stringResource(R.string.action_cancel)) } })
+    }
+    if (duplicateDialog) AlertDialog(onDismissRequest = { duplicateDialog = false },
+        title = { Text(stringResource(R.string.duplicate_fields_title)) },
+        text = { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(stringResource(R.string.duplicate_fields_message))
+            RatingListLazyColumn(Modifier.heightIn(max = 300.dp).testTag("duplicateFieldList"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                itemsIndexed(duplicateGroups.flatten(), key = { _, f -> f.id }) { _, f ->
+                    Text(stringResource(R.string.duplicate_field_item, draft.fields.indexOfFirst { it.id == f.id } + 1,
+                        f.name.trim(), stringResource(f.type.labelResource())))
+                    if (!f.primary) RatingListButton(stringResource(R.string.action_remove_field), onClick = {
+                        duplicateDialog = false
+                        if (editRules?.stored(f.id) != null) removalId = f.id
+                        else { draft = draft.remove(f.id); feedback = feedback.forget(f.id) }
+                    }, modifier = Modifier.fillMaxWidth().testTag("removeDuplicate-${f.id}"))
+                }
+            }
+        } }, confirmButton = { RatingListDialogButton(onClick = {
+            duplicateDialog = false; finishConfirmation()
+        }, modifier = Modifier.testTag("keepDuplicateFields")) { Text(stringResource(R.string.action_keep_fields)) } },
+        dismissButton = { RatingListDialogButton(onClick = { duplicateDialog = false }) { Text(stringResource(R.string.action_cancel)) } })
+    if (duplicateCollectionDialog) AlertDialog(onDismissRequest = { duplicateCollectionDialog = false },
+        title = { Text(stringResource(R.string.duplicate_collection_title), color = colors.duplicateWarning) },
+        text = { DuplicateCollectionNotice(duplicateCollections) },
+        confirmButton = { RatingListDialogButton(onClick = { duplicateCollectionDialog = false; save() },
+            modifier = Modifier.testTag("confirmDuplicateCollection")) { Text(stringResource(R.string.action_create_anyway)) } },
+        dismissButton = { RatingListDialogButton(onClick = { duplicateCollectionDialog = false }) { Text(stringResource(R.string.action_keep_editing)) } })
     if (saveChangesDialog) AlertDialog(onDismissRequest = { saveChangesDialog = false },
         title = { Text(stringResource(R.string.confirm_template_changes_title)) },
         text = { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(stringResource(R.string.confirm_template_changes_message))
+            if (hasCollectionDuplicate) DuplicateCollectionNotice(duplicateCollections)
             if (restoredFields.isNotEmpty()) {
                 Text(stringResource(R.string.restore_fields_message))
                 RatingListLazyColumn(Modifier.heightIn(max = 200.dp)) {
@@ -447,11 +539,11 @@ fun TemplateCreationScreen(
 
 @Composable
 private fun DraftTextField(value: String, onChange: (String) -> Unit, label: String,
-    enabled: Boolean, duplicate: Boolean = false, archived: Boolean = false,
+    enabled: Boolean, archived: Boolean = false, duplicate: Boolean = false,
     requiredMissing: Boolean = false, modifier: Modifier = Modifier) {
     val colors = RatingListTokens.colors
-    val invalid = duplicate || requiredMissing
-    val border = when { invalid -> colors.duplicate; archived -> colors.archive; else -> colors.border }
+    val invalid = requiredMissing
+    val border = when { invalid -> colors.duplicate; archived -> colors.archive; duplicate -> colors.duplicateWarning; else -> colors.border }
     OutlinedTextField(value, onChange, modifier = modifier.fillMaxWidth().semantics { contentDescription = label },
         placeholder = { Text(label, color = colors.muted, fontStyle = FontStyle.Italic) },
         singleLine = true, enabled = enabled, isError = invalid, shape = MaterialTheme.shapes.medium,
@@ -466,7 +558,7 @@ private fun DraftTextField(value: String, onChange: (String) -> Unit, label: Str
 }
 
 @Composable
-private fun CreationFieldRow(field: CreationField, index: Int, count: Int, duplicate: Boolean,
+private fun CreationFieldRow(field: CreationField, index: Int, count: Int,
     enabled: Boolean, showMissing: Boolean, listState: LazyListState,
     stored: StoredTemplateField? = null, recovering: Boolean = false, typeLocked: Boolean = false, showRecovery: Boolean = false,
     regions: TextInputRegions, onNameFocusChanged: (Boolean) -> Unit,
@@ -540,14 +632,13 @@ private fun CreationFieldRow(field: CreationField, index: Int, count: Int, dupli
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 DraftTextField(field.name, { onChange(field.copy(name = it)) }, stringResource(R.string.field_name),
-                    enabled, duplicate = duplicate, archived = showRecovery, requiredMissing = showMissing,
+                    enabled, archived = showRecovery, requiredMissing = showMissing,
                     modifier = Modifier.testTag("fieldName-${field.id}").focusRequester(nameFocus)
                         .onFocusChanged {
                             nameFocused = it.isFocused
                             onNameFocusChanged(it.isFocused)
                         }.textInputRegion(regions, field.id))
-                if (duplicate) Text(stringResource(R.string.duplicate_name), color = colors.duplicate)
-                if (showRecovery) Text(stringResource(R.string.archived_field_match), color = colors.archive, style = MaterialTheme.typography.bodySmall)
+                if (showRecovery) Text(stringResource(if (recovering) R.string.restored_field_pending else R.string.archived_field_match), color = colors.archive, style = MaterialTheme.typography.bodySmall)
                 if (showMissing) Text(stringResource(if (field.primary) R.string.primary_name_required else R.string.field_name_required),
                     color = colors.duplicate, style = MaterialTheme.typography.bodySmall)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
