@@ -24,11 +24,11 @@ interface CollectionDao {
     suspend fun collection(id: String): CollectionEntity?
     @Query("SELECT * FROM fields WHERE collectionId = :collectionId ORDER BY position, id")
     suspend fun fields(collectionId: String): List<FieldEntity>
-    @Query("SELECT * FROM cards WHERE collectionId = :collectionId ORDER BY nameKey, id")
+    @Query("SELECT * FROM cards WHERE collectionId = :collectionId ORDER BY id")
     suspend fun cards(collectionId: String): List<CardEntity>
     @Query("SELECT * FROM cards WHERE id = :id")
     suspend fun card(id: String): CardEntity?
-    @Query("SELECT * FROM field_values WHERE collectionId = :collectionId")
+    @Query("SELECT * FROM field_values WHERE collectionId = :collectionId ORDER BY cardId, fieldId")
     suspend fun values(collectionId: String): List<FieldValueEntity>
     @Query("SELECT o.* FROM rating_options o JOIN fields f ON o.fieldId = f.id WHERE f.collectionId = :collectionId ORDER BY o.fieldId, o.position, o.id")
     suspend fun options(collectionId: String): List<RatingOptionEntity>
@@ -44,7 +44,6 @@ interface CollectionDao {
     @Insert suspend fun insertCard(value: CardEntity)
     @Update suspend fun updateCollection(value: CollectionEntity)
     @Update suspend fun updateField(value: FieldEntity)
-    @Update suspend fun updateCard(value: CardEntity)
     @Update suspend fun updateOption(value: RatingOptionEntity)
     @Query("DELETE FROM rating_options WHERE id = :id") suspend fun deleteOption(id: String)
     @Query("SELECT COUNT(*) FROM field_values WHERE fieldId = :fieldId AND ratingOptionId = :optionId")

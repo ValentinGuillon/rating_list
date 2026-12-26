@@ -125,7 +125,6 @@
     <string name="action_delete_card">Delete card</string>
     <string name="delete_card_message">Permanently delete %1$s and all its values, including archived field values? This cannot be undone.</string>
     <string name="card_unavailable">This card is unavailable.</string>
-    <string name="card_name_required">Enter a value for the primary field.</string>
     <string name="card_name_duplicate">This primary field value is already in use in this collection.</string>
     <string name="card_value_invalid">Check the invalid field values.</string>
     <string name="number_invalid">Enter a valid number.</string>

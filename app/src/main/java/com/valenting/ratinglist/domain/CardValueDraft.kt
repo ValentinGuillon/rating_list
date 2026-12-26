@@ -56,3 +56,18 @@ object CardValueDraft {
         value !is FieldValue.Rating || value.optionId in allowedRatings
     } catch (_: IllegalArgumentException) { false }
 }
+
+/** Duplicate comparison, not storage normalization: even multiline values may be primary.
+ * Whitespace-only input is absence; numerical equality is exact, regardless of scale. */
+fun primaryEqualityKey(value: FieldValue?): Any? = when (value) {
+    is FieldValue.Text -> value.value.trim().takeIf { it.isNotBlank() }?.let {
+        java.text.Normalizer.normalize(it.lowercase(java.util.Locale.ROOT), java.text.Normalizer.Form.NFC)
+    }
+    is FieldValue.Number -> value.value.stripTrailingZeros()
+    is FieldValue.Years -> value.values.distinct().sorted().takeIf { it.isNotEmpty() }?.let { FieldValue.Years(it) }
+    is FieldValue.Date -> FieldValue.Dates(listOf(value.value))
+    is FieldValue.Dates -> value.values.distinct().sorted().takeIf { it.isNotEmpty() }?.let { FieldValue.Dates(it) }
+    is FieldValue.Period -> FieldValue.Periods(listOf(value.value))
+    is FieldValue.Periods -> value.values.distinct().sorted().takeIf { it.isNotEmpty() }?.let { FieldValue.Periods(it) }
+    else -> value
+}

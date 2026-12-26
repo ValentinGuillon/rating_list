@@ -39,13 +39,11 @@ data class FieldEntity(
 @Entity(
     tableName = "cards",
     foreignKeys = [ForeignKey(entity = CollectionEntity::class, parentColumns = ["id"], childColumns = ["collectionId"], onDelete = ForeignKey.CASCADE)],
-    indices = [Index(value = ["collectionId", "nameKey"]), Index(value = ["collectionId", "id"], unique = true)],
+    indices = [Index(value = ["collectionId", "id"], unique = true)],
 )
 data class CardEntity(
     @PrimaryKey val id: String,
     val collectionId: String,
-    val name: String,
-    val nameKey: String,
 )
 
 @Entity(

@@ -10,6 +10,8 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.valenting.ratinglist.data.local.*
 import com.valenting.ratinglist.data.preferences.AppLanguage
+import com.valenting.ratinglist.domain.FieldType
+import com.valenting.ratinglist.domain.defaultSortDescending
 import com.valenting.ratinglist.domain.ItemStatus
 import com.valenting.ratinglist.ui.localization.RatingListLanguage
 import com.valenting.ratinglist.ui.theme.RatingListTheme
@@ -35,9 +37,11 @@ class CollectionBrowsingTest {
             FieldEntity("review", "films", "Review", "review", "LONG_TEXT", 3, false),
             FieldEntity("status", "films", "Status", "status", "STATUS", 4, true),
             FieldEntity("number", "films", "Number", "number", "NUMBER", 5, true)),
-        listOf(CardEntity("ete", "films", "Été", "été"), CardEntity("alpha", "films", "Alpha", "alpha"),
-            CardEntity("none", "films", "No date", "no date")),
-        listOf(FieldValueEntity("ete", "year", "films", firstYear = 2024),
+        listOf(CardEntity("ete", "films"), CardEntity("alpha", "films"), CardEntity("none", "films")),
+        listOf(FieldValueEntity("ete", "title", "films", textValue = "Été"),
+            FieldValueEntity("alpha", "title", "films", textValue = "Alpha"),
+            FieldValueEntity("none", "title", "films", textValue = "No date"),
+            FieldValueEntity("ete", "year", "films", firstYear = 2024),
             FieldValueEntity("alpha", "year", "films", firstYear = 2000),
             FieldValueEntity("ete", "rating", "films", ratingOptionId = "s"),
             FieldValueEntity("ete", "status", "films", statusValue = "ONGOING"),
@@ -490,6 +494,38 @@ class CollectionBrowsingTest {
         compose.onNodeWithTag("toggleSearch").performClick()
         compose.onNodeWithTag("searchCards").assertDoesNotExist()
         compose.onNodeWithTag("preview-ete").assertExists()
+    }
+
+
+    private fun CollectionSnapshot.withPrimary(id: String): CollectionSnapshot {
+        val promoted = fields.single { it.id == id }
+        val ordered = listOf(promoted) + fields.filterNot { it.id == id }
+        return copy(collection = collection.copy(sortFieldId = id,
+            descending = FieldType.valueOf(promoted.type).defaultSortDescending(), secondaryFieldId = collection.secondaryFieldId.takeUnless { it == id }, sortStatus = null),
+            fields = ordered.mapIndexed { index, f -> f.copy(position = index, isPrimary = index == 0, sortable = index == 0 || f.sortable) })
+    }
+
+    @Test fun statusPrimaryDisplaysAndSearchesLocalizedValuesAndEmptyPreviewIsDash() {
+        openBrowser(initial.withPrimary("status"))
+        compose.onNodeWithTag("primaryPreview-alpha", useUnmergedTree = true).assertTextEquals("Completed")
+        compose.onNodeWithTag("primaryPreview-none", useUnmergedTree = true).assertTextEquals("-")
+        compose.onNodeWithTag("sortValueCount").assertDoesNotExist()
+        compose.onNodeWithTag("toggleSearch").performClick()
+        compose.onNodeWithTag("searchCards").performTextInput("completed")
+        compose.onNodeWithTag("preview-alpha").assertExists()
+        compose.onNodeWithTag("preview-ete").assertDoesNotExist()
+        compose.onNodeWithTag("randomCard").performClick()
+        compose.runOnIdle { assertEquals("alpha", opened) }
+        compose.onNodeWithTag("resetBrowsing").performClick()
+        compose.onNodeWithTag("searchCards").assertDoesNotExist()
+        compose.onNodeWithTag("preview-none").assertExists()
+        compose.onNodeWithTag("sortValueCount").assertDoesNotExist()
+    }
+
+    @Test fun notepadPrimaryShowsCompleteMultilineValue() {
+        openBrowser(withSortableNote().withPrimary("review"))
+        assertCompleteNote("primaryPreview-ete")
+        compose.onNodeWithTag("sortValueCount").assertDoesNotExist()
     }
 
 }

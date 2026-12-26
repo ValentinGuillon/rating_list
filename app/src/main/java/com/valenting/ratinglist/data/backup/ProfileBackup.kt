@@ -63,8 +63,8 @@ object ProfileBackupValidation {
         val options = s.ratingOptions.associateBy { it.id }
         val scales = s.ratingOptions.groupBy { it.fieldId }
         val primary = s.fields.singleOrNull { it.isPrimary } ?: error("Missing or duplicate primary field")
-        require(!primary.archived && primary.sortable && primary.type == FieldType.TEXT.name)
-        // Pre-increment-08 profiles may retain a historically reordered primary field.
+        require(!primary.archived && primary.sortable && FieldType.valueOf(primary.type) in FieldType.selectable)
+        require(primary.position == 0 && s.fields.none { !it.isPrimary && it.position == 0 })
         s.fields.forEach { f ->
             validId(f.id); name(f.name, f.nameKey)
             require(f.collectionId == c.id && f.position >= 0)
@@ -74,7 +74,7 @@ object ProfileBackupValidation {
             unique(scale.map { it.labelKey }); unique(scale.map { it.position })
         }
         s.cards.forEach { k ->
-            validId(k.id); name(k.name, k.nameKey); require(k.collectionId == c.id)
+            validId(k.id); require(k.collectionId == c.id)
         }
         s.ratingOptions.forEach { o ->
             validId(o.id); name(o.label, o.labelKey)
@@ -86,7 +86,7 @@ object ProfileBackupValidation {
         unique(s.values.map { it.cardId to it.fieldId })
         s.values.forEach { v ->
             val f = requireNotNull(fields[v.fieldId])
-            require(v.collectionId == c.id && cards.containsKey(v.cardId) && !f.isPrimary)
+            require(v.collectionId == c.id && cards.containsKey(v.cardId))
             // Reject mixed columns and invalid payloads rather than silently dropping data.
             val empty = FieldValueEntity(v.cardId, v.fieldId, c.id)
             val expected = when (FieldType.valueOf(f.type)) {

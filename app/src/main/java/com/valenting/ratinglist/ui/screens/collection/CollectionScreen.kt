@@ -16,6 +16,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.semantics.Role
@@ -37,6 +38,7 @@ import com.valenting.ratinglist.data.local.activeFields
 import com.valenting.ratinglist.data.local.browseCards
 import com.valenting.ratinglist.data.local.sortValueCount
 import com.valenting.ratinglist.data.local.sortField
+import com.valenting.ratinglist.data.local.sortDescending
 import com.valenting.ratinglist.data.local.statusFilter
 import com.valenting.ratinglist.data.local.rawValue
 import com.valenting.ratinglist.data.local.FieldEntity
@@ -46,6 +48,7 @@ import com.valenting.ratinglist.domain.isReverseSortMode
 import com.valenting.ratinglist.domain.sortDescendingForMode
 import com.valenting.ratinglist.domain.sortOrderIsDescending
 import com.valenting.ratinglist.ui.screens.card.cardValueDisplay
+import com.valenting.ratinglist.ui.screens.card.formatCardValue
 import com.valenting.ratinglist.ui.screens.card.statusLabel
 import com.valenting.ratinglist.ui.screens.template.labelResource
 import com.valenting.ratinglist.ui.components.*
@@ -78,7 +81,7 @@ fun CollectionScreen(snapshot: CollectionSnapshot, onBack: () -> Unit,
     var pendingSort by remember { mutableStateOf<Triple<String, Boolean, ItemStatus?>?>(null) }
     val fields = remember(snapshot) { snapshot.activeFields() }
     val storedSort = remember(snapshot) { snapshot.sortField() }
-    val storedDescending = snapshot.collection.descending && storedSort.id == snapshot.collection.sortFieldId
+    val storedDescending = snapshot.sortDescending(storedSort)
     val storedStatus = snapshot.statusFilter(storedSort)
     val pending = pendingSort
     val sort = fields.firstOrNull { it.id == pending?.first && it.sortable } ?: storedSort
@@ -89,8 +92,14 @@ fun CollectionScreen(snapshot: CollectionSnapshot, onBack: () -> Unit,
     LaunchedEffect(storedSort.id, storedDescending, storedStatus, pendingSort) {
         if (pendingSort == Triple(storedSort.id, storedDescending, storedStatus)) pendingSort = null
     }
-    val visibleCards = remember(snapshot, query, sort.id, descending, status) { snapshot.browseCards(query, sort, descending, status) }
     val primary = fields.single { it.isPrimary }
+    val locale = LocalResources.current.configuration.locales[0]
+    val primaryStatusLabels = if (primary.type == FieldType.STATUS.name) ItemStatus.entries.associateWith { statusLabel(it) } else emptyMap()
+    val visibleCards = remember(snapshot, query, sort.id, descending, status, locale, primaryStatusLabels) {
+        snapshot.browseCards(query, sort, descending, status) { raw ->
+            formatCardValue(primary, raw, snapshot.ratingOptions, locale, primaryStatusLabels)
+        }
+    }
     val filledCount = remember(snapshot, sort.id) { if (sort.isPrimary) null else snapshot.sortValueCount(sort) }
     val hasFilter = query.isNotBlank() || status != null
     val resetAvailable = !sort.isPrimary || reverseMode || hasFilter
@@ -285,6 +294,8 @@ fun CollectionScreen(snapshot: CollectionSnapshot, onBack: () -> Unit,
             RatingListLazyColumn(Modifier.weight(1f).fillMaxWidth().testTag("collectionCards"), state = listState,
                 contentPadding = PaddingValues(22.dp, 14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 items(visibleCards, key = { it.id }) { card ->
+                    val primaryRaw = storedValues[card.id to primary.id]?.rawValue(FieldType.valueOf(primary.type)).orEmpty()
+                    val primaryValue = cardValueDisplay(primary, primaryRaw, snapshot.ratingOptions).ifBlank { "-" }
                     val secondaryRaw = if (secondary != null) storedValues[card.id to secondary.id]?.rawValue(FieldType.valueOf(secondary.type)).orEmpty() else ""
                     val sortRaw = if (sorting != null) storedValues[card.id to sorting.id]?.rawValue(FieldType.valueOf(sorting.type)).orEmpty() else ""
                     val secondaryValue = if (secondary != null) cardValueDisplay(secondary, secondaryRaw, snapshot.ratingOptions) else ""
@@ -295,7 +306,9 @@ fun CollectionScreen(snapshot: CollectionSnapshot, onBack: () -> Unit,
                             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                                 Column(Modifier.weight(1f)) {
-                                    Text(card.name, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                    if (primary.type == FieldType.LONG_TEXT.name) FullNotepadPreview(primaryValue, Modifier.testTag("primaryPreview-${card.id}"), MaterialTheme.typography.titleMedium)
+                                    else Text(primaryValue, modifier = Modifier.testTag("primaryPreview-${card.id}"),
+                                        style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
                                     if (sorting != null && sortValue.isNotBlank()) {
                                         val previewModifier = Modifier.testTag("sortPreview-${card.id}")
                                         if (fullNoteSort) FullNotepadPreview(sortValue, previewModifier)
@@ -357,9 +370,10 @@ fun CollectionScreen(snapshot: CollectionSnapshot, onBack: () -> Unit,
  * rather than reconstructing a plain String paragraph when inspected by tests.
  */
 @Composable
-private fun FullNotepadPreview(value: String, modifier: Modifier = Modifier) {
+private fun FullNotepadPreview(value: String, modifier: Modifier = Modifier,
+    style: androidx.compose.ui.text.TextStyle = MaterialTheme.typography.bodySmall) {
     Text(AnnotatedString(value), modifier = Modifier.fillMaxWidth().then(modifier),
-        style = MaterialTheme.typography.bodySmall, softWrap = true,
+        style = style, softWrap = true,
         maxLines = Int.MAX_VALUE, overflow = TextOverflow.Clip)
 }
 

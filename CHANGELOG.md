@@ -1,5 +1,12 @@
 # Changelog
 
+## Field-system redesign 3 — interchangeable Primary fields
+
+- Add the Primary selector above Secondary; select any current field type, move it first, lock sorting and clear Secondary when promoting it. Previous Primary fields retain their data and become ordinary editable fields.
+- Allow empty Primary and completely empty cards. Store all card values uniformly, preserve stable IDs and use typed duplicate detection, localized visible-value search and typed default sorting.
+- Migrate Room 7 to 8, including archived collections, and write portable profile v6 while reading v1–v5. Rebuild dependent tables without disabling foreign keys or using destructive fallback.
+- Add domain, repository, migration, backup and Compose regressions. Local standalone domain and SQLite migration checks passed; Android compile, generated schema 8 and instrumentation remain pending device verification.
+
 ## Field-system redesign — duplicate names and archive recovery
 
 - Permit same-name collections, cards and fields, including fields of the same type. Stable IDs remain unique; database migration 6→7 relaxes only the three name indexes.

@@ -32,6 +32,13 @@ data class TemplateCreationDraft(
     }
 
     fun replace(field: CreationField) = copy(fields = fields.map { if (it.id == field.id) field else it })
+    fun selectPrimary(id: String): TemplateCreationDraft {
+        val selected = fields.firstOrNull { it.id == id } ?: return this
+        if (selected.primary || selected.type !in FieldType.selectable) return this
+        return copy(fields = listOf(selected.copy(primary = true, sortable = true)) +
+            fields.filterNot { it.id == id }.map { it.copy(primary = false) },
+            secondaryId = secondaryId?.takeUnless { it == id })
+    }
     fun add() = copy(fields = fields + CreationField(CollectionRules.newId(), ""))
     fun remove(id: String): TemplateCreationDraft {
         if (fields.none { it.id == id && !it.primary }) return this
@@ -60,7 +67,7 @@ data class TemplateCreationDraft(
         }.values.toList()
     }
     fun isValid(): Boolean = nameKeyOrNull(name) != null && fields.firstOrNull()?.primary == true && fields.count { it.primary } == 1 && fields.map { it.id }.distinct().size == fields.size &&
-        fields.all { nameKeyOrNull(it.name) != null && (!it.primary || (it.type == FieldType.TEXT && it.sortable)) &&
+        fields.all { nameKeyOrNull(it.name) != null && (!it.primary || (it.type in FieldType.selectable && it.sortable)) &&
             (it.type != FieldType.RATING || validRatingLabels(it.ratingEdit?.options?.map { o -> o.label } ?: it.ratingLabels)) } &&
         (secondaryId == null || fields.any { it.id == secondaryId && !it.primary })
     fun secondaryIndex(): Int? = secondaryId?.let { id -> fields.indexOfFirst { it.id == id } }

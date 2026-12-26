@@ -144,13 +144,13 @@ class TemplateCreationFocusTest {
         return compose.onNode(isFocused() and hasSetTextAction()).assertIsFocused()
     }
 
-    @Test fun secondaryFieldAppearsBeforePrimaryField() {
+    @Test fun primarySelectorAppearsBeforeSecondarySelector() {
         openEditor()
         compose.onNodeWithTag("collectionName").assertIsFocused().performTextInput("Anime")
         compose.onNodeWithText("Secondary field").assertExists()
         val selector = compose.onNodeWithTag("secondaryPreview").getUnclippedBoundsInRoot()
-        val primary = compose.onNodeWithText("Primary field").getUnclippedBoundsInRoot()
-        org.junit.Assert.assertTrue(selector.bottom <= primary.top)
+        val primary = compose.onNodeWithTag("primarySelection").getUnclippedBoundsInRoot()
+        org.junit.Assert.assertTrue(primary.bottom <= selector.top)
     }
 
     @Test fun secondaryFieldDashClearsTheSelection() {
@@ -182,7 +182,7 @@ class TemplateCreationFocusTest {
 
     @Test fun tappingALabelBlursTheCollectionName() {
         openEditor()
-        val label = compose.onNodeWithText("Primary field")
+        val label = compose.onNodeWithTag("primarySelectorLabel")
         awaitStableTapTarget(label)
         label.performTouchInput { click() }
         compose.onNodeWithTag("collectionName").assertIsNotFocused()
@@ -714,4 +714,52 @@ class TemplateCreationFocusTest {
             assertEquals(null, field.ratingEdit)
         }
     }
+
+    @Test fun choosingRatingAsPrimaryClearsSecondaryAndMovesTheRoleAndControls() {
+        openEditor()
+        compose.onNodeWithTag("collectionName").performTextInput("Films")
+        val selector = compose.onNode(hasAnyAncestor(hasTestTag("primarySelection")) and hasClickAction())
+        selector.assertTextEquals("Name").clickWhenStable()
+        compose.onNodeWithTag("primaryOption-default-rating").clickWhenStable()
+        selector.assertTextEquals("Rating")
+        compose.onNode(hasAnyAncestor(hasTestTag("secondaryPreview")) and hasClickAction()).assertTextEquals("-")
+        val list = compose.onNodeWithTag("templateFields")
+        list.performScrollToKey("default-rating")
+        compose.onNodeWithTag("fieldSortable-default-rating").performScrollTo().assertIsNotEnabled()
+        compose.onNodeWithTag("fieldRemove-default-rating").assertDoesNotExist()
+        list.performScrollToKey("primary")
+        compose.onNodeWithTag("fieldRemove-primary").assertIsEnabled()
+        compose.onNodeWithTag("fieldSortable-primary").performScrollTo().assertIsEnabled().clickWhenStable()
+        compose.onNodeWithTag("templateConfirm").clickWhenStable()
+        compose.runOnIdle {
+            val saved = requireNotNull(savedDraft)
+            assertEquals(listOf("default-rating", "primary"), saved.fields.map { it.id })
+            assertEquals(FieldType.RATING, saved.fields.first().type)
+            assertEquals(true, saved.fields.first().primary)
+            assertEquals(true, saved.fields.first().sortable)
+            assertEquals(false, saved.fields.last().sortable)
+            assertEquals(null, saved.secondaryId)
+        }
+    }
+
+    @Test fun newlyCreatedPrimaryMayChangeTypeWhileRemainingSortable() {
+        openEditor()
+        compose.onNodeWithTag("collectionName").performTextInput("Numbers")
+        val list = compose.onNodeWithTag("templateFields")
+        // Dismiss the keyboard before testing the type dropdown.
+        val label = compose.onNodeWithTag("primarySelectorLabel")
+        awaitStableTapTarget(label)
+        label.performTouchInput { click() }
+        list.performScrollToKey("primary")
+        val type = compose.onNode(hasAnyAncestor(hasTestTag("fieldType-primary")) and hasClickAction() and hasText("Text"))
+        type.performScrollTo().clickWhenStable()
+        compose.onNodeWithText("Number", substring = false).clickWhenStable()
+        compose.onNodeWithTag("fieldSortable-primary").performScrollTo().assertIsNotEnabled()
+        compose.onNodeWithTag("templateConfirm").clickWhenStable()
+        compose.runOnIdle {
+            assertEquals(FieldType.NUMBER, requireNotNull(savedDraft).fields.first().type)
+            assertEquals(true, requireNotNull(savedDraft).fields.first().sortable)
+        }
+    }
+
 }

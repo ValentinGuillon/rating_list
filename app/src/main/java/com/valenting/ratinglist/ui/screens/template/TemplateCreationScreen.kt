@@ -221,9 +221,9 @@ fun TemplateCreationScreen(
         clearTextFocus()
         draft = next
         if (offset != null && newIndex >= 1) {
-            // The collection name and secondary preview occupy the first two items.
+            // The collection name and both field selectors occupy the first three items.
             // A positive scroll offset moves the item upwards.
-            listState.requestScrollToItem(newIndex + 2, -offset)
+            listState.requestScrollToItem(newIndex + 3, -offset)
         }
     }
 
@@ -321,14 +321,31 @@ fun TemplateCreationScreen(
                 }
             }
             run {
+                item(key = "primary-selector") {
+                    val available = draft.fields.filter { it.type in FieldType.selectable }
+                    val labels = available.map { f ->
+                        val position = draft.fields.indexOfFirst { it.id == f.id } + 1
+                        val name = f.name.ifBlank { stringResource(R.string.unnamed_field, position) }
+                        f.id to if (draft.fields.count { nameKeyOrNull(it.name) == nameKeyOrNull(f.name) } > 1 && f.name.isNotBlank())
+                            stringResource(R.string.duplicate_field_item, position, name, stringResource(f.type.labelResource())) else name
+                    }
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Text(stringResource(R.string.primary_field), style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f).testTag("primarySelectorLabel"))
+                        DraftSelector(label = labels.first { it.first == draft.fields.single { f -> f.primary }.id }.second,
+                            choices = labels, enabled = controlsEnabled,
+                            onSelect = { draft = draft.selectPrimary(it) }, modifier = Modifier.weight(1f).testTag("primarySelection"),
+                            optionTagPrefix = "primaryOption")
+                    }
+                }
                 item(key = "secondary") {
                     val available = draft.fields.filterNot { it.primary }
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         Text(stringResource(R.string.preview_secondary_field), style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
                         val labels = available.mapIndexed { i, f ->
-                            val name = f.name.ifBlank { stringResource(R.string.unnamed_field, i + 1) }
-                            f.id to if (available.count { nameKeyOrNull(it.name) == nameKeyOrNull(f.name) } > 1 && f.name.isNotBlank())
+                            val name = f.name.ifBlank { stringResource(R.string.unnamed_field, i + 2) }
+                            f.id to if (draft.fields.count { nameKeyOrNull(it.name) == nameKeyOrNull(f.name) } > 1 && f.name.isNotBlank())
                                 stringResource(R.string.duplicate_field_item, i + 2, name, stringResource(f.type.labelResource())) else name
                         }
                         DraftSelector(
@@ -378,8 +395,8 @@ fun TemplateCreationScreen(
                         focusReadyId = null
                         draft = next
                         // Apply the target index in the same remeasure as the new row.
-                        // The collection name and secondary preview occupy two items.
-                        listState.requestScrollToItem(next.fields.lastIndex + 2)
+                        // The collection name and both field selectors occupy three items.
+                        listState.requestScrollToItem(next.fields.lastIndex + 3)
                     }, modifier = Modifier.weight(1f)
                         .testTag("addField").focusPreservingRegion(regions, ADD_FIELD_FOCUS_REGION))
                 }
@@ -645,7 +662,7 @@ private fun CreationFieldRow(field: CreationField, index: Int, count: Int,
                     Column(Modifier.weight(1f)) {
                         Text(stringResource(R.string.field_type), style = MaterialTheme.typography.labelMedium)
                         DraftSelector(stringResource(field.type.labelResource()), FieldType.selectable.map { it to stringResource(it.labelResource()) },
-                            enabled && !field.primary && !typeLocked, { onChange(field.copy(type = it)) }, Modifier.fillMaxWidth())
+                            enabled && !typeLocked, { onChange(field.copy(type = it)) }, Modifier.fillMaxWidth().testTag("fieldType-${field.id}"))
                     }
                     Column(Modifier.weight(1f)) {
                         Text(stringResource(R.string.field_sortable), style = MaterialTheme.typography.labelMedium)
@@ -695,14 +712,15 @@ private fun SmallAction(symbol: String, description: String, enabled: Boolean, t
 
 @Composable
 private fun <T> DraftSelector(label: String, choices: List<Pair<T, String>>, enabled: Boolean,
-    onSelect: (T) -> Unit, modifier: Modifier = Modifier) {
+    onSelect: (T) -> Unit, modifier: Modifier = Modifier, optionTagPrefix: String? = null) {
     var expanded by remember { mutableStateOf(false) }
     val focus = LocalFocusManager.current
     val keyboard = LocalSoftwareKeyboardController.current
     Box(modifier) {
         RatingListButton(label, { focus.clearFocus(); keyboard?.hide(); expanded = true }, Modifier.fillMaxWidth(), enabled = enabled)
         DropdownMenu(expanded = expanded && enabled, onDismissRequest = { expanded = false }) {
-            choices.forEach { (value, text) -> DropdownMenuItem(text = { Text(text) }, onClick = { expanded = false; onSelect(value) }) }
+            choices.forEach { (value, text) -> DropdownMenuItem(text = { Text(text) }, onClick = { expanded = false; onSelect(value) },
+                modifier = if (optionTagPrefix != null) Modifier.testTag("$optionTagPrefix-$value") else Modifier) }
         }
     }
 }
