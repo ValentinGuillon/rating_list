@@ -47,30 +47,33 @@ class TemplateEditRules(val storedFields: List<StoredTemplateField>) {
             (it.archived || draft.removals[it.field.id] == FieldRemoval.ARCHIVE)
     }
     fun resolve(draft: TemplateCreationDraft): List<ResolvedTemplateField> {
-        val candidates = archiveCandidates(draft)
         return draft.fields.map { f ->
-            val original = byId[f.id]
-            val match = if (original == null) candidates.firstOrNull { nameKeyOrNull(it.field.name) == nameKeyOrNull(f.name) } else null
-            val saved = original ?: match
+            val saved = byId[f.id]
             val recovering = saved != null && (saved.archived || draft.removals[saved.field.id] == FieldRemoval.ARCHIVE)
             val effective = if (saved == null) f else f.copy(type = saved.field.type, primary = saved.field.primary,
                 sortable = saved.field.primary || f.sortable, ratingLabels = saved.field.ratingLabels,
-                ratingEdit = if (recovering || match != null) saved.field.ratingEdit else f.ratingEdit ?: saved.field.ratingEdit)
+                ratingEdit = if (recovering) saved.field.ratingEdit else f.ratingEdit ?: saved.field.ratingEdit)
             ResolvedTemplateField(f.id, effective, saved, recovering)
         }
     }
-    fun conflicts(draft: TemplateCreationDraft): Set<String> {
-        val resolved = resolve(draft)
-        val used = resolved.mapNotNull { it.stored?.field?.id }.toSet()
-        val reserved = archiveCandidates(draft).filter { it.field.id !in used }.mapNotNull { nameKeyOrNull(it.field.name) }.toSet()
-        return draft.duplicateFieldIds() + resolved.filter { nameKeyOrNull(it.field.name) in reserved }.map { it.draftId } +
-            resolved.filter { row -> row.stored != null && resolved.count { it.stored?.field?.id == row.stored.field.id } > 1 }.map { it.draftId }
+    fun matchingArchives(draft: TemplateCreationDraft, draftId: String): List<StoredTemplateField> {
+        if (draftId in byId) return emptyList()
+        val row = draft.fields.firstOrNull { it.id == draftId && !it.primary } ?: return emptyList()
+        val key = nameKeyOrNull(row.name) ?: return emptyList()
+        return archiveCandidates(draft).filter { nameKeyOrNull(it.field.name) == key }
     }
+
+    fun restoreInto(draft: TemplateCreationDraft, draftId: String, archivedId: String): TemplateCreationDraft {
+        val original = matchingArchives(draft, draftId).firstOrNull { it.field.id == archivedId } ?: return draft
+        return draft.copy(fields = draft.fields.map { if (it.id == draftId) original.field else it },
+            secondaryId = if (draft.secondaryId == draftId) archivedId else draft.secondaryId,
+            removals = draft.removals - archivedId)
+    }
+
     fun remove(draft: TemplateCreationDraft, id: String, action: FieldRemoval): TemplateCreationDraft {
         val f = draft.fields.firstOrNull { it.id == id } ?: return draft
         if (f.primary) return draft
         val original = byId[id]
-        // A newly typed archived match is only a pending recovery. Removing that row cancels it.
         val next = draft.remove(id)
         return when {
             original == null -> next
@@ -80,7 +83,6 @@ class TemplateEditRules(val storedFields: List<StoredTemplateField>) {
     }
     fun restore(draft: TemplateCreationDraft, id: String): TemplateCreationDraft {
         val original = archiveCandidates(draft).firstOrNull { it.field.id == id } ?: return draft
-        // A same-name new row is already proposing restoration; don't duplicate it.
         if (resolve(draft).any { it.stored?.field?.id == id }) return draft
         return draft.copy(fields = draft.fields + original.field, removals = draft.removals - id)
     }
@@ -90,7 +92,7 @@ class TemplateEditRules(val storedFields: List<StoredTemplateField>) {
         return draft.copy(removals = draft.removals + (id to FieldRemoval.DELETE))
     }
     fun isValid(draft: TemplateCreationDraft): Boolean {
-        if (!draft.isValid() || conflicts(draft).isNotEmpty()) return false
+        if (!draft.isValid()) return false
         if (draft.fields.map { it.id }.distinct().size != draft.fields.size) return false
         val primary = storedFields.singleOrNull { it.field.primary } ?: return false
         if (draft.fields.firstOrNull()?.id != primary.field.id) return false
@@ -102,7 +104,7 @@ class TemplateEditRules(val storedFields: List<StoredTemplateField>) {
         return resolved.all { row ->
             val old = row.stored?.field
             val raw = draft.fields.first { it.id == row.draftId }
-            // Old field type/primary role never change; implicit recovery inherits them.
+            // Old field type/primary role never change; explicit recovery inherits them.
             (old == null || raw.id != old.id || (raw.type == old.type && raw.primary == old.primary)) &&
                 (old == null || old.type != FieldType.RATING || row.field.ratingEdit?.isValid(requireNotNull(old.ratingEdit).options, row.stored.optionUsage) == true) &&
                 (old != null || raw.ratingEdit == null)

@@ -46,7 +46,7 @@ object ProfileBackupValidation {
     fun validate(profile: ProfileBackup) {
         require(!profile.preferences.readFailed)
         val all = profile.collections
-        unique(all.map { it.collection.id }); unique(all.map { it.collection.nameKey })
+        unique(all.map { it.collection.id })
         unique(all.map { it.collection.creationOrder })
         unique(all.flatMap { it.fields }.map { it.id })
         unique(all.flatMap { it.cards }.map { it.id })
@@ -65,8 +65,6 @@ object ProfileBackupValidation {
         val primary = s.fields.singleOrNull { it.isPrimary } ?: error("Missing or duplicate primary field")
         require(!primary.archived && primary.sortable && primary.type == FieldType.TEXT.name)
         // Pre-increment-08 profiles may retain a historically reordered primary field.
-        unique(s.fields.map { it.nameKey })
-        unique(s.cards.map { it.nameKey })
         s.fields.forEach { f ->
             validId(f.id); name(f.name, f.nameKey)
             require(f.collectionId == c.id && f.position >= 0)

@@ -59,7 +59,7 @@
     <string name="card_creation_pending">La création de fiches sera disponible dans une prochaine mise à jour.</string>
     <string name="archived_collections">Collections archivées</string>
     <string name="archives_empty">Aucune collection archivée.</string>
-    <string name="archived_collection_match">Ce nom appartient à une collection archivée. Confirmez pour restaurer son modèle et ses fiches d’origine.</string>
+    <string name="archived_collection_match">Une collection portant ce nom est archivée. Restaurez-la ou poursuivez la création d’une nouvelle collection.</string>
     <string name="duplicate_name">Ce nom est déjà utilisé.</string>
     <string name="field_default_name">Nom</string>
     <string name="field_default_rating">Note</string>
@@ -102,7 +102,7 @@
     <string name="collection_name_duplicate">Ce nom de collection est déjà utilisé.</string>
     <string name="primary_name_required">Le nom du champ principal est obligatoire.</string>
     <string name="field_name_required">Chaque champ doit avoir un nom.</string>
-    <string name="field_names_duplicate">Les noms des champs doivent être uniques.</string>
+    <string name="field_names_duplicate">Certains champs portent le même nom.</string>
     <string name="template_invalid">Vérifiez le modèle avant de confirmer.</string>
     <string name="restore_fields_message">Champs à restaurer :</string>
     <string name="remove_field_message">Champ : %1$s. Fiches avec une valeur : %2$d. Archivez pour conserver ces valeurs, ou supprimez définitivement.</string>
@@ -111,7 +111,7 @@
     <string name="field_archives_empty">Aucun champ archivé disponible.</string>
     <string name="field_value_count">Fiches utilisant ce champ : %1$d</string>
     <string name="delete_field_message">Supprimer définitivement %1$s et ses valeurs dans %2$d fiches à la confirmation du modèle ? Cette action sera irréversible après enregistrement.</string>
-    <string name="archived_field_match">Champ archivé : son type, ses valeurs et son échelle de notation seront restaurés.</string>
+    <string name="archived_field_match">Un champ portant ce nom est archivé. Restaurez-le ou créez un champ distinct.</string>
     <string name="restored_scale_locked">L’échelle de notation d’origine sera restaurée. Vous pourrez la modifier après avoir enregistré le modèle.</string>
     <string name="edit_rating_instructions">De la meilleure à la moins bonne note. Vous pouvez renommer ou déplacer les notes, mais pas supprimer une note utilisée.</string>
     <string name="rating_label">Nom de la note</string>
@@ -122,7 +122,6 @@
     <string name="clear_rating_values">Vider les valeurs</string>
     <string name="confirm_template_changes_title">Enregistrer les modifications du modèle ?</string>
     <string name="confirm_template_changes_message">Voulez-vous enregistrer les modifications de ce modèle ?</string>
-    <string name="card_menu">Menu de la fiche</string>
     <string name="action_edit_card">Modifier la fiche</string>
     <string name="action_delete_card">Supprimer la fiche</string>
     <string name="delete_card_message">Supprimer définitivement %1$s et toutes ses valeurs, y compris celles des champs archivés ? Cette action est irréversible.</string>
@@ -188,4 +187,25 @@
     <string name="action_remove_period">Retirer</string>
     <string name="action_remove_date">Retirer</string>
     <string name="period_invalid">Sélectionnez les deux dates ; la fin ne doit pas précéder le début.</string>
+    <string name="action_ignore">Ignorer</string>
+    <string name="restore_field_title">Restaurer le champ archivé ?</string>
+    <string name="restore_collection_choice">Choisissez une collection à restaurer avec son modèle et ses fiches. La restauration abandonne le brouillon actuel. Ignorez pour créer une nouvelle collection.</string>
+    <string name="restore_field_choice">Choisissez un champ archivé à restaurer avec son type et ses valeurs, ou ignorez pour conserver le nouveau champ distinct.</string>
+    <string name="restored_field_pending">Le champ archivé sera restauré à la confirmation du modèle.</string>
+    <string name="duplicate_fields_title">Champs en double</string>
+    <string name="duplicate_fields_message">Ces champs portent le même nom. Conservez-les tous ou retirez un champ indésirable. Chaque champ possède sa propre identité et ses valeurs.</string>
+    <string name="duplicate_field_item">%1$d. %2$s — %3$s</string>
+    <string name="action_keep_fields">Tout conserver</string>
+    <string name="action_reset_browsing">Réinitialiser le tri et les filtres</string>
+    <string name="sort_value_count_labeled">Avec une valeur : %1$d / %2$d fiches</string>
+    <string name="filter_result_count">Résultats : %1$d / %2$d fiches</string>
+    <string name="duplicate_collection_title">Nom de collection en double</string>
+    <string name="duplicate_collection_confirmation">Ce nom est déjà utilisé. Les collections resteront distinctes.</string>
+    <string name="duplicate_archived_count">Archivée · %1$s</string>
+    <string name="action_create_anyway">Créer quand même</string>
+    <string name="duplicate_card_title">Valeur principale en double</string>
+    <string name="duplicate_card_count">Autres fiches avec cette valeur : %1$d</string>
+    <string name="confirm_card_changes_title">Enregistrer les modifications de la fiche ?</string>
+    <string name="confirm_card_changes_message">Voulez-vous enregistrer les modifications de cette fiche ?</string>
+    <string name="collection_name_archived_duplicate">Ce nom est utilisé dans les archives. Les collections archivées le resteront.</string>
 </resources>

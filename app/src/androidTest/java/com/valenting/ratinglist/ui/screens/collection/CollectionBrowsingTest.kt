@@ -4,6 +4,8 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.*
 import androidx.compose.ui.test.*
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.valenting.ratinglist.data.local.*
@@ -95,17 +97,33 @@ class CollectionBrowsingTest {
         compose.onNodeWithTag("sortField-year").performClick()
         compose.onNodeWithTag("sortOptions").assertDoesNotExist()
         compose.runOnIdle { assertEquals(Triple("year", true, null), savedSort) }
-        compose.onNodeWithTag("preview-none").assertDoesNotExist()
-        compose.onNodeWithTag("sortDirection").assertTextEquals("↑")
-        compose.onNodeWithText("Release: 2024").assertExists()
+        compose.onNodeWithTag("preview-none").assertExists()
+        compose.onNodeWithTag("sortValueCount").assertTextEquals("2 / 3 cards")
+        assertBefore("alpha", "none")
+        assertDirection(descending = true)
+        compose.onNodeWithTag("sortPreview-ete", useUnmergedTree = true).assertTextEquals("2024")
+        compose.onNodeWithText("Release: 2024").assertDoesNotExist()
         compose.onNodeWithText("S").assertExists()
         assertBefore("ete", "alpha")
         compose.onNodeWithTag("sortDirection").performClick()
         compose.onNodeWithTag("sortOptions").assertDoesNotExist()
         compose.runOnIdle { assertEquals(Triple("year", false, null), savedSort) }
-        compose.onNodeWithTag("sortDirection").assertTextEquals("↓")
+        assertDirection(descending = false)
         assertBefore("alpha", "ete")
-        compose.onNodeWithTag("preview-none").assertDoesNotExist()
+        assertBefore("ete", "none")
+        compose.onNodeWithTag("sortValueCount").assertTextEquals("2 / 3 cards")
+        compose.onNodeWithTag("preview-none").assertExists()
+    }
+
+    private fun assertDirection(descending: Boolean): SemanticsNodeInteraction {
+        val direction = compose.onNodeWithTag("sortDirection")
+        direction.assertContentDescriptionEquals(if (descending)
+            "Sort order: descending. Reverse order" else "Sort order: ascending. Reverse order")
+        val expected = if (descending) "sortArrowUp" else "sortArrowDown"
+        val other = if (descending) "sortArrowDown" else "sortArrowUp"
+        compose.onNodeWithTag(expected, useUnmergedTree = true).assertExists()
+        compose.onNodeWithTag(other, useUnmergedTree = true).assertDoesNotExist()
+        return direction
     }
 
     private fun assertBefore(firstId: String, secondId: String) {
@@ -122,33 +140,33 @@ class CollectionBrowsingTest {
 
     @Test fun defaultAndReverseModesFollowEveryFieldSelection() {
         openBrowser()
-        compose.onNodeWithTag("sortDirection").assertTextEquals("↓")
+        assertDirection(descending = false)
         selectField("number")
         compose.runOnIdle { assertEquals(Triple("number", true, null), savedSort) }
-        compose.onNodeWithTag("sortDirection").assertTextEquals("↑")
+        assertDirection(descending = true)
         assertBefore("ete", "alpha")
         selectField("rating")
         compose.runOnIdle { assertEquals(Triple("rating", false, null), savedSort) }
-        compose.onNodeWithTag("sortDirection").assertTextEquals("↑")
+        assertDirection(descending = true)
         assertBefore("ete", "alpha")
         compose.onNodeWithTag("sortDirection").performClick()
         compose.runOnIdle { assertEquals(Triple("rating", true, null), savedSort) }
-        compose.onNodeWithTag("sortDirection").assertTextEquals("↓")
+        assertDirection(descending = false)
         assertBefore("alpha", "ete")
         selectField("title")
         compose.runOnIdle { assertEquals(Triple("title", true, null), savedSort) }
-        compose.onNodeWithTag("sortDirection").assertTextEquals("↑")
+        assertDirection(descending = true)
         assertBefore("ete", "alpha")
         compose.onNodeWithTag("preview-none").assertExists()
         selectField("number")
         compose.runOnIdle { assertEquals(Triple("number", false, null), savedSort) }
-        compose.onNodeWithTag("sortDirection").assertTextEquals("↓")
+        assertDirection(descending = false)
         assertBefore("alpha", "ete")
         compose.onNodeWithTag("sortDirection").performClick()
         compose.runOnIdle { assertEquals(Triple("number", true, null), savedSort) }
         selectField("title")
         compose.runOnIdle { assertEquals(Triple("title", false, null), savedSort) }
-        compose.onNodeWithTag("sortDirection").assertTextEquals("↓")
+        assertDirection(descending = false)
         assertBefore("alpha", "ete")
     }
 
@@ -168,13 +186,19 @@ class CollectionBrowsingTest {
         assertEquals(directionHeight, randomHeight, 1f)
         assertEquals((directionBounds.top.value + directionBounds.bottom.value) / 2,
             (randomBounds.top.value + randomBounds.bottom.value) / 2, 1f)
+        val reset = compose.onNodeWithTag("resetBrowsing")
+        val resetBounds = reset.getUnclippedBoundsInRoot()
+        assertEquals(randomWidth, resetBounds.right.value - resetBounds.left.value, 1f)
+        assertEquals(randomHeight, resetBounds.bottom.value - resetBounds.top.value, 1f)
+        assertTrue(resetBounds.left.value >= randomBounds.right.value)
+        reset.assertContentDescriptionEquals("Reset sorting and filters")
         random.assertContentDescriptionEquals("Random")
-        direction.assertTextEquals("↓").assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Reverse order"))
+        assertDirection(descending = false).assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Reverse order"))
         selectField("title")
-        direction.assertTextEquals("↑").assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Reverse order"))
+        assertDirection(descending = true).assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Reverse order"))
         compose.runOnIdle { assertEquals(Triple("title", true, null), savedSort) }
         direction.performClick()
-        direction.assertTextEquals("↓").assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Default order"))
+        assertDirection(descending = false).assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Default order"))
     }
 
     @Test fun sortSaveKeepsControlsVisuallyEnabledWithoutOverlappingWrites() {
@@ -200,7 +224,7 @@ class CollectionBrowsingTest {
             // Inspect an actual intermediate composition while the write is suspended.
             controls.forEach { it.assertIsEnabled() }
             assertEquals(before, controls.map { it.getUnclippedBoundsInRoot() })
-            direction.assertTextEquals("↓")
+            assertDirection(descending = false)
             assertBefore("alpha", "ete")
             // Keep the existing safety guard without temporarily greying out buttons.
             direction.performClick()
@@ -222,7 +246,7 @@ class CollectionBrowsingTest {
         }
         compose.waitForIdle()
         compose.runOnIdle { assertEquals(Triple("title", true, null), savedSort) }
-        direction.assertTextEquals("↑")
+        assertDirection(descending = true)
         assertBefore("ete", "alpha")
         controls.forEach { it.assertIsEnabled() }
         // The guard is released after persistence and actions work normally again.
@@ -234,6 +258,217 @@ class CollectionBrowsingTest {
             assertEquals(1, backRequests)
             assertEquals(1, addRequests)
         }
+    }
+
+    @Test fun renamingToDuplicateRequiresConfirmationAndListsExistingCounts() {
+        var renamed: String? = null
+        var renameRequests = 0
+        compose.setContent {
+            RatingListTheme(darkTheme = false) {
+                RatingListLanguage(AppLanguage.ENGLISH) {
+                    RenameCollectionDialog("current", "Series", listOf(
+                        CollectionSummary("current", "Series", "series", false, 1),
+                        CollectionSummary("same-active", "Series", "series", false, 2),
+                        CollectionSummary("same-archived", "Series", "series", true, 3),
+                        CollectionSummary("existing", "Films", "films", false, 8),
+                        CollectionSummary("old-films", "Films", "films", true, 6)),
+                        onClose = {}, onRename = { renameRequests++; renamed = it }, onRenamed = {})
+                }
+            }
+        }
+        val name = compose.onNodeWithTag("renameCollectionName")
+        compose.waitUntil(timeoutMillis = 5_000) {
+            compose.onAllNodes(hasTestTag("renameCollectionName") and isFocused()).fetchSemanticsNodes().size == 1
+        }
+        compose.onNodeWithText("This collection name is already in use.").assertDoesNotExist()
+        compose.onNodeWithText("This name is used in the collection archives.", substring = true).assertDoesNotExist()
+        name.performTextReplacement("Films")
+        compose.onNodeWithText("This collection name is already in use.").assertExists()
+        compose.onNodeWithText("This name is used in the collection archives.", substring = true).assertExists()
+        compose.onNodeWithTag("confirmRename").performClick()
+        compose.onNodeWithText("Duplicate collection name").assertExists()
+        compose.onNodeWithText("8 cards").assertExists()
+        compose.onNodeWithTag("duplicateCollectionList").performScrollToKey("old-films")
+        compose.onNodeWithText("Archived · 6 cards").assertExists()
+        compose.onNodeWithText("Restore collection?").assertDoesNotExist()
+        compose.runOnIdle { assertEquals(0, renameRequests) }
+        compose.onNodeWithText("Keep editing").performClick()
+        compose.runOnIdle { assertEquals(0, renameRequests) }
+        compose.onNodeWithTag("confirmRename").performClick()
+        compose.onNodeWithTag("confirmDuplicateRename").performClick()
+        compose.runOnIdle { assertEquals(1, renameRequests); assertEquals("Films", renamed) }
+    }
+
+    @Test fun renamingToArchivedOnlyNameWarnsWithoutOfferingRestore() {
+        var renamed: String? = null
+        var renameRequests = 0
+        compose.setContent {
+            RatingListTheme(darkTheme = false) {
+                RatingListLanguage(AppLanguage.ENGLISH) {
+                    RenameCollectionDialog("current", "Series", listOf(
+                        CollectionSummary("current", "Series", "series", false, 1),
+                        CollectionSummary("old-anime", "Anime", "anime", true, 6)),
+                        onClose = {}, onRename = { renameRequests++; renamed = it }, onRenamed = {})
+                }
+            }
+        }
+        val name = compose.onNodeWithTag("renameCollectionName")
+        compose.waitUntil(timeoutMillis = 5_000) {
+            compose.onAllNodes(hasTestTag("renameCollectionName") and isFocused()).fetchSemanticsNodes().size == 1
+        }
+        name.performTextReplacement("Anime")
+        compose.onNodeWithText("This name is used in the collection archives.", substring = true).assertExists()
+        compose.onNodeWithText("This name is also used in the collection archives.", substring = true).assertDoesNotExist()
+        compose.onNodeWithTag("confirmRename").performClick()
+        compose.onNodeWithText("Duplicate collection name").assertExists()
+        compose.onNodeWithText("Archived · 6 cards").assertExists()
+        compose.onNodeWithText("Restore collection?").assertDoesNotExist()
+        compose.runOnIdle { assertEquals(0, renameRequests) }
+        compose.onNodeWithTag("confirmDuplicateRename").performClick()
+        compose.runOnIdle { assertEquals(1, renameRequests); assertEquals("Anime", renamed) }
+    }
+
+    @Test fun resetRestoresPrimaryDefaultAndClearsSearchAndStatus() {
+        openBrowser()
+        compose.onNodeWithTag("resetBrowsing").assertIsNotEnabled()
+        compose.onNodeWithTag("sortValueCount").assertDoesNotExist()
+        compose.onNodeWithTag("sortCards").performClick()
+        compose.onNodeWithTag("sortOptions").performScrollToNode(hasTestTag("sortStatus-status-ONGOING"))
+        compose.onNodeWithTag("sortStatus-status-ONGOING").performClick()
+        compose.onNodeWithTag("sortDirection").performClick()
+        compose.onNodeWithTag("toggleSearch").performClick()
+        compose.onNodeWithTag("searchCards").performTextInput("ETE")
+        compose.onNodeWithTag("sortValueCount").assertTextEquals("With a value: 2 / 3 cards")
+        compose.onNodeWithTag("searchCount").assertTextEquals("Matches: 1 / 3 cards")
+        compose.onNodeWithTag("resetBrowsing").assertIsEnabled().performClick()
+        compose.runOnIdle { assertEquals(Triple("title", false, null), savedSort) }
+        compose.onNodeWithTag("searchCards").assertDoesNotExist()
+        compose.onNodeWithTag("searchCount").assertDoesNotExist()
+        compose.onNodeWithTag("sortValueCount").assertDoesNotExist()
+        assertDirection(descending = false)
+        compose.onNodeWithTag("resetBrowsing").assertIsNotEnabled()
+        assertBefore("alpha", "ete")
+        compose.onNodeWithTag("preview-none").assertExists()
+    }
+
+    @Test fun resetClearsSearchWithoutWritingUnchangedSorting() {
+        openBrowser()
+        compose.onNodeWithTag("toggleSearch").performClick()
+        compose.onNodeWithTag("searchCards").performTextInput("not found")
+        compose.onNodeWithTag("resetBrowsing").performClick()
+        compose.onNodeWithTag("searchCards").assertDoesNotExist()
+        compose.onNodeWithTag("resetBrowsing").assertIsNotEnabled()
+        compose.onNodeWithTag("preview-none").assertExists()
+        compose.runOnIdle { assertEquals(0, sortRequests) }
+    }
+
+    @Test fun emptySearchStaysOpenWhileFocusedButCollapsesOnFocusLoss() {
+        openBrowser()
+        val toggle = compose.onNodeWithTag("toggleSearch")
+        val search = compose.onNodeWithTag("searchCards")
+        val reset = compose.onNodeWithTag("resetBrowsing")
+        val sort = compose.onNodeWithTag("sortCards")
+        toggle.performClick()
+        search.assertIsFocused()
+        reset.assertIsNotEnabled()
+        // Opening the sort dialog explicitly clears focus.
+        sort.performClick()
+        search.assertDoesNotExist()
+        compose.onNodeWithTag("sortOptions").assertExists()
+        compose.onNodeWithText("Cancel").performClick()
+        toggle.performClick()
+        search.assertIsFocused().performTextInput("ETE")
+        reset.assertIsEnabled()
+        sort.performClick()
+        // A nonempty query is not lost when focus is dismissed.
+        search.assertExists()
+        compose.onNodeWithText("Cancel").performClick()
+        compose.onNodeWithTag("preview-ete").assertExists()
+        compose.onNodeWithTag("preview-alpha").assertDoesNotExist()
+        search.performClick().performTextReplacement("")
+        search.assertIsFocused()
+        reset.assertIsNotEnabled()
+        search.performTextInput("   ")
+        reset.assertIsNotEnabled()
+        sort.performClick()
+        search.assertDoesNotExist()
+        compose.onNodeWithText("Cancel").performClick()
+        toggle.performClick()
+        search.assertIsFocused()
+        reset.assertIsNotEnabled()
+        compose.onNodeWithTag("searchCount").assertDoesNotExist()
+        // A real tap away from the input also clears focus, without opening a dialog.
+        compose.onNodeWithText("Films", substring = false).performTouchInput { click() }
+        search.assertDoesNotExist()
+        reset.assertIsNotEnabled()
+    }
+
+    @Test fun emptySearchDoesNotEnableResetButOtherSortOverridesStillDo() {
+        openBrowser()
+        selectField("year")
+        compose.onNodeWithTag("toggleSearch").performClick()
+        compose.onNodeWithTag("searchCards").assertIsFocused()
+        compose.onNodeWithTag("resetBrowsing").assertIsEnabled().performClick()
+        compose.onNodeWithTag("searchCards").assertDoesNotExist()
+        compose.onNodeWithTag("resetBrowsing").assertIsNotEnabled()
+        compose.runOnIdle { assertEquals(Triple("title", false, null), savedSort) }
+    }
+
+    private val completeNote = "First line of the note.\nSecond line with more details.\nLast line of the note."
+
+    private fun withSortableNote(secondary: Boolean = false, note: String = completeNote): CollectionSnapshot = initial.copy(
+        collection = if (secondary) initial.collection.copy(secondaryFieldId = "review") else initial.collection,
+        fields = initial.fields.map { if (it.id == "review") it.copy(sortable = true) else it },
+        values = initial.values + FieldValueEntity("ete", "review", "films", textValue = note))
+
+    private fun assertCompleteNote(tag: String, expected: String = completeNote, mustWrap: Boolean = false) {
+        val note = compose.onNodeWithTag(tag, useUnmergedTree = true)
+        note.assertTextEquals(expected)
+        // Semantics text alone would pass even with visual ellipsis. Inspect the
+        // actual Compose text layout to prove every line has been laid out.
+        val layouts = mutableListOf<TextLayoutResult>()
+        note.performSemanticsAction(SemanticsActions.GetTextLayoutResult) { action ->
+            assertTrue(action(layouts))
+        }
+        assertEquals(1, layouts.size)
+        val layout = layouts.single()
+        val explicitLines = expected.count { it == '\n' } + 1
+        val diagnostic = "$tag: lines=${layout.lineCount}, size=${layout.size}, " +
+            "paragraph=${layout.multiParagraph.width}x${layout.multiParagraph.height}, " +
+            "horizontalOverflow=${layout.didOverflowWidth}, verticalOverflow=${layout.didOverflowHeight}"
+        assertTrue(diagnostic, layout.lineCount >= explicitLines)
+        if (mustWrap) assertTrue(diagnostic, layout.lineCount > explicitLines)
+        assertFalse(diagnostic, layout.hasVisualOverflow)
+        for (line in 0 until layout.lineCount) {
+            assertFalse("$diagnostic, ellipsized line=$line", layout.isLineEllipsized(line))
+        }
+        assertEquals(diagnostic, expected.length, layout.getLineEnd(layout.lineCount - 1))
+        assertEquals(diagnostic, expected.length, layout.getLineEnd(layout.lineCount - 1, visibleEnd = true))
+    }
+
+    @Test fun sortingByNotepadShowsCompleteMultilineValueWithoutFieldName() {
+        openBrowser(withSortableNote())
+        selectField("review")
+        assertCompleteNote("sortPreview-ete")
+        compose.onNodeWithText("Review: $completeNote").assertDoesNotExist()
+        compose.onNodeWithText("S").assertExists()
+        compose.onNodeWithTag("secondaryNotePreview-ete", useUnmergedTree = true).assertDoesNotExist()
+    }
+
+    @Test fun sortingByNotepadWrapsLongLinesWithoutTruncation() {
+        val note = "First line.\n" + "A long sentence with many words. ".repeat(12) + "End of second line.\nFinal line."
+        openBrowser(withSortableNote(note = note))
+        selectField("review")
+        assertCompleteNote("sortPreview-ete", expected = note, mustWrap = true)
+        compose.onNodeWithText("Review: $note").assertDoesNotExist()
+    }
+
+    @Test fun sortingBySecondaryNotepadShowsCompleteValueWithoutDuplication() {
+        openBrowser(withSortableNote(secondary = true))
+        selectField("review")
+        assertCompleteNote("secondaryNotePreview-ete")
+        compose.onNodeWithTag("sortPreview-ete", useUnmergedTree = true).assertDoesNotExist()
+        compose.onNodeWithText("Review: $completeNote").assertDoesNotExist()
     }
 
     @Test fun statusFilterAndClosingSearchRestoreTheExpectedSet() {

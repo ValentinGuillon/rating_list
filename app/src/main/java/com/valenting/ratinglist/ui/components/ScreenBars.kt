@@ -9,13 +9,14 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.valenting.ratinglist.R
 import com.valenting.ratinglist.ui.theme.RatingListTokens
 
 @Composable
 fun ScreenTopBar(title: String = "", onBack: () -> Unit, backEnabled: Boolean = true,
-                 action: @Composable (() -> Unit)? = null) {
+                 actionWidth: Dp = 48.dp, action: @Composable (() -> Unit)? = null) {
     val colors = RatingListTokens.colors
     Surface(color = colors.bar, contentColor = colors.text) {
         Row(Modifier.fillMaxWidth().statusBarsPadding().height(64.dp).padding(horizontal = 16.dp),
@@ -25,7 +26,7 @@ fun ScreenTopBar(title: String = "", onBack: () -> Unit, backEnabled: Boolean = 
             }
             Text(title, modifier = Modifier.weight(1f).padding(horizontal = 4.dp), textAlign = TextAlign.Center,
                 style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) { action?.invoke() }
+            Box(Modifier.width(actionWidth).height(48.dp), contentAlignment = Alignment.Center) { action?.invoke() }
         }
     }
 }

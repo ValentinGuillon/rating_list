@@ -38,7 +38,7 @@ class CollectionOrderMigrationTest {
                 old.version = 1
             }
             val db = Room.databaseBuilder(context, RatingListDatabase::class.java, name)
-                .addMigrations(RatingListDatabase.MIGRATION_1_2, RatingListDatabase.MIGRATION_2_3, RatingListDatabase.MIGRATION_3_4, RatingListDatabase.MIGRATION_4_5, RatingListDatabase.MIGRATION_5_6).build()
+                .addMigrations(RatingListDatabase.MIGRATION_1_2, RatingListDatabase.MIGRATION_2_3, RatingListDatabase.MIGRATION_3_4, RatingListDatabase.MIGRATION_4_5, RatingListDatabase.MIGRATION_5_6, RatingListDatabase.MIGRATION_6_7).build()
             try {
                 val repo = CollectionRepository(db)
                 assertEquals(listOf("first", "second"), repo.collections.first().map { it.id })
@@ -75,7 +75,7 @@ class CollectionOrderMigrationTest {
                 old.version = 2
             }
             fun open() = Room.databaseBuilder(context, RatingListDatabase::class.java, name)
-                .addMigrations(RatingListDatabase.MIGRATION_1_2, RatingListDatabase.MIGRATION_2_3, RatingListDatabase.MIGRATION_3_4, RatingListDatabase.MIGRATION_4_5, RatingListDatabase.MIGRATION_5_6).build()
+                .addMigrations(RatingListDatabase.MIGRATION_1_2, RatingListDatabase.MIGRATION_2_3, RatingListDatabase.MIGRATION_3_4, RatingListDatabase.MIGRATION_4_5, RatingListDatabase.MIGRATION_5_6, RatingListDatabase.MIGRATION_6_7).build()
             val db = open()
             try {
                 val repo = CollectionRepository(db)
@@ -119,7 +119,7 @@ class CollectionOrderMigrationTest {
                 old.execSQL("INSERT INTO field_values (cardId, fieldId, collectionId, firstYear, latestYear) VALUES ('card', 'p', 'first', 2001, 2024)")
                 old.version = 3
             }
-            val db = Room.databaseBuilder(context, RatingListDatabase::class.java, name).addMigrations(RatingListDatabase.MIGRATION_3_4, RatingListDatabase.MIGRATION_4_5, RatingListDatabase.MIGRATION_5_6).build()
+            val db = Room.databaseBuilder(context, RatingListDatabase::class.java, name).addMigrations(RatingListDatabase.MIGRATION_3_4, RatingListDatabase.MIGRATION_4_5, RatingListDatabase.MIGRATION_5_6, RatingListDatabase.MIGRATION_6_7).build()
             try {
                 val repo = CollectionRepository(db)
                 val s = repo.snapshot("first")!!
@@ -166,7 +166,7 @@ class CollectionOrderMigrationTest {
                 old.execSQL("INSERT INTO field_values (cardId, fieldId, collectionId, textValue) VALUES ('card', 'd', 'first', '2024-02-29')")
                 old.version = 4
             }
-            val db = Room.databaseBuilder(context, RatingListDatabase::class.java, name).addMigrations(RatingListDatabase.MIGRATION_4_5, RatingListDatabase.MIGRATION_5_6).build()
+            val db = Room.databaseBuilder(context, RatingListDatabase::class.java, name).addMigrations(RatingListDatabase.MIGRATION_4_5, RatingListDatabase.MIGRATION_5_6, RatingListDatabase.MIGRATION_6_7).build()
             try {
                 val repo = CollectionRepository(db)
                 val saved = repo.snapshot("first")!!
@@ -210,7 +210,7 @@ class CollectionOrderMigrationTest {
                 old.execSQL("INSERT INTO field_values (cardId, fieldId, collectionId, textValue) VALUES ('card', 'ps', 'first', '2001:2004,2024-02-29:2025-03')")
                 old.version = 5
             }
-            val db = Room.databaseBuilder(context, RatingListDatabase::class.java, name).addMigrations(RatingListDatabase.MIGRATION_5_6).build()
+            val db = Room.databaseBuilder(context, RatingListDatabase::class.java, name).addMigrations(RatingListDatabase.MIGRATION_5_6, RatingListDatabase.MIGRATION_6_7).build()
             try {
                 val repo = CollectionRepository(db)
                 val saved = repo.snapshot("first")!!
@@ -224,6 +224,52 @@ class CollectionOrderMigrationTest {
                 repo.setFieldArchived("first", "ps", false)
                 assertEquals("2001:2004,2024-02-29:2025-03", repo.snapshot("first")!!.cardDraft("card")["ps"])
                 assertEquals(listOf("card"), saved.browseCards("").map { it.id })
+            } finally { db.close() }
+        } finally { context.deleteDatabase(name) }
+    }
+
+    @Test fun versionSixMigrationAllowsDuplicateNamesWithoutMergingOrLosingRows() = runBlocking {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val name = "duplicate-name-migration-${UUID.randomUUID()}.db"
+        val file = context.getDatabasePath(name)
+        file.parentFile?.mkdirs()
+        try {
+            SQLiteDatabase.openOrCreateDatabase(file, null).use { old ->
+                legacySchema.forEach { old.execSQL(it) }
+                old.execSQL("ALTER TABLE collections ADD COLUMN creationOrder INTEGER NOT NULL DEFAULT 0")
+                old.execSQL("ALTER TABLE collections ADD COLUMN sortStatus TEXT")
+                old.execSQL("INSERT INTO collections VALUES ('first', 'Shows', 'shows', 1, 'title', 0, 'rating', 42, NULL)")
+                old.execSQL("INSERT INTO fields VALUES ('title', 'first', 'Title', 'title', 'TEXT', 0, 1, 1, 0)")
+                old.execSQL("INSERT INTO fields VALUES ('rating', 'first', 'Rating', 'rating', 'RATING', 1, 1, 0, 0)")
+                old.execSQL("INSERT INTO fields VALUES ('note', 'first', 'Note', 'note', 'LONG_TEXT', 2, 0, 0, 1)")
+                old.execSQL("INSERT INTO cards VALUES ('card', 'first', 'Show', 'show')")
+                old.execSQL("INSERT INTO rating_options VALUES ('a', 'rating', 'A', 'a', 0)")
+                old.execSQL("INSERT INTO field_values (cardId, fieldId, collectionId, ratingOptionId) VALUES ('card', 'rating', 'first', 'a')")
+                old.execSQL("INSERT INTO field_values (cardId, fieldId, collectionId, textValue) VALUES ('card', 'note', 'first', 'original')")
+                old.version = 6
+            }
+            val db = Room.databaseBuilder(context, RatingListDatabase::class.java, name)
+                .addMigrations(RatingListDatabase.MIGRATION_6_7).build()
+            try {
+                val repo = CollectionRepository(db)
+                val before = repo.snapshot("first")!!
+                assertEquals(42L, before.collection.creationOrder)
+                assertTrue(before.collection.archived)
+                assertEquals("a", before.values.single { it.fieldId == "rating" }.ratingOptionId)
+                assertEquals("original", before.values.single { it.fieldId == "note" }.textValue)
+                val second = repo.createCollection("Shows", listOf(FieldDraft("Title", FieldType.TEXT, isPrimary = true), FieldDraft("Title", FieldType.TEXT)))
+                assertEquals(2, repo.snapshot(second)!!.fields.size)
+                repo.restoreArchivedCollection("first")
+                val duplicate = repo.createCard("first", "Show")
+                assertNotEquals("card", duplicate)
+                val after = repo.snapshot("first")!!
+                assertEquals(before.values.toSet(), after.values.toSet())
+                assertEquals(before.fields, after.fields)
+                assertEquals(before.ratingOptions, after.ratingOptions)
+                assertEquals(listOf("first", second), repo.collections.first().map { it.id })
+                assertEquals(2, after.cards.size)
+                repo.deleteCard(duplicate)
+                assertEquals(before.values.toSet(), repo.snapshot("first")!!.values.toSet())
             } finally { db.close() }
         } finally { context.deleteDatabase(name) }
     }

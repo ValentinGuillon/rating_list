@@ -1,5 +1,6 @@
 package com.valenting.ratinglist.ui.screens.collection
 
+import com.valenting.ratinglist.ui.components.DuplicateCollectionNotice
 import com.valenting.ratinglist.ui.components.RatingListDialogButton
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
@@ -12,9 +13,11 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import com.valenting.ratinglist.R
 import com.valenting.ratinglist.data.local.CollectionSummary
+import com.valenting.ratinglist.data.local.matchingCollectionNames
 import com.valenting.ratinglist.domain.nameKeyOrNull
 import com.valenting.ratinglist.ui.components.ClearFocusOnKeyboardDismiss
 import com.valenting.ratinglist.ui.components.TextInputRegions
@@ -31,6 +34,7 @@ internal fun RenameCollectionDialog(id: String, original: String, collections: L
     var focused by remember { mutableStateOf(false) }
     var checked by rememberSaveable { mutableStateOf(false) }
     var requested by rememberSaveable { mutableStateOf(false) }
+    var duplicateDialog by rememberSaveable { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     var failed by remember { mutableStateOf(false) }
     var leaving by remember { mutableStateOf(false) }
@@ -41,13 +45,17 @@ internal fun RenameCollectionDialog(id: String, original: String, collections: L
     val regions = remember { TextInputRegions() }
     val scope = rememberCoroutineScope()
     val key = nameKeyOrNull(name)
-    val duplicate = key != null && collections.any { it.id != id && it.nameKey == key }
+    val matches = collections.matchingCollectionNames(name, id, original)
+    val duplicate = matches.isNotEmpty()
     val missing = key == null && checked && !focused
     fun close() { if (!busy) { leaving = true; focus.clearFocus(); keyboard?.hide(); onClose() } }
-    fun confirm() {
-        if (busy || duplicate) return
+    fun confirm(confirmed: Boolean = false) {
+        if (busy) return
         if (key == null) { checked = true; focus.clearFocus(); keyboard?.hide(); return }
         if (name == original) { close(); return }
+        if (!confirmed && duplicate) {
+            duplicateDialog = true; focus.clearFocus(); keyboard?.hide(); return
+        }
         busy = true
         focus.clearFocus(); keyboard?.hide()
         scope.launch {
@@ -63,14 +71,25 @@ internal fun RenameCollectionDialog(id: String, original: String, collections: L
             ClearFocusOnKeyboardDismiss(enabled = !busy && !leaving, focusSessionKey = focused)
             OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth().focusRequester(requester)
                 .onFocusChanged { state -> if (focused && !state.isFocused) checked = true; focused = state.isFocused }
-                .textInputRegion(regions, "renameCollection"),
-                enabled = !busy, singleLine = true, isError = !busy && !leaving && (duplicate || missing),
-                placeholder = { Text(stringResource(R.string.collection_name)) })
-            if (!busy && !leaving && duplicate) Text(stringResource(R.string.collection_name_duplicate), color = colors.duplicate)
+                .textInputRegion(regions, "renameCollection").testTag("renameCollectionName"),
+                enabled = !busy, singleLine = true, isError = !busy && !leaving && missing,
+                placeholder = { Text(stringResource(R.string.collection_name)) },
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedBorderColor = if (duplicate) colors.duplicateWarning else colors.border,
+                    unfocusedBorderColor = if (duplicate) colors.duplicateWarning else colors.border))
+            if (!busy && !leaving && duplicate) Text(stringResource(R.string.collection_name_duplicate), color = colors.duplicateWarning)
+            if (!busy && !leaving && matches.any { it.archived }) Text(stringResource(R.string.collection_name_archived_duplicate),
+                color = colors.duplicateWarning, style = MaterialTheme.typography.bodySmall)
             if (!busy && !leaving && missing) Text(stringResource(R.string.collection_name_required), color = colors.duplicate)
             if (failed) Text(stringResource(R.string.save_error_message), color = colors.duplicate)
             LaunchedEffect(Unit) { if (!requested) { withFrameNanos { }; requester.requestFocus(); requested = true } }
-        } }, confirmButton = { RatingListDialogButton(enabled = !busy && !duplicate && !missing, onClick = ::confirm) {
+        } }, confirmButton = { RatingListDialogButton(enabled = !busy && !missing, modifier = Modifier.testTag("confirmRename"), onClick = { confirm() }) {
             Text(stringResource(if (busy) R.string.saving else R.string.action_confirm))
         } }, dismissButton = { RatingListDialogButton(enabled = !busy, onClick = ::close) { Text(stringResource(R.string.action_cancel)) } })
+    if (duplicateDialog) AlertDialog(onDismissRequest = { duplicateDialog = false },
+        title = { Text(stringResource(R.string.duplicate_collection_title), color = colors.duplicateWarning) },
+        text = { DuplicateCollectionNotice(matches) },
+        confirmButton = { RatingListDialogButton(onClick = { duplicateDialog = false; confirm(confirmed = true) },
+            modifier = Modifier.testTag("confirmDuplicateRename")) { Text(stringResource(R.string.action_confirm)) } },
+        dismissButton = { RatingListDialogButton(onClick = { duplicateDialog = false }) { Text(stringResource(R.string.action_keep_editing)) } })
 }

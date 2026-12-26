@@ -37,8 +37,8 @@ class PartialDateTest {
     @Test fun sortingUsesPrecisionAndEarliestDateThenPrimary() {
         fun card(name: String, raw: String) = BrowsableCard(name, name, CardValueDraft.parse(FieldType.DATE, raw))
         val cards = listOf(card("Zulu", "2000,2024"), card("Alpha", "2000,2025"), card("Month", "2000-04"), card("Full", "2000-04-05"), card("Missing", ""))
-        assertEquals(listOf("Alpha", "Zulu", "Month", "Full"), CardBrowsing.ordered(cards, "", false).map { it.primary })
-        assertEquals(listOf("Full", "Month", "Alpha", "Zulu"), CardBrowsing.ordered(cards, "", true).map { it.primary })
+        assertEquals(listOf("Alpha", "Zulu", "Month", "Full", "Missing"), CardBrowsing.ordered(cards, "", false).map { it.primary })
+        assertEquals(listOf("Full", "Month", "Alpha", "Zulu", "Missing"), CardBrowsing.ordered(cards, "", true).map { it.primary })
         val single = listOf(BrowsableCard("a", "A", FieldValue.Date(PartialDate(2024, 4))), BrowsableCard("b", "B", FieldValue.Date(PartialDate(2024, 3, 30))))
         assertEquals(listOf("B", "A"), CardBrowsing.ordered(single, "", false).map { it.primary })
     }

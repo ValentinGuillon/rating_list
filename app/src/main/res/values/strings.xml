@@ -58,7 +58,7 @@
     <string name="card_creation_pending">Card creation will be available in a later update.</string>
     <string name="archived_collections">Archived collections</string>
     <string name="archives_empty">No archived collections.</string>
-    <string name="archived_collection_match">This name belongs to an archived collection. Confirm to restore its original template and cards.</string>
+    <string name="archived_collection_match">A collection with this name is archived. Restore it or continue creating a new collection.</string>
     <string name="duplicate_name">This name is already in use.</string>
     <string name="field_default_name">Name</string>
     <string name="field_default_rating">Rating</string>
@@ -101,7 +101,7 @@
     <string name="collection_name_duplicate">This collection name is already in use.</string>
     <string name="primary_name_required">The primary field name is required.</string>
     <string name="field_name_required">Every field needs a name.</string>
-    <string name="field_names_duplicate">Field names must be unique.</string>
+    <string name="field_names_duplicate">Some fields have the same name.</string>
     <string name="template_invalid">Check the template before confirming.</string>
     <string name="restore_fields_message">Fields to restore:</string>
     <string name="remove_field_message">Field: %1$s. Cards with a value: %2$d. Archive to preserve these values, or delete permanently.</string>
@@ -110,7 +110,7 @@
     <string name="field_archives_empty">No archived fields available.</string>
     <string name="field_value_count">Cards using this field: %1$d</string>
     <string name="delete_field_message">Permanently delete %1$s and its values in %2$d cards when you confirm the template? This cannot be undone after saving.</string>
-    <string name="archived_field_match">Archived field: its type, values and rating scale will be restored.</string>
+    <string name="archived_field_match">A field with this name is archived. Restore it or create a separate field.</string>
     <string name="restored_scale_locked">The original rating scale will be restored. You can edit it after saving the template.</string>
     <string name="edit_rating_instructions">Highest to lowest. You can rename or move ratings; ratings used by cards cannot be removed.</string>
     <string name="rating_label">Rating label</string>
@@ -121,7 +121,6 @@
     <string name="clear_rating_values">Clear values</string>
     <string name="confirm_template_changes_title">Save template changes?</string>
     <string name="confirm_template_changes_message">Do you want to save the changes to this template?</string>
-    <string name="card_menu">Card menu</string>
     <string name="action_edit_card">Edit card</string>
     <string name="action_delete_card">Delete card</string>
     <string name="delete_card_message">Permanently delete %1$s and all its values, including archived field values? This cannot be undone.</string>
@@ -187,4 +186,25 @@
     <string name="action_remove_period">Remove</string>
     <string name="action_remove_date">Remove</string>
     <string name="period_invalid">Select both dates; the end must not be before the start.</string>
+    <string name="action_ignore">Ignore</string>
+    <string name="restore_field_title">Restore archived field?</string>
+    <string name="restore_collection_choice">Choose a collection to restore with its original template and cards. Restoring discards your current creation draft. Ignore to create a new collection instead.</string>
+    <string name="restore_field_choice">Choose an archived field to restore with its original type and values, or ignore to keep the new field separate.</string>
+    <string name="restored_field_pending">Archived field selected for restoration when the template is saved.</string>
+    <string name="duplicate_fields_title">Duplicate fields</string>
+    <string name="duplicate_fields_message">These fields share a name. Keep them all, or remove an unwanted field. Each field has its own identity and values.</string>
+    <string name="duplicate_field_item">%1$d. %2$s — %3$s</string>
+    <string name="action_keep_fields">Keep all</string>
+    <string name="action_reset_browsing">Reset sorting and filters</string>
+    <string name="sort_value_count_labeled">With a value: %1$d / %2$d cards</string>
+    <string name="filter_result_count">Matches: %1$d / %2$d cards</string>
+    <string name="duplicate_collection_title">Duplicate collection name</string>
+    <string name="duplicate_collection_confirmation">This name is already in use. The collections will remain separate.</string>
+    <string name="duplicate_archived_count">Archived · %1$s</string>
+    <string name="action_create_anyway">Create anyway</string>
+    <string name="duplicate_card_title">Duplicate primary value</string>
+    <string name="duplicate_card_count">Other cards with this value: %1$d</string>
+    <string name="confirm_card_changes_title">Save card changes?</string>
+    <string name="confirm_card_changes_message">Do you want to save the changes to this card?</string>
+    <string name="collection_name_archived_duplicate">This name is used in the collection archives. Archived collections will remain archived.</string>
 </resources>

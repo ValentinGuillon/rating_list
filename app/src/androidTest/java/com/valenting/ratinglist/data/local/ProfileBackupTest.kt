@@ -166,4 +166,26 @@ class ProfileBackupTest {
         assertNull(repo.snapshot(id))
         Unit
     }
+    @Test fun versionFiveRoundTripPreservesDuplicateNamesAndVersionFourStillReads() = runBlocking {
+        val id = repo.createCollection("Same", listOf(primary, FieldDraft("Review", FieldType.TEXT), FieldDraft("Other", FieldType.TEXT)))
+        val fields = repo.snapshot(id)!!.fields.filterNot { it.isPrimary }
+        repo.createCard(id, "Title", mapOf(fields[0].id to FieldValue.Text("First"), fields[1].id to FieldValue.Text("Second")))
+        val originalUnique = repo.exportProfile(preferences)
+        val v4 = org.json.JSONObject(ProfileBackupCodec.encode(originalUnique).toString(Charsets.UTF_8)).put("version", 4)
+        assertEquals(originalUnique, ProfileBackupCodec.decode(v4.toString().toByteArray()))
+        val snapshot = repo.snapshot(id)!!
+        val draft = snapshot.templateEditRules().initial(snapshot.collection.name, null)
+        repo.updateTemplate(snapshot, draft.replace(draft.fields.last().copy(name = "Review")))
+        repo.createCard(id, "title")
+        val archived = repo.createCollection("same", listOf(primary))
+        repo.setCollectionArchived(archived, true)
+        val before = repo.exportProfile(preferences)
+        val encoded = ProfileBackupCodec.encode(before)
+        assertEquals(5, org.json.JSONObject(encoded.toString(Charsets.UTF_8)).getInt("version"))
+        val decoded = ProfileBackupCodec.decode(encoded)
+        assertEquals(before, decoded)
+        repo.replaceProfile(decoded)
+        assertEquals(before.collections.map { it.copy(values = it.values.sortedBy { v -> v.fieldId }) },
+            repo.exportProfile(preferences).collections.map { it.copy(values = it.values.sortedBy { v -> v.fieldId }) })
+    }
 }

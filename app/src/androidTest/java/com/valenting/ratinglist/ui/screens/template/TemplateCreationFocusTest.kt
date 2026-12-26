@@ -36,6 +36,7 @@ import org.junit.runner.RunWith
 class TemplateCreationFocusTest {
     @get:Rule val compose = createComposeRule()
     private var saves = 0
+    private var restores = 0
     private var backs = 0
     private var savedId: String? = null
     private var savedDraft: TemplateCreationDraft? = null
@@ -57,6 +58,7 @@ class TemplateCreationFocusTest {
                                 CollectionRules.nameKey(draft.name), false, 0)
                             id
                         }, onRestore = { id ->
+                            restores++
                             collections = collections.map { if (it.id == id) it.copy(archived = false) else it }
                         }, onSaved = { savedId = it }, editing = editing)
                 }
@@ -322,31 +324,71 @@ class TemplateCreationFocusTest {
         compose.runOnIdle { assertEquals(0, saves) }
     }
 
-    @Test fun activeCollectionDuplicateIsVisibleWhileTypingAndClearsImmediately() {
-        openEditor(listOf(CollectionSummary("existing", "Anime", "anime", false, 0)))
+    @Test fun activeCollectionDuplicateIsInformationalAndCanSave() {
+        openEditor(listOf(CollectionSummary("existing", "Anime", "anime", false, 3),
+            CollectionSummary("other", "ANIME", "anime", false, 7)))
         val name = compose.onNodeWithTag("collectionName")
         name.performTextInput(" ANIME ")
         name.assertIsFocused()
-        compose.onNodeWithTag("templateValidation").assertTextEquals("This collection name is already in use.")
-        compose.onNodeWithText("Confirm").assertIsNotEnabled()
-        name.performTextReplacement("Series")
-        name.assertIsFocused()
+        compose.onNodeWithText("This collection name is already in use.").assertExists()
         compose.onNodeWithTag("templateValidation").assertDoesNotExist()
-        compose.onNodeWithText("Confirm").assertIsEnabled()
+        compose.onNodeWithTag("templateConfirm").assertIsEnabled()
+        name.performTextReplacement("Series")
+        compose.onNodeWithText("This collection name is already in use.").assertDoesNotExist()
+        name.performTextReplacement("Anime")
+        compose.onNodeWithText("This collection name is already in use.").assertExists()
+        compose.onNodeWithTag("templateConfirm").clickWhenStable()
+        compose.onNodeWithText("Duplicate collection name").assertExists()
+        compose.onNodeWithTag("duplicateCollection-existing").assertExists()
+        compose.onNodeWithText("3 cards").assertExists()
+        compose.onNodeWithText("7 cards").assertExists()
+        compose.runOnIdle { assertEquals(0, saves) }
+        compose.onNodeWithText("Keep editing").clickWhenStable()
+        compose.runOnIdle { assertEquals(0, saves) }
+        compose.onNodeWithTag("templateConfirm").clickWhenStable()
+        compose.onNodeWithTag("confirmDuplicateCollection").clickWhenStable()
+        compose.runOnIdle { assertEquals(1, saves); assertEquals("Anime", savedDraft?.name) }
     }
 
-    @Test fun fieldDuplicateIsVisibleWhileTypingAndClearsImmediately() {
+    @Test fun duplicateFieldsWarnOnlyAtConfirmationAndCanBeKept() {
         openEditor()
         compose.onNodeWithTag("collectionName").performTextInput("Anime")
         val name = addFieldAndWaitForFocus()
-        name.performTextInput(" NAME ")
+        name.performTextInput("Name")
         name.assertIsFocused()
-        compose.onNodeWithTag("templateValidation").assertTextEquals("Field names must be unique.")
-        compose.onNodeWithText("Confirm").assertIsNotEnabled()
-        name.performTextReplacement("Episodes")
-        name.assertIsFocused()
+        compose.onNodeWithText("Duplicate fields").assertDoesNotExist()
         compose.onNodeWithTag("templateValidation").assertDoesNotExist()
-        compose.onNodeWithText("Confirm").assertIsEnabled()
+        compose.onNodeWithTag("templateConfirm").assertIsEnabled().clickWhenStable()
+        compose.onNodeWithText("Duplicate fields").assertExists()
+        compose.onNodeWithText("1. Name — Text").assertExists()
+        compose.onNodeWithText("3. Name — Text").assertExists()
+        compose.runOnIdle { assertEquals(0, saves) }
+        compose.onNodeWithTag("keepDuplicateFields").clickWhenStable()
+        compose.runOnIdle {
+            assertEquals(1, saves)
+            val duplicate = requireNotNull(savedDraft).fields.filter { it.name == "Name" }
+            assertEquals(2, duplicate.size)
+            assertEquals(2, duplicate.map { it.id }.distinct().size)
+            assertEquals(listOf(FieldType.TEXT, FieldType.TEXT), duplicate.map { it.type })
+        }
+    }
+
+    @Test fun duplicateDialogCanRemoveAnUnwantedNewField() {
+        openEditor()
+        compose.onNodeWithTag("collectionName").performTextInput("Anime")
+        val name = addFieldAndWaitForFocus()
+        val id = name.fetchSemanticsNode().config[SemanticsProperties.TestTag].removePrefix("fieldName-")
+        name.performTextInput("Name")
+        compose.onNodeWithTag("templateConfirm").clickWhenStable()
+        compose.onNodeWithTag("duplicateFieldList").performScrollToKey(id)
+        compose.onNodeWithTag("removeDuplicate-$id").clickWhenStable()
+        compose.onNodeWithText("Duplicate fields").assertDoesNotExist()
+        compose.runOnIdle { assertEquals(0, saves) }
+        compose.onNodeWithTag("templateConfirm").clickWhenStable()
+        compose.runOnIdle {
+            assertEquals(1, saves)
+            assertEquals(listOf("Name", "Rating"), savedDraft!!.fields.map { it.name })
+        }
     }
 
     @Test fun successfulSaveDoesNotRevealTheNewCollectionsOwnNameAsADuplicate() {
@@ -356,7 +398,7 @@ class TemplateCreationFocusTest {
         compose.waitUntil(timeoutMillis = 5_000) { compose.runOnIdle { savedId != null } }
         compose.runOnIdle { assertEquals(1, saves); assertEquals("new-collection", savedId) }
         // Keep the departing editor mounted, as navigation does during an animation.
-        compose.onNodeWithText("This name is already in use.").assertDoesNotExist()
+        compose.onNodeWithText("This collection name is already in use.").assertDoesNotExist()
         compose.onNodeWithTag("templateValidation").assertDoesNotExist()
     }
 
@@ -387,16 +429,44 @@ class TemplateCreationFocusTest {
         compose.onNodeWithText("Enter a collection name.").assertDoesNotExist()
     }
 
-    @Test fun archivedMatchRemainsRecoverableWhileFocused() {
+    @Test fun archivedMatchOffersExplicitRestoreOnBlur() {
         openEditor(listOf(CollectionSummary("archived", "Anime", "anime", true, 0)))
         compose.onNodeWithTag("collectionName").performTextInput("anime")
         compose.onNodeWithTag("collectionName").assertIsFocused()
-        compose.onNodeWithText("This name belongs to an archived collection. Confirm to restore its original template and cards.").assertExists()
-        compose.onNodeWithText("Confirm").assertIsEnabled()
-        compose.onNodeWithText("Confirm").clickWhenStable()
-        compose.onNodeWithText("Restore").clickWhenStable()
+        compose.onNodeWithText("A collection with this name is archived. Restore it or continue creating a new collection.").assertExists()
+        compose.onNodeWithText("Restore collection?").assertDoesNotExist()
+        val list = compose.onNodeWithTag("templateFields")
+        awaitStableTapTarget(list)
+        list.performTouchInput { click(Offset(2f, center.y)) }
+        compose.onNodeWithText("Restore collection?").assertExists()
+        compose.runOnIdle { assertEquals(null, savedId); assertEquals(0, saves) }
+        compose.onNodeWithTag("restoreCollection-archived").clickWhenStable()
         compose.runOnIdle { assertEquals("archived", savedId); assertEquals(0, saves) }
         compose.onNodeWithTag("templateValidation").assertDoesNotExist()
+    }
+
+    @Test fun ignoringArchivedCollectionMatchKeepsDraftAndRemovesBlueFeedback() {
+        openEditor(listOf(CollectionSummary("archived", "Anime", "anime", true, 0)))
+        compose.onNodeWithTag("collectionName").performTextInput("anime")
+        compose.onNodeWithTag("templateConfirm").clickWhenStable()
+        compose.onNodeWithTag("ignoreArchiveMatch").clickWhenStable()
+        compose.onNodeWithText("A collection with this name is archived. Restore it or continue creating a new collection.").assertDoesNotExist()
+        compose.onNodeWithText("This collection name is already in use.").assertExists()
+        compose.runOnIdle { assertEquals(null, savedId); assertEquals(0, saves) }
+        compose.onNodeWithTag("templateConfirm").clickWhenStable()
+        compose.onNodeWithText("Archived · 0 cards").assertExists()
+        compose.onNodeWithTag("confirmDuplicateCollection").clickWhenStable()
+        compose.runOnIdle { assertEquals("new-collection", savedId); assertEquals(1, saves) }
+    }
+
+    @Test fun multipleArchivedCollectionsRestoreOnlyTheSelectedId() {
+        openEditor(listOf(CollectionSummary("old-a", "Anime", "anime", true, 1),
+            CollectionSummary("old-b", "Anime", "anime", true, 2)))
+        compose.onNodeWithTag("collectionName").performTextInput("anime")
+        compose.onNodeWithTag("templateConfirm").clickWhenStable()
+        compose.onNodeWithTag("archiveMatchList").performScrollToKey("old-b")
+        compose.onNodeWithTag("restoreCollection-old-b").clickWhenStable()
+        compose.runOnIdle { assertEquals("old-b", savedId); assertEquals(0, saves) }
     }
 
     @Test fun systemBackDismissesVisibleKeyboardAndChecksTheNameWithoutNavigating() {
@@ -437,14 +507,14 @@ class TemplateCreationFocusTest {
         compose.runOnIdle { assertEquals(FieldType.DATE, requireNotNull(savedDraft).fields.last().type) }
     }
 
-    private fun existingEditor() {
+    private fun existingEditor(additionalCollections: List<CollectionSummary> = emptyList()) {
         val collection = CollectionEntity("films", "Films", "films")
         val snapshot = CollectionSnapshot(collection, listOf(
             FieldEntity("name", "films", "Name", "name", FieldType.TEXT.name, 0, true, isPrimary = true),
             FieldEntity("review", "films", "Review", "review", FieldType.LONG_TEXT.name, 1, true),
             FieldEntity("release", "films", "Release", "release", FieldType.YEAR.name, 2, true, archived = true),
         ), emptyList(), emptyList(), emptyList())
-        openEditor(listOf(CollectionSummary("films", "Films", "films", false, 0)), editing = snapshot)
+        openEditor(listOf(CollectionSummary("films", "Films", "films", false, 0)) + additionalCollections, editing = snapshot)
     }
 
     @Test fun sortableTogglesDirectlyAndPrimaryRemainsLocked() {
@@ -490,6 +560,75 @@ class TemplateCreationFocusTest {
         }
     }
 
+    @Test fun editingTemplateWithAlreadyAcceptedCollectionNameDoesNotWarn() {
+        existingEditor(listOf(CollectionSummary("same-active", "Films", "films", false, 4),
+            CollectionSummary("same-archived", "FILMS", "films", true, 6)))
+        compose.onNodeWithText("This collection name is already in use.").assertDoesNotExist()
+        compose.onNodeWithText("This name is used in the collection archives.", substring = true).assertDoesNotExist()
+        compose.onNodeWithTag("templateFields").performScrollToKey("review")
+        compose.onNodeWithTag("fieldSortable-review").clickWhenStable().assertTextEquals("No")
+        compose.onNodeWithTag("templateConfirm").clickWhenStable()
+        compose.onNodeWithText("Save template changes?").assertExists()
+        compose.onNodeWithTag("duplicateCollectionList").assertDoesNotExist()
+        compose.onNodeWithText("Restore collection?").assertDoesNotExist()
+        compose.runOnIdle { assertEquals(0, saves); assertEquals(0, restores) }
+        compose.onNodeWithTag("confirmTemplateChanges").clickWhenStable()
+        compose.runOnIdle { assertEquals(1, saves); assertEquals("Films", savedDraft?.name); assertEquals(0, restores) }
+    }
+
+    @Test fun changingTemplateNameToArchivedNameWarnsWithoutOfferingRestore() {
+        existingEditor(listOf(CollectionSummary("old-anime", "Anime", "anime", true, 6)))
+        val name = compose.onNodeWithTag("collectionName")
+        name.clickWhenStable().assertIsFocused().performTextReplacement("Anime")
+        compose.onNodeWithText("This name is used in the collection archives.", substring = true).assertExists()
+        compose.onNodeWithText("A collection with this name is archived. Restore it or continue creating a new collection.").assertDoesNotExist()
+        compose.onNodeWithTag("templateConfirm").clickWhenStable()
+        compose.onNodeWithText("Save template changes?").assertExists()
+        compose.onNodeWithText("Restore collection?").assertDoesNotExist()
+        compose.onNodeWithTag("restoreCollection-old-anime").assertDoesNotExist()
+        compose.onNodeWithText("Archived · 6 cards").assertExists()
+        compose.onNodeWithText("Archived collections will remain archived.", substring = true).assertExists()
+        compose.runOnIdle { assertEquals(0, saves); assertEquals(0, restores) }
+        compose.onNodeWithTag("cancelTemplateChanges").clickWhenStable()
+        compose.onNodeWithTag("templateConfirm").clickWhenStable()
+        compose.onNodeWithTag("confirmTemplateChanges").clickWhenStable()
+        compose.runOnIdle { assertEquals(1, saves); assertEquals("Anime", savedDraft?.name); assertEquals(0, restores); assertEquals("films", savedId) }
+    }
+
+    @Test fun changingTemplateNameBackToOriginalClearsBothWarnings() {
+        existingEditor(listOf(CollectionSummary("same-active", "Films", "films", false, 4),
+            CollectionSummary("same-archived", "Films", "films", true, 6),
+            CollectionSummary("active-anime", "Anime", "anime", false, 8),
+            CollectionSummary("archived-anime", "Anime", "anime", true, 3)))
+        val name = compose.onNodeWithTag("collectionName")
+        name.clickWhenStable().assertIsFocused().performTextReplacement("Anime")
+        compose.onNodeWithText("This collection name is already in use.").assertExists()
+        compose.onNodeWithText("This name is used in the collection archives.", substring = true).assertExists()
+        name.performTextReplacement("Films")
+        compose.onNodeWithText("This collection name is already in use.").assertDoesNotExist()
+        compose.onNodeWithText("This name is used in the collection archives.", substring = true).assertDoesNotExist()
+        compose.onNodeWithTag("templateConfirm").clickWhenStable()
+        compose.onNodeWithText("Save template changes?").assertDoesNotExist()
+        compose.onNodeWithText("Restore collection?").assertDoesNotExist()
+        compose.runOnIdle { assertEquals(0, saves); assertEquals(0, restores); assertEquals(1, backs) }
+    }
+
+    @Test fun changingTemplateNameToActiveAndArchivedDuplicatesListsBothCounts() {
+        existingEditor(listOf(CollectionSummary("active-anime", "Anime", "anime", false, 8),
+            CollectionSummary("archived-anime", "Anime", "anime", true, 3)))
+        compose.onNodeWithTag("collectionName").clickWhenStable().assertIsFocused().performTextReplacement("Anime")
+        compose.onNodeWithTag("templateConfirm").clickWhenStable()
+        compose.onNodeWithText("Save template changes?").assertExists()
+        compose.onNodeWithText("Restore collection?").assertDoesNotExist()
+        compose.onNodeWithText("8 cards").assertExists()
+        compose.onNodeWithTag("duplicateCollectionList").performScrollToKey("archived-anime")
+        compose.onNodeWithText("Archived · 3 cards").assertExists()
+        compose.onNodeWithText("Archived collections will remain archived.", substring = true).assertExists()
+        compose.runOnIdle { assertEquals(0, saves); assertEquals(0, restores) }
+        compose.onNodeWithTag("confirmTemplateChanges").clickWhenStable()
+        compose.runOnIdle { assertEquals(1, saves); assertEquals("Anime", savedDraft?.name); assertEquals(0, restores) }
+    }
+
     @Test fun revertedTemplateClosesWithoutPromptOrWrite() {
         existingEditor()
         compose.onNodeWithTag("templateFields").performScrollToKey("review")
@@ -513,6 +652,40 @@ class TemplateCreationFocusTest {
         compose.runOnIdle {
             assertEquals(1, saves)
             assertEquals(listOf("name", "review", "release"), requireNotNull(savedDraft).fields.map { it.id })
+        }
+    }
+
+    @Test fun matchingArchivedFieldCanBeIgnoredWithoutRestoring() {
+        existingEditor()
+        val name = addFieldAndWaitForFocus()
+        val id = name.fetchSemanticsNode().config[SemanticsProperties.TestTag].removePrefix("fieldName-")
+        name.performTextInput("Release")
+        compose.onNodeWithText("A field with this name is archived. Restore it or create a separate field.").assertExists()
+        compose.onNodeWithTag("templateConfirm").clickWhenStable()
+        compose.onNodeWithText("Restore archived field?").assertExists()
+        compose.onNodeWithTag("ignoreArchiveMatch").clickWhenStable()
+        compose.onNodeWithText("A field with this name is archived. Restore it or create a separate field.").assertDoesNotExist()
+        compose.onNodeWithTag("templateConfirm").clickWhenStable()
+        compose.onNodeWithTag("confirmTemplateChanges").clickWhenStable()
+        compose.runOnIdle {
+            assertEquals(listOf("name", "review", id), savedDraft!!.fields.map { it.id })
+            assertEquals(FieldType.TEXT, savedDraft!!.fields.last().type)
+        }
+    }
+
+    @Test fun matchingArchivedFieldExplicitRestoreUsesOriginalIdAndType() {
+        existingEditor()
+        val name = addFieldAndWaitForFocus()
+        name.performTextInput("Release")
+        compose.onNodeWithTag("templateConfirm").clickWhenStable()
+        compose.onNodeWithTag("restoreMatchedField-release").clickWhenStable()
+        compose.runOnIdle { assertEquals(0, saves) }
+        compose.onNodeWithTag("templateConfirm").clickWhenStable()
+        compose.onNodeWithText("Fields to restore:").assertExists()
+        compose.onNodeWithTag("confirmTemplateChanges").clickWhenStable()
+        compose.runOnIdle {
+            assertEquals(listOf("name", "review", "release"), savedDraft!!.fields.map { it.id })
+            assertEquals(FieldType.YEAR, savedDraft!!.fields.last().type)
         }
     }
 

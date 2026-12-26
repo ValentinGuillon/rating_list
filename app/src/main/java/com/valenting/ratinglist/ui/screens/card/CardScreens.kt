@@ -95,20 +95,20 @@ fun CardViewScreen(snapshot: CollectionSnapshot, card: CardEntity, onBack: () ->
     val values = remember(snapshot, card.id) { snapshot.cardDraft(card.id) }
     val colors = RatingListTokens.colors
     val scope = rememberCoroutineScope()
-    var menu by rememberSaveable { mutableStateOf(false) }
     var confirmDelete by rememberSaveable { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf(false) }
     BackHandler(enabled = busy) { }
     Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))) {
-        ScreenTopBar(onBack = onBack, backEnabled = !busy) {
-            Box {
-                IconButton(onClick = { menu = true }, enabled = !busy) {
-                    Icon(painterResource(R.drawable.ic_more_vert), stringResource(R.string.card_menu))
+        ScreenTopBar(onBack = onBack, backEnabled = !busy, actionWidth = 100.dp) {
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                RatingListSquareButton(onClick = { confirmDelete = true },
+                    modifier = Modifier.testTag("deleteCard"), enabled = !busy) {
+                    Icon(painterResource(R.drawable.ic_delete), stringResource(R.string.action_delete_card))
                 }
-                DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                    DropdownMenuItem(text = { Text(stringResource(R.string.action_edit_card)) }, onClick = { menu = false; onEdit() })
-                    DropdownMenuItem(text = { Text(stringResource(R.string.action_delete_card)) }, onClick = { menu = false; confirmDelete = true })
+                RatingListSquareButton(onClick = onEdit,
+                    modifier = Modifier.testTag("editCard"), enabled = !busy) {
+                    Icon(painterResource(R.drawable.ic_edit), stringResource(R.string.action_edit_card))
                 }
             }
         }
@@ -158,6 +158,7 @@ fun CardEditorScreen(snapshot: CollectionSnapshot, cardId: String?, onBack: () -
     var checkedFields by rememberSaveable { mutableStateOf(arrayListOf<String>()) }
     var requested by rememberSaveable { mutableStateOf(false) }
     var discardDialog by rememberSaveable { mutableStateOf(false) }
+    var saveChangesDialog by rememberSaveable { mutableStateOf(false) }
     var selectorId by rememberSaveable { mutableStateOf<String?>(null) }
     var selectorMode by rememberSaveable { mutableStateOf("") }
     var pendingMonthYear by rememberSaveable { mutableStateOf<Int?>(null) }
@@ -178,17 +179,19 @@ fun CardEditorScreen(snapshot: CollectionSnapshot, cardId: String?, onBack: () -
     val choices = remember(snapshot) { snapshot.ratingOptions.groupBy { it.fieldId } }
     val name = draft[primary.id].orEmpty()
     val nameKey = nameKeyOrNull(name)
-    val duplicate = nameKey != null && snapshot.cards.any { it.id != cardId && it.nameKey == nameKey }
+    val duplicateCount = if (nameKey == null) 0 else snapshot.cards.count { it.id != cardId && it.nameKey == nameKey }
+    val duplicate = duplicateCount > 0
+    val newDuplicate = duplicate && (cardId == null || nameKey != nameKeyOrNull(initial[primary.id].orEmpty()))
     val invalidName = nameKey == null
     val invalidFields = fields.filterNot { it.isPrimary }.filterNot { field ->
         CardValueDraft.valid(FieldType.valueOf(field.type), draft[field.id].orEmpty(), choices[field.id].orEmpty().map { it.id }.toSet())
     }.map { it.id }.toSet()
-    val showFeedback = !busy && !leaving && !discardDialog
+    val showFeedback = !busy && !leaving && !discardDialog && !saveChangesDialog
     val missingVisible = invalidName && checked && focusedId != primary.id
     val visibleInvalid = invalidFields.filter { it in checkedFields && focusedId != it }.toSet()
     val hasInvalid = invalidName || invalidFields.isNotEmpty()
     val hasUncheckedError = (invalidName && !missingVisible) || invalidFields.any { it !in visibleInvalid }
-    val confirmEnabled = !busy && !leaving && !duplicate && (!hasInvalid || hasUncheckedError)
+    val confirmEnabled = !busy && !leaving && (!hasInvalid || hasUncheckedError)
     fun dismissInput() { focus.clearFocus(); keyboard?.hide() }
     fun change(id: String, value: String) { draft = draft + (id to value) }
     fun exit() { leaving = true; dismissInput(); onBack() }
@@ -202,8 +205,8 @@ fun CardEditorScreen(snapshot: CollectionSnapshot, cardId: String?, onBack: () -
         }
         if (changed) { discardDialog = true; dismissInput() } else exit()
     }
-    fun confirm() {
-        if (busy || leaving || duplicate) return
+    fun confirm(confirmed: Boolean = false) {
+        if (busy || leaving) return
         if (invalidName || invalidFields.isNotEmpty()) {
             checked = true; checkedFields = ArrayList(fields.map { it.id }); dismissInput(); return
         }
@@ -215,6 +218,9 @@ fun CardEditorScreen(snapshot: CollectionSnapshot, cardId: String?, onBack: () -
             else if (value == before) null else field.id to value
         }.toMap()
         if (cardId != null && CollectionRules.name(name) == initial[primary.id] && changes.isEmpty()) { exit(); return }
+        if (!confirmed && (cardId != null || newDuplicate)) {
+            saveChangesDialog = true; dismissInput(); return
+        }
         busy = true; dismissInput()
         scope.launch {
             try { val id = onSave(name, changes); leaving = true; onSaved(id) }
@@ -229,21 +235,21 @@ fun CardEditorScreen(snapshot: CollectionSnapshot, cardId: String?, onBack: () -
         selectorMode = if (periodEndpoint.isNotEmpty()) "dateYear" else mode
         selectorId = id
     }
-    ClearFocusOnKeyboardDismiss(enabled = !busy && !leaving && selectorId == null && !discardDialog, focusSessionKey = focusedId)
-    BackHandler {
+    ClearFocusOnKeyboardDismiss(enabled = !busy && !leaving && selectorId == null && !discardDialog && !saveChangesDialog, focusSessionKey = focusedId)
+    BackHandler(enabled = !discardDialog && !saveChangesDialog) {
         if (!busy && !leaving) {
             if (ime.getBottom(density) > 0) dismissInput() else cancel()
         }
     }
     Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
-        .imePadding().clearTextFocusOnOutsideTap(regions, !busy && !leaving && selectorId == null)) {
+        .imePadding().clearTextFocusOnOutsideTap(regions, !busy && !leaving && selectorId == null && !saveChangesDialog)) {
         ScreenTopBar(onBack = ::cancel, backEnabled = !busy && !leaving)
         RatingListLazyColumn(Modifier.weight(1f).fillMaxWidth(), contentPadding = PaddingValues(22.dp, 16.dp),
             verticalArrangement = Arrangement.spacedBy(18.dp)) {
             items(fields, key = { it.id }) { field ->
                 val type = FieldType.valueOf(field.type)
                 val raw = draft[field.id].orEmpty()
-                val fieldError = showFeedback && (if (field.isPrimary) duplicate || missingVisible else field.id in visibleInvalid)
+                val fieldError = showFeedback && (if (field.isPrimary) missingVisible else field.id in visibleInvalid)
                 Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(field.name, style = MaterialTheme.typography.titleMedium, color = colors.text)
                     when (type) {
@@ -267,8 +273,9 @@ fun CardEditorScreen(snapshot: CollectionSnapshot, cardId: String?, onBack: () -
                                 isError = fieldError, shape = MaterialTheme.shapes.medium,
                                 colors = OutlinedTextFieldDefaults.colors(focusedContainerColor = colors.input,
                                     unfocusedContainerColor = colors.input, errorContainerColor = colors.input,
-                                    focusedBorderColor = if (fieldError) colors.duplicate else colors.border,
-                                    unfocusedBorderColor = colors.border, errorBorderColor = colors.duplicate,
+                                    focusedBorderColor = if (showFeedback && field.isPrimary && duplicate) colors.duplicateWarning else colors.border,
+                                    unfocusedBorderColor = if (showFeedback && field.isPrimary && duplicate) colors.duplicateWarning else colors.border,
+                                    errorBorderColor = colors.duplicate,
                                     cursorColor = colors.text, errorCursorColor = colors.duplicate))
                             if (field.isPrimary && cardId == null) LaunchedEffect(Unit) {
                                 if (!requested) { withFrameNanos { }; primaryRequester.requestFocus(); requested = true }
@@ -328,8 +335,9 @@ fun CardEditorScreen(snapshot: CollectionSnapshot, cardId: String?, onBack: () -
                             if (raw.isNotEmpty() && field.id in invalidFields && showFeedback) Text(stringResource(R.string.year_period_invalid), color = colors.duplicate)
                         }
                     }
+                    if (showFeedback && field.isPrimary && duplicate) Text(stringResource(R.string.card_name_duplicate),
+                        color = colors.duplicateWarning, style = MaterialTheme.typography.bodySmall)
                     if (fieldError) Text(stringResource(when {
-                        field.isPrimary && duplicate -> R.string.card_name_duplicate
                         field.isPrimary -> R.string.card_name_required
                         type == FieldType.NUMBER -> R.string.number_invalid
                         type == FieldType.PERIOD || type == FieldType.PERIODS -> R.string.period_invalid
@@ -339,9 +347,8 @@ fun CardEditorScreen(snapshot: CollectionSnapshot, cardId: String?, onBack: () -
                 }
             }
         }
-        val anyVisibleError = duplicate || missingVisible || visibleInvalid.isNotEmpty()
+        val anyVisibleError = missingVisible || visibleInvalid.isNotEmpty()
         if (showFeedback && anyVisibleError) Text(stringResource(when {
-            duplicate -> R.string.card_name_duplicate
             missingVisible -> R.string.card_name_required
             else -> R.string.card_value_invalid
         }), modifier = Modifier.fillMaxWidth().padding(horizontal = 22.dp, vertical = 6.dp), color = colors.duplicate,
@@ -350,7 +357,7 @@ fun CardEditorScreen(snapshot: CollectionSnapshot, cardId: String?, onBack: () -
             // Cancel and Confirm own their focus dismissal, preventing validation flashes on exit.
             RatingListButton(stringResource(R.string.action_cancel), ::cancel,
                 Modifier.weight(1f).focusPreservingRegion(regions, "cardCancel"), enabled = !busy && !leaving)
-            RatingListButton(stringResource(R.string.action_confirm), ::confirm,
+            RatingListButton(stringResource(R.string.action_confirm), { confirm() },
                 Modifier.weight(1f).focusPreservingRegion(regions, "cardConfirm").testTag("confirmCard"), primary = true, enabled = confirmEnabled)
         }
     }
@@ -480,6 +487,21 @@ fun CardEditorScreen(snapshot: CollectionSnapshot, cardId: String?, onBack: () -
         text = { Text(stringResource(R.string.discard_message)) }, confirmButton = {
             RatingListDialogButton(onClick = { discardDialog = false; exit() }) { Text(stringResource(R.string.action_discard)) }
         }, dismissButton = { RatingListDialogButton(onClick = { discardDialog = false }) { Text(stringResource(R.string.action_keep_editing)) } })
+    if (saveChangesDialog) AlertDialog(onDismissRequest = { saveChangesDialog = false },
+        title = { Text(stringResource(if (cardId != null) R.string.confirm_card_changes_title else R.string.duplicate_card_title),
+            color = if (newDuplicate) colors.duplicateWarning else colors.text) },
+        text = { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (cardId != null) Text(stringResource(R.string.confirm_card_changes_message))
+            if (newDuplicate) {
+                Text(stringResource(R.string.card_name_duplicate), color = colors.duplicateWarning)
+                Text(name.trim(), style = MaterialTheme.typography.titleSmall)
+                Text(stringResource(R.string.duplicate_card_count, duplicateCount))
+            }
+        } }, confirmButton = { RatingListDialogButton(onClick = { saveChangesDialog = false; confirm(confirmed = true) },
+            modifier = Modifier.testTag("confirmCardChanges")) {
+            Text(stringResource(if (cardId == null) R.string.action_create_anyway else R.string.action_confirm))
+        } }, dismissButton = { RatingListDialogButton(onClick = { saveChangesDialog = false },
+            modifier = Modifier.testTag("cancelCardChanges")) { Text(stringResource(R.string.action_keep_editing)) } })
     if (busy && !leaving) CardSavingDialog()
     if (error) CardSaveError { error = false }
 }

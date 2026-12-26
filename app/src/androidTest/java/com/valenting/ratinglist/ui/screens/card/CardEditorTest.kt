@@ -13,8 +13,6 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.valenting.ratinglist.data.local.*
 import com.valenting.ratinglist.data.preferences.AppLanguage
 import com.valenting.ratinglist.domain.FieldValue
-import com.valenting.ratinglist.domain.PartialDate
-import com.valenting.ratinglist.domain.PartialPeriod
 import com.valenting.ratinglist.ui.localization.RatingListLanguage
 import com.valenting.ratinglist.ui.theme.RatingListTheme
 import org.junit.Assert.*
@@ -93,13 +91,43 @@ class CardEditorTest {
         return this
     }
 
-    @Test fun duplicatePrimaryIsLiveAndValidNameCanSave() {
+    @Test fun duplicatePrimaryWarningIsInformationalAndCanSave() {
         open()
-        compose.onNodeWithTag("cardInput-title").assertIsFocused().performTextInput("existing")
-        compose.onNodeWithTag("confirmCard").assertIsNotEnabled()
-        compose.onNodeWithTag("cardInput-title").performTextReplacement("New film")
-        compose.onNodeWithTag("confirmCard").assertIsEnabled().performClick()
+        val title = compose.onNodeWithTag("cardInput-title")
+        title.assertIsFocused().performTextInput("existing")
+        val warning = compose.onNodeWithText("This primary field value is already in use in this collection.")
+        warning.assertExists()
+        compose.onNodeWithTag("confirmCard").assertIsEnabled()
+        title.performTextReplacement("New film")
+        warning.assertDoesNotExist()
+        title.performTextReplacement("Existing")
+        warning.assertExists()
+        compose.onNodeWithTag("confirmCard").assertIsEnabled().clickWhenStable()
+        compose.onNodeWithText("Duplicate primary value").assertExists()
+        compose.onNodeWithText("Other cards with this value: 1").assertExists()
+        compose.runOnIdle { assertEquals(0, saves) }
+        compose.onNodeWithTag("cancelCardChanges").clickWhenStable()
+        title.assertEditedTitle("Existing")
+        compose.runOnIdle { assertEquals(0, saves) }
+        compose.onNodeWithTag("confirmCard").clickWhenStable()
+        compose.onNodeWithTag("confirmCardChanges").clickWhenStable()
         compose.runOnIdle { assertEquals(1, saves); assertTrue(savedValues.isEmpty()) }
+    }
+
+    @Test fun editingChangedCardRequiresConfirmationAndCancelKeepsDraft() {
+        open("existing")
+        val title = compose.onNodeWithTag("cardInput-title")
+        title.clickWhenStable().performTextReplacement("Changed")
+        title.assertEditedTitle("Changed")
+        compose.onNodeWithTag("confirmCard").clickWhenStable()
+        compose.onNodeWithText("Save card changes?").assertExists()
+        compose.runOnIdle { assertEquals(0, saves); assertEquals(0, backs) }
+        compose.onNodeWithTag("cancelCardChanges").clickWhenStable()
+        title.assertEditedTitle("Changed")
+        compose.runOnIdle { assertEquals(0, saves); assertEquals(0, backs) }
+        compose.onNodeWithTag("confirmCard").clickWhenStable()
+        compose.onNodeWithTag("confirmCardChanges").clickWhenStable()
+        compose.runOnIdle { assertEquals(1, saves); assertEquals(0, backs) }
     }
 
     @Test fun editingUnchangedCardDoesNotWrite() {
@@ -143,6 +171,43 @@ class CardEditorTest {
             assertEquals(1, saves)
             assertNull(savedValues["period"])
         }
+    }
+
+    @Test fun cardViewHasDirectSquareDeleteAndEditActionsWithEditAtRight() {
+        var edits = 0
+        var deletes = 0
+        var deleted = 0
+        compose.setContent {
+            RatingListTheme(darkTheme = false) {
+                RatingListLanguage(AppLanguage.ENGLISH) {
+                    CardViewScreen(snapshot, snapshot.cards.single(), onBack = {},
+                        onEdit = { edits++ }, onDelete = { deletes++ }, onDeleted = { deleted++ })
+                }
+            }
+        }
+        val edit = compose.onNodeWithTag("editCard")
+        val remove = compose.onNodeWithTag("deleteCard")
+        edit.assertContentDescriptionEquals("Edit card").assertIsEnabled()
+        remove.assertContentDescriptionEquals("Delete card").assertIsEnabled()
+        compose.onNodeWithContentDescription("Card menu").assertDoesNotExist()
+        val editBounds = edit.getUnclippedBoundsInRoot()
+        val deleteBounds = remove.getUnclippedBoundsInRoot()
+        for (bounds in listOf(editBounds, deleteBounds)) {
+            assertEquals(48f, bounds.right.value - bounds.left.value, 1f)
+            assertEquals(48f, bounds.bottom.value - bounds.top.value, 1f)
+        }
+        assertTrue(editBounds.left >= deleteBounds.right)
+        assertEquals(editBounds.top.value, deleteBounds.top.value, 1f)
+        edit.performClick()
+        compose.runOnIdle { assertEquals(1, edits); assertEquals(0, deletes) }
+        remove.performClick()
+        compose.onNodeWithText("Permanently delete Existing and all its values, including archived field values? This cannot be undone.").assertExists()
+        compose.runOnIdle { assertEquals(0, deletes); assertEquals(0, deleted) }
+        compose.onNodeWithText("Cancel", substring = false).performClick()
+        compose.runOnIdle { assertEquals(0, deletes); assertEquals(0, deleted) }
+        remove.performClick()
+        compose.onNode(hasText("Delete permanently", substring = false) and hasClickAction()).performClick()
+        compose.runOnIdle { assertEquals(1, deletes); assertEquals(1, deleted); assertEquals(1, edits) }
     }
 
     @Test fun shortCardFieldsAreVerticallyCentered() {

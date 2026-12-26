@@ -31,17 +31,25 @@ fun CollectionSnapshot.statusFilter(sort: FieldEntity = sortField()): ItemStatus
     if (sort.id == collection.sortFieldId && sort.type == FieldType.STATUS.name)
         ItemStatus.entries.firstOrNull { it.name == collection.sortStatus } else null
 
-fun CollectionSnapshot.browseCards(query: String, sort: FieldEntity = sortField(),
-    descending: Boolean = collection.descending && sort.id == collection.sortFieldId,
-    status: ItemStatus? = statusFilter(sort)): List<CardEntity> {
+private fun CollectionSnapshot.browseEntries(sort: FieldEntity): List<BrowsableCard> {
     val type = FieldType.valueOf(sort.type)
     val stored = values.filter { it.fieldId == sort.id }.associateBy { it.cardId }
-    val ratings = ratingOptions.filter { it.fieldId == sort.id }.associate { it.id to it.position }
-    val entries = cards.map { card ->
+    return cards.map { card ->
         val value = if (sort.isPrimary) FieldValue.Text(card.name) else
             stored[card.id]?.let { CardValueDraft.parse(type, it.rawValue(type)) }
         BrowsableCard(card.id, card.name, value)
     }
+}
+
+private fun CollectionSnapshot.ratingPositions(sort: FieldEntity): Map<String, Int> =
+    ratingOptions.filter { it.fieldId == sort.id }.associate { it.id to it.position }
+
+fun CollectionSnapshot.sortValueCount(sort: FieldEntity): Int =
+    CardBrowsing.filledCount(browseEntries(sort), ratingPositions(sort))
+
+fun CollectionSnapshot.browseCards(query: String, sort: FieldEntity = sortField(),
+    descending: Boolean = collection.descending && sort.id == collection.sortFieldId,
+    status: ItemStatus? = statusFilter(sort)): List<CardEntity> {
     val byId = cards.associateBy { it.id }
-    return CardBrowsing.ordered(entries, query, descending, ratings, status).map { byId.getValue(it.id) }
+    return CardBrowsing.ordered(browseEntries(sort), query, descending, ratingPositions(sort), status).map { byId.getValue(it.id) }
 }
