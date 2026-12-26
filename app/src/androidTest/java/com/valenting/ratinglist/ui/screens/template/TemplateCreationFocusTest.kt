@@ -484,14 +484,14 @@ class TemplateCreationFocusTest {
         compose.runOnIdle { assertEquals(0, backs); assertEquals(0, saves) }
     }
 
-    @Test fun newCollectionDefaultsToRatingAndSecondaryPreview() {
+    @Test fun newCollectionDefaultsToChoiceAndSecondaryPreview() {
         openEditor()
         compose.onNodeWithTag("collectionName").performTextInput("Films")
         compose.onNodeWithText("Confirm").clickWhenStable()
         compose.runOnIdle {
             val draft = requireNotNull(savedDraft)
             assertEquals(listOf("Name", "Rating"), draft.fields.map { it.name })
-            assertEquals(FieldType.RATING, draft.fields[1].type)
+            assertEquals(FieldType.CHOICE, draft.fields[1].type)
             org.junit.Assert.assertTrue(draft.fields[1].sortable)
             assertEquals(draft.fields[1].id, draft.secondaryId)
         }
@@ -512,7 +512,7 @@ class TemplateCreationFocusTest {
         val snapshot = CollectionSnapshot(collection, listOf(
             FieldEntity("name", "films", "Name", "name", FieldType.TEXT.name, 0, true, isPrimary = true),
             FieldEntity("review", "films", "Review", "review", FieldType.LONG_TEXT.name, 1, true),
-            FieldEntity("release", "films", "Release", "release", FieldType.YEAR.name, 2, true, archived = true),
+            FieldEntity("release", "films", "Release", "release", FieldType.DATE.name, 2, true, archived = true),
         ), emptyList(), emptyList(), emptyList())
         openEditor(listOf(CollectionSummary("films", "Films", "films", false, 0)) + additionalCollections, editing = snapshot)
     }
@@ -694,37 +694,37 @@ class TemplateCreationFocusTest {
         compose.onNodeWithTag("confirmTemplateChanges").clickWhenStable()
         compose.runOnIdle {
             assertEquals(listOf("name", "review", "release"), savedDraft!!.fields.map { it.id })
-            assertEquals(FieldType.YEAR, savedDraft!!.fields.last().type)
+            assertEquals(FieldType.DATE, savedDraft!!.fields.last().type)
         }
     }
 
-    @Test fun newRatingScaleUsesRowEditorAndReturnsOrderedLabels() {
+    @Test fun newChoiceScaleUsesRowEditorAndReturnsOrderedLabels() {
         openEditor()
         compose.onNodeWithTag("collectionName").performTextInput("Films")
         val list = compose.onNodeWithTag("templateFields")
         awaitStableTapTarget(list)
         list.performTouchInput { click(Offset(2f, center.y)) }
         compose.onNodeWithTag("templateFields").performScrollToKey("default-rating")
-        compose.onNodeWithText("Rating scale (16)").clickWhenStable()
+        compose.onNodeWithText("Choices (16)").clickWhenStable()
         val addRating = compose.onNodeWithTag("addRating")
         awaitStableTapTarget(addRating)
         addRating.performTouchInput { click() }
         compose.waitUntil(timeoutMillis = 5_000) {
             compose.onAllNodes(isFocused() and hasSetTextAction()).fetchSemanticsNodes().any {
-                it.config[SemanticsProperties.TestTag].startsWith("ratingLabel-")
+                it.config[SemanticsProperties.TestTag].startsWith("choiceLabel-")
             }
         }
         compose.onNode(isFocused() and hasSetTextAction()).performTextInput("F")
-        compose.onNodeWithTag("confirmRatingScale").clickWhenStable()
+        compose.onNodeWithTag("confirmChoiceScale").clickWhenStable()
         compose.onNodeWithTag("templateConfirm").clickWhenStable()
         compose.runOnIdle {
             val field = requireNotNull(savedDraft).fields.last()
-            assertEquals(CollectionRules.defaultRatings + "F", field.ratingLabels)
-            assertEquals(null, field.ratingEdit)
+            assertEquals(CollectionRules.defaultRatings + "F", field.choiceLabels)
+            assertEquals(null, field.choiceEdit)
         }
     }
 
-    @Test fun choosingRatingAsPrimaryClearsSecondaryAndMovesTheRoleAndControls() {
+    @Test fun choosingChoiceAsPrimaryClearsSecondaryAndMovesTheRoleAndControls() {
         openEditor()
         compose.onNodeWithTag("collectionName").performTextInput("Films")
         val selector = compose.onNode(hasAnyAncestor(hasTestTag("primarySelection")) and hasClickAction())
@@ -743,7 +743,7 @@ class TemplateCreationFocusTest {
         compose.runOnIdle {
             val saved = requireNotNull(savedDraft)
             assertEquals(listOf("default-rating", "primary"), saved.fields.map { it.id })
-            assertEquals(FieldType.RATING, saved.fields.first().type)
+            assertEquals(FieldType.CHOICE, saved.fields.first().type)
             assertEquals(true, saved.fields.first().primary)
             assertEquals(true, saved.fields.first().sortable)
             assertEquals(false, saved.fields.last().sortable)

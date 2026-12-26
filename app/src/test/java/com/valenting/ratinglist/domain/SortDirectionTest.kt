@@ -12,10 +12,10 @@ class SortDirectionTest {
         }
     }
 
-    @Test fun ratingArrowRepresentsRankRatherThanPositionIndex() {
+    @Test fun choiceArrowRepresentsRankRatherThanPositionIndex() {
         FieldType.entries.forEach { type ->
-            assertEquals(type == FieldType.RATING, type.sortOrderIsDescending(false))
-            assertEquals(type != FieldType.RATING, type.sortOrderIsDescending(true))
+            assertEquals(type == FieldType.CHOICE, type.sortOrderIsDescending(false))
+            assertEquals(type != FieldType.CHOICE, type.sortOrderIsDescending(true))
         }
     }
 

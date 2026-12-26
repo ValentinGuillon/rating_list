@@ -39,17 +39,16 @@ import com.valenting.ratinglist.data.local.browseCards
 import com.valenting.ratinglist.data.local.sortValueCount
 import com.valenting.ratinglist.data.local.sortField
 import com.valenting.ratinglist.data.local.sortDescending
-import com.valenting.ratinglist.data.local.statusFilter
+import com.valenting.ratinglist.data.local.choiceFilter
 import com.valenting.ratinglist.data.local.rawValue
 import com.valenting.ratinglist.data.local.FieldEntity
+import com.valenting.ratinglist.data.local.ChoiceOptionEntity
 import com.valenting.ratinglist.domain.FieldType
-import com.valenting.ratinglist.domain.ItemStatus
 import com.valenting.ratinglist.domain.isReverseSortMode
 import com.valenting.ratinglist.domain.sortDescendingForMode
 import com.valenting.ratinglist.domain.sortOrderIsDescending
 import com.valenting.ratinglist.ui.screens.card.cardValueDisplay
 import com.valenting.ratinglist.ui.screens.card.formatCardValue
-import com.valenting.ratinglist.ui.screens.card.statusLabel
 import com.valenting.ratinglist.ui.screens.template.labelResource
 import com.valenting.ratinglist.ui.components.*
 import com.valenting.ratinglist.ui.theme.RatingListTokens
@@ -65,7 +64,7 @@ fun CollectionScreen(snapshot: CollectionSnapshot, onBack: () -> Unit,
     onAddCard: () -> Unit = {}, onOpenCard: (String) -> Unit = {},
     query: String, onQueryChange: (String) -> Unit, listState: LazyListState,
     searchExpanded: Boolean, onSearchExpandedChange: (Boolean) -> Unit,
-    onSort: suspend (String, Boolean, ItemStatus?) -> Unit, onSorted: () -> Unit) {
+    onSort: suspend (String, Boolean, String?) -> Unit, onSorted: () -> Unit) {
     var menu by rememberSaveable { mutableStateOf(false) }
     var removeDialog by rememberSaveable { mutableStateOf(false) }
     var renameDialog by rememberSaveable { mutableStateOf(false) }
@@ -78,30 +77,29 @@ fun CollectionScreen(snapshot: CollectionSnapshot, onBack: () -> Unit,
     val colors = RatingListTokens.colors
     val scope = rememberCoroutineScope()
     var sortDialog by rememberSaveable { mutableStateOf(false) }
-    var pendingSort by remember { mutableStateOf<Triple<String, Boolean, ItemStatus?>?>(null) }
+    var pendingSort by remember { mutableStateOf<Triple<String, Boolean, String?>?>(null) }
     val fields = remember(snapshot) { snapshot.activeFields() }
     val storedSort = remember(snapshot) { snapshot.sortField() }
     val storedDescending = snapshot.sortDescending(storedSort)
-    val storedStatus = snapshot.statusFilter(storedSort)
+    val storedChoice = snapshot.choiceFilter(storedSort)
     val pending = pendingSort
     val sort = fields.firstOrNull { it.id == pending?.first && it.sortable } ?: storedSort
     val descending = pending?.second ?: storedDescending
     val sortType = FieldType.valueOf(sort.type)
     val reverseMode = sortType.isReverseSortMode(descending)
-    val status = if (pending != null) pending.third else storedStatus
-    LaunchedEffect(storedSort.id, storedDescending, storedStatus, pendingSort) {
-        if (pendingSort == Triple(storedSort.id, storedDescending, storedStatus)) pendingSort = null
+    val choice = if (pending != null) pending.third else storedChoice
+    LaunchedEffect(storedSort.id, storedDescending, storedChoice, pendingSort) {
+        if (pendingSort == Triple(storedSort.id, storedDescending, storedChoice)) pendingSort = null
     }
     val primary = fields.single { it.isPrimary }
     val locale = LocalResources.current.configuration.locales[0]
-    val primaryStatusLabels = if (primary.type == FieldType.STATUS.name) ItemStatus.entries.associateWith { statusLabel(it) } else emptyMap()
-    val visibleCards = remember(snapshot, query, sort.id, descending, status, locale, primaryStatusLabels) {
-        snapshot.browseCards(query, sort, descending, status) { raw ->
-            formatCardValue(primary, raw, snapshot.ratingOptions, locale, primaryStatusLabels)
+    val visibleCards = remember(snapshot, query, sort.id, descending, choice, locale) {
+        snapshot.browseCards(query, sort, descending, choice) { raw ->
+            formatCardValue(primary, raw, snapshot.choiceOptions, locale)
         }
     }
     val filledCount = remember(snapshot, sort.id) { if (sort.isPrimary) null else snapshot.sortValueCount(sort) }
-    val hasFilter = query.isNotBlank() || status != null
+    val hasFilter = query.isNotBlank() || choice != null
     val resetAvailable = !sort.isPrimary || reverseMode || hasFilter
     val secondary = fields.firstOrNull { it.id == snapshot.collection.secondaryFieldId && !it.isPrimary }
     val sorting = sort.takeUnless { it.isPrimary || it.id == secondary?.id }
@@ -144,10 +142,10 @@ fun CollectionScreen(snapshot: CollectionSnapshot, onBack: () -> Unit,
         dismissInput()
         onOpenCard(cardId)
     }
-    fun saveSort(id: String, reverse: Boolean, filter: ItemStatus?, afterSave: () -> Unit = {}) {
+    fun saveSort(id: String, reverse: Boolean, filter: String?, afterSave: () -> Unit = {}) {
         sortDialog = false
         if (operationsLocked()) return
-        if (id == sort.id && reverse == descending && filter == status) { afterSave(); return }
+        if (id == sort.id && reverse == descending && filter == choice) { afterSave(); return }
         sortSaving = true
         scope.launch {
             try {
@@ -234,7 +232,7 @@ fun CollectionScreen(snapshot: CollectionSnapshot, onBack: () -> Unit,
                     }
                     val fieldName = if (fields.count { it.nameKey == sort.nameKey && it.sortable } > 1)
                         "${sort.position + 1}. ${sort.name}" else sort.name
-                    val sortName = if (status == null) fieldName else "$fieldName: ${statusLabel(status)}"
+                    val sortName = if (choice == null) fieldName else "$fieldName: ${snapshot.choiceOptions.firstOrNull { it.id == choice && it.fieldId == sort.id }?.label.orEmpty()}"
                     RatingListButton(stringResource(R.string.sort_label, sortName),
                         { if (!operationsLocked()) { dismissInput(); sortDialog = true } },
                         Modifier.weight(1f).testTag("sortCards"), enabled = !busy,
@@ -243,7 +241,7 @@ fun CollectionScreen(snapshot: CollectionSnapshot, onBack: () -> Unit,
                     val directionDescription = stringResource(if (orderDescending) R.string.sort_reverse else R.string.sort_forward)
                     val modeDescription = stringResource(if (reverseMode) R.string.sort_mode_reverse else R.string.sort_mode_default)
                     RatingListSquareButton(onClick = {
-                        if (!operationsLocked()) { dismissInput(); saveSort(sort.id, !descending, status) }
+                        if (!operationsLocked()) { dismissInput(); saveSort(sort.id, !descending, choice) }
                     },
                         modifier = Modifier.testTag("sortDirection").semantics {
                             contentDescription = directionDescription
@@ -295,11 +293,11 @@ fun CollectionScreen(snapshot: CollectionSnapshot, onBack: () -> Unit,
                 contentPadding = PaddingValues(22.dp, 14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 items(visibleCards, key = { it.id }) { card ->
                     val primaryRaw = storedValues[card.id to primary.id]?.rawValue(FieldType.valueOf(primary.type)).orEmpty()
-                    val primaryValue = cardValueDisplay(primary, primaryRaw, snapshot.ratingOptions).ifBlank { "-" }
+                    val primaryValue = cardValueDisplay(primary, primaryRaw, snapshot.choiceOptions).ifBlank { "-" }
                     val secondaryRaw = if (secondary != null) storedValues[card.id to secondary.id]?.rawValue(FieldType.valueOf(secondary.type)).orEmpty() else ""
                     val sortRaw = if (sorting != null) storedValues[card.id to sorting.id]?.rawValue(FieldType.valueOf(sorting.type)).orEmpty() else ""
-                    val secondaryValue = if (secondary != null) cardValueDisplay(secondary, secondaryRaw, snapshot.ratingOptions) else ""
-                    val sortValue = if (sorting != null) cardValueDisplay(sorting, sortRaw, snapshot.ratingOptions) else ""
+                    val secondaryValue = if (secondary != null) cardValueDisplay(secondary, secondaryRaw, snapshot.choiceOptions) else ""
+                    val sortValue = if (sorting != null) cardValueDisplay(sorting, sortRaw, snapshot.choiceOptions) else ""
                     RatingListCard(Modifier.fillMaxWidth().heightIn(min = 60.dp).testTag("preview-${card.id}"),
                         onClick = { open(card.id) }) {
                         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -344,7 +342,7 @@ fun CollectionScreen(snapshot: CollectionSnapshot, onBack: () -> Unit,
             }, Modifier.weight(1f), enabled = !busy)
         }
     }
-    if (sortDialog) CollectionSortDialog(fields.filter { it.sortable }, sort.id, reverseMode, status,
+    if (sortDialog) CollectionSortDialog(fields.filter { it.sortable }, snapshot.choiceOptions, sort.id, reverseMode, choice,
         onClose = { sortDialog = false }, onSelect = { id, reverse, filter -> saveSort(id, reverse, filter) })
     if (renameDialog) RenameCollectionDialog(snapshot.collection.id, snapshot.collection.name, collections,
         onClose = { renameDialog = false }, onRename = onRename, onRenamed = { renameDialog = false; onRenamed() })
@@ -377,25 +375,29 @@ private fun FullNotepadPreview(value: String, modifier: Modifier = Modifier,
         maxLines = Int.MAX_VALUE, overflow = TextOverflow.Clip)
 }
 
+private data class SortMenuRow(val field: FieldEntity, val option: ChoiceOptionEntity? = null)
+
 @Composable
-private fun CollectionSortDialog(fields: List<FieldEntity>, selectedId: String, reverseMode: Boolean,
-    selectedStatus: ItemStatus?, onClose: () -> Unit, onSelect: (String, Boolean, ItemStatus?) -> Unit) {
+private fun CollectionSortDialog(fields: List<FieldEntity>, options: List<ChoiceOptionEntity>, selectedId: String, reverseMode: Boolean,
+    selectedChoice: String?, onClose: () -> Unit, onSelect: (String, Boolean, String?) -> Unit) {
+    val rows = remember(fields, options) {
+        fields.flatMap { field ->
+            listOf(SortMenuRow(field)) + options.filter { it.fieldId == field.id }.sortedBy { it.position }.map { SortMenuRow(field, it) }
+        }
+    }
     AlertDialog(onDismissRequest = onClose,
         title = { Text(stringResource(R.string.sort_title)) },
         text = { Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             RatingListLazyColumn(Modifier.heightIn(max = 300.dp).selectableGroup().testTag("sortOptions")) {
-                items(fields, key = { it.id }) { field ->
-                    val isStatus = field.type == FieldType.STATUS.name
-                    val label = if (fields.count { it.nameKey == field.nameKey } > 1)
+                items(rows, key = { row -> row.option?.let { "option-${row.field.id}-${it.id}" } ?: "field-${row.field.id}" }) { row ->
+                    val field = row.field
+                    val option = row.option
+                    val label = option?.label ?: if (fields.count { it.nameKey == field.nameKey } > 1)
                         stringResource(R.string.duplicate_field_item, field.position + 1, field.name,
                             stringResource(FieldType.valueOf(field.type).labelResource())) else field.name
-                    SortChoice(label, selectedId == field.id && selectedStatus == null,
-                        "sortField-${field.id}") { onSelect(field.id, FieldType.valueOf(field.type).sortDescendingForMode(reverseMode), null) }
-                    if (isStatus) ItemStatus.entries.forEach { status ->
-                        SortChoice(statusLabel(status), selectedId == field.id && selectedStatus == status,
-                            "sortStatus-${field.id}-${status.name}", indent = true) {
-                            onSelect(field.id, FieldType.valueOf(field.type).sortDescendingForMode(reverseMode), status)
-                        }
+                    val tag = option?.let { "sortChoiceId-${field.id}-${it.id}" } ?: "sortField-${field.id}"
+                    SortChoice(label, selectedId == field.id && selectedChoice == option?.id, tag, indent = option != null) {
+                        onSelect(field.id, FieldType.valueOf(field.type).sortDescendingForMode(reverseMode), option?.id)
                     }
                 }
             }

@@ -12,7 +12,6 @@ import com.valenting.ratinglist.data.local.*
 import com.valenting.ratinglist.data.preferences.AppLanguage
 import com.valenting.ratinglist.domain.FieldType
 import com.valenting.ratinglist.domain.defaultSortDescending
-import com.valenting.ratinglist.domain.ItemStatus
 import com.valenting.ratinglist.ui.localization.RatingListLanguage
 import com.valenting.ratinglist.ui.theme.RatingListTheme
 import kotlinx.coroutines.CompletableDeferred
@@ -25,32 +24,34 @@ import org.junit.runner.RunWith
 class CollectionBrowsingTest {
     @get:Rule val compose = createComposeRule()
     private var opened: String? = null
-    private var savedSort: Triple<String, Boolean, ItemStatus?>? = null
+    private var savedSort: Triple<String, Boolean, String?>? = null
     private var sortRequests = 0
     private var backRequests = 0
     private var addRequests = 0
     private val initial = CollectionSnapshot(
         CollectionEntity("films", "Films", "films", sortFieldId = "title", secondaryFieldId = "rating"),
         listOf(FieldEntity("title", "films", "Title", "title", "TEXT", 0, true, true),
-            FieldEntity("rating", "films", "Rating", "rating", "RATING", 1, true),
-            FieldEntity("year", "films", "Release", "release", "YEAR", 2, true),
+            FieldEntity("rating", "films", "Rating", "rating", "CHOICE", 1, true),
+            FieldEntity("year", "films", "Release", "release", "DATE", 2, true),
             FieldEntity("review", "films", "Review", "review", "LONG_TEXT", 3, false),
-            FieldEntity("status", "films", "Status", "status", "STATUS", 4, true),
+            FieldEntity("status", "films", "Status", "status", "CHOICE", 4, true),
             FieldEntity("number", "films", "Number", "number", "NUMBER", 5, true)),
         listOf(CardEntity("ete", "films"), CardEntity("alpha", "films"), CardEntity("none", "films")),
         listOf(FieldValueEntity("ete", "title", "films", textValue = "Été"),
             FieldValueEntity("alpha", "title", "films", textValue = "Alpha"),
             FieldValueEntity("none", "title", "films", textValue = "No date"),
-            FieldValueEntity("ete", "year", "films", firstYear = 2024),
-            FieldValueEntity("alpha", "year", "films", firstYear = 2000),
-            FieldValueEntity("ete", "rating", "films", ratingOptionId = "s"),
-            FieldValueEntity("ete", "status", "films", statusValue = "ONGOING"),
-            FieldValueEntity("alpha", "status", "films", statusValue = "COMPLETED"),
-            FieldValueEntity("alpha", "rating", "films", ratingOptionId = "a"),
+            FieldValueEntity("ete", "year", "films", textValue = "2024"),
+            FieldValueEntity("alpha", "year", "films", textValue = "2000"),
+            FieldValueEntity("ete", "rating", "films", choiceOptionId = "s"),
+            FieldValueEntity("ete", "status", "films", choiceOptionId = "ONGOING"),
+            FieldValueEntity("alpha", "status", "films", choiceOptionId = "COMPLETED"),
+            FieldValueEntity("alpha", "rating", "films", choiceOptionId = "a"),
             FieldValueEntity("ete", "number", "films", numberValue = "10"),
             FieldValueEntity("alpha", "number", "films", numberValue = "2")),
-        listOf(RatingOptionEntity("s", "rating", "S", "s", 0),
-            RatingOptionEntity("a", "rating", "A", "a", 1)))
+        listOf(ChoiceOptionEntity("s", "rating", "S", "s", 0),
+            ChoiceOptionEntity("a", "rating", "A", "a", 1),
+            ChoiceOptionEntity("COMPLETED", "status", "Completed", "completed", 0),
+            ChoiceOptionEntity("ONGOING", "status", "Ongoing", "ongoing", 1)))
 
     private fun openBrowser(start: CollectionSnapshot = initial,
         beforeSortSave: suspend () -> Unit = {}) {
@@ -69,7 +70,7 @@ class CollectionBrowsingTest {
                             sortRequests++
                             beforeSortSave()
                             savedSort = Triple(field, reverse, status)
-                            data = data.copy(collection = data.collection.copy(sortFieldId = field, descending = reverse, sortStatus = status?.name))
+                            data = data.copy(collection = data.collection.copy(sortFieldId = field, descending = reverse, sortChoiceId = status))
                         }, onSorted = {})
                 }
             }
@@ -98,6 +99,7 @@ class CollectionBrowsingTest {
         openBrowser()
         compose.onNodeWithTag("sortCards").performClick()
         compose.onNodeWithTag("sortField-review").assertDoesNotExist()
+        compose.onNodeWithTag("sortOptions").performScrollToNode(hasTestTag("sortField-year"))
         compose.onNodeWithTag("sortField-year").performClick()
         compose.onNodeWithTag("sortOptions").assertDoesNotExist()
         compose.runOnIdle { assertEquals(Triple("year", true, null), savedSort) }
@@ -332,13 +334,13 @@ class CollectionBrowsingTest {
         compose.runOnIdle { assertEquals(1, renameRequests); assertEquals("Anime", renamed) }
     }
 
-    @Test fun resetRestoresPrimaryDefaultAndClearsSearchAndStatus() {
+    @Test fun resetRestoresPrimaryDefaultAndClearsSearchAndChoice() {
         openBrowser()
         compose.onNodeWithTag("resetBrowsing").assertIsNotEnabled()
         compose.onNodeWithTag("sortValueCount").assertDoesNotExist()
         compose.onNodeWithTag("sortCards").performClick()
-        compose.onNodeWithTag("sortOptions").performScrollToNode(hasTestTag("sortStatus-status-ONGOING"))
-        compose.onNodeWithTag("sortStatus-status-ONGOING").performClick()
+        compose.onNodeWithTag("sortOptions").performScrollToNode(hasTestTag("sortChoiceId-status-ONGOING"))
+        compose.onNodeWithTag("sortChoiceId-status-ONGOING").performClick()
         compose.onNodeWithTag("sortDirection").performClick()
         compose.onNodeWithTag("toggleSearch").performClick()
         compose.onNodeWithTag("searchCards").performTextInput("ETE")
@@ -475,17 +477,17 @@ class CollectionBrowsingTest {
         compose.onNodeWithText("Review: $completeNote").assertDoesNotExist()
     }
 
-    @Test fun statusFilterAndClosingSearchRestoreTheExpectedSet() {
+    @Test fun choiceFilterAndClosingSearchRestoreTheExpectedSet() {
         openBrowser()
         compose.onNodeWithTag("sortCards").performClick()
-        compose.onNodeWithTag("sortOptions").performScrollToNode(hasTestTag("sortStatus-status-ONGOING"))
-        compose.onNodeWithTag("sortStatus-status-ONGOING").performClick()
-        compose.runOnIdle { assertEquals(Triple("status", false, ItemStatus.ONGOING), savedSort) }
+        compose.onNodeWithTag("sortOptions").performScrollToNode(hasTestTag("sortChoiceId-status-ONGOING"))
+        compose.onNodeWithTag("sortChoiceId-status-ONGOING").performClick()
+        compose.runOnIdle { assertEquals(Triple("status", false, "ONGOING"), savedSort) }
         compose.onNodeWithTag("preview-ete").assertExists()
         compose.onNodeWithTag("preview-alpha").assertDoesNotExist()
         compose.onNodeWithTag("preview-none").assertDoesNotExist()
         compose.onNodeWithTag("sortDirection").performClick()
-        compose.runOnIdle { assertEquals(Triple("status", true, ItemStatus.ONGOING), savedSort) }
+        compose.runOnIdle { assertEquals(Triple("status", true, "ONGOING"), savedSort) }
         compose.onNodeWithTag("preview-alpha").assertDoesNotExist()
         compose.onNodeWithTag("preview-ete").assertExists()
         compose.onNodeWithTag("toggleSearch").performClick()
@@ -501,7 +503,7 @@ class CollectionBrowsingTest {
         val promoted = fields.single { it.id == id }
         val ordered = listOf(promoted) + fields.filterNot { it.id == id }
         return copy(collection = collection.copy(sortFieldId = id,
-            descending = FieldType.valueOf(promoted.type).defaultSortDescending(), secondaryFieldId = collection.secondaryFieldId.takeUnless { it == id }, sortStatus = null),
+            descending = FieldType.valueOf(promoted.type).defaultSortDescending(), secondaryFieldId = collection.secondaryFieldId.takeUnless { it == id }, sortChoiceId = null),
             fields = ordered.mapIndexed { index, f -> f.copy(position = index, isPrimary = index == 0, sortable = index == 0 || f.sortable) })
     }
 

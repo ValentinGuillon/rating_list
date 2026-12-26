@@ -16,8 +16,7 @@ class CardValueDraftTest {
         assertEquals(FieldValue.MonthYear(1, 1), CardValueDraft.parse(FieldType.MONTH_YEAR, "0001-01"))
         assertEquals(FieldValue.Years(listOf(2001, 2004, 2010)), CardValueDraft.parse(FieldType.YEARS, "2001,2004,2010"))
         assertEquals(FieldValue.YearPeriod(2001, 2010), CardValueDraft.parse(FieldType.YEAR_PERIOD, "2001:2010"))
-        assertEquals(FieldValue.Rating("rating-id"), CardValueDraft.parse(FieldType.RATING, "rating-id"))
-        assertEquals(FieldValue.Status(ItemStatus.ONGOING), CardValueDraft.parse(FieldType.STATUS, "ONGOING"))
+        assertEquals(FieldValue.Choice("rating-id"), CardValueDraft.parse(FieldType.CHOICE, "rating-id"))
     }
 
     @Test fun invalidValuesNeverParseAsAbsence() {
@@ -34,10 +33,10 @@ class CardValueDraftTest {
         assertFalse(CardValueDraft.valid(FieldType.YEAR_PERIOD, "2010:2001"))
         assertFalse(CardValueDraft.valid(FieldType.YEAR_PERIOD, "2001:"))
         assertFalse(CardValueDraft.valid(FieldType.YEAR_PERIOD, ":2001"))
-        assertFalse(CardValueDraft.valid(FieldType.RATING, "not-in-scale", setOf("a")))
-        assertTrue(CardValueDraft.valid(FieldType.RATING, "a", setOf("a")))
-        assertTrue(CardValueDraft.valid(FieldType.RATING, "", setOf("a")))
-        assertFalse(CardValueDraft.valid(FieldType.STATUS, "MISSING"))
+        assertFalse(CardValueDraft.valid(FieldType.CHOICE, "not-in-scale", setOf("a")))
+        assertTrue(CardValueDraft.valid(FieldType.CHOICE, "a", setOf("a")))
+        assertTrue(CardValueDraft.valid(FieldType.CHOICE, "", setOf("a")))
+        assertFalse(CardValueDraft.valid(FieldType.CHOICE, "MISSING", setOf("a")))
     }
 
     @Test fun periodsSupportIncompleteDraftsWithoutPersistingThem() {

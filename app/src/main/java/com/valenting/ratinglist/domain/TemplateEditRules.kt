@@ -1,28 +1,26 @@
 package com.valenting.ratinglist.domain
 
 enum class FieldRemoval { ARCHIVE, DELETE }
-data class RatingChoice(val id: String, val label: String)
-/** Stable IDs for an existing scale. A scale with any referencing card is read-only. */
-data class RatingScaleEdit(val options: List<RatingChoice>, val replacements: Map<String, String?> = emptyMap()) {
-    fun isValid(original: List<RatingChoice>, originalUsage: Map<String, Int> = emptyMap()): Boolean {
-        if (originalUsage.values.any { it > 0 }) return options == original && replacements.isEmpty()
+data class ChoiceOption(val id: String, val label: String)
+/** Stable identities for ordered choices; removals clear only the matching value on save. */
+data class ChoiceScaleEdit(val options: List<ChoiceOption>, val replacements: Map<String, String?> = emptyMap()) {
+    fun isValid(original: List<ChoiceOption>, originalUsage: Map<String, Int> = emptyMap()): Boolean {
         val ids = options.map { it.id }
         val removed = original.map { it.id }.toSet() - ids.toSet()
-        return validRatingLabels(options.map { it.label }) && ids.all { it.isNotBlank() } && ids.distinct().size == ids.size &&
-            replacements.keys == removed && replacements.values.all { it == null } &&
-            removed.none { (originalUsage[it] ?: 0) > 0 }
+        return validChoiceLabels(options.map { it.label }) && ids.all { it.isNotBlank() } && ids.distinct().size == ids.size &&
+            replacements.keys == removed && replacements.values.all { it == null }
     }
-    fun remove(id: String, replacement: String?, originalIds: Set<String>): RatingScaleEdit {
+    fun remove(id: String, replacement: String?, originalIds: Set<String>): ChoiceScaleEdit {
         require(options.any { it.id == id } && options.size > 1)
-        require(replacement == null || (replacement != id && options.any { it.id == replacement }))
+        require(replacement == null) { "Removing a choice clears its selection" }
         val next = replacements.mapValues { (_, target) -> if (target == id) replacement else target }.toMutableMap()
         if (id in originalIds) next[id] = replacement
         return copy(options = options.filterNot { it.id == id }, replacements = next)
     }
     fun canRemove(id: String, originalUsage: Map<String, Int>): Boolean =
-        options.size > 1 && options.any { it.id == id } && originalUsage.values.none { it > 0 }
+        options.size > 1 && options.any { it.id == id }
 
-    fun move(id: String, offset: Int): RatingScaleEdit {
+    fun move(id: String, offset: Int): ChoiceScaleEdit {
         val from = options.indexOfFirst { it.id == id }; val to = from + offset
         if (from !in options.indices || to !in options.indices) return this
         return copy(options = options.toMutableList().apply { add(to, removeAt(from)) })
@@ -38,10 +36,18 @@ data class ResolvedTemplateField(val draftId: String, val field: CreationField, 
 
 /** A pure resolver used by UI and the transactional repository. Existing records are never implicitly replaced. */
 class TemplateEditRules(val storedFields: List<StoredTemplateField>,
-    private val valuedFieldsByCard: Map<String, Set<String>> = emptyMap()) {
+    private val valuedFieldsByCard: Map<String, Set<String>> = emptyMap(),
+    private val choiceValuesByCard: Map<String, Map<String, String>> = emptyMap()) {
     fun cardsEmptiedByDeletion(draft: TemplateCreationDraft): Set<String> {
         val deleted = draft.removals.filterValues { it == FieldRemoval.DELETE }.keys
-        return valuedFieldsByCard.filterValues { ids -> ids.isNotEmpty() && deleted.containsAll(ids) }.keys
+        val removedOptions = resolve(draft).mapNotNull { row ->
+            val old = row.stored?.field?.choiceEdit ?: return@mapNotNull null
+            val next = row.field.choiceEdit ?: return@mapNotNull null
+            row.field.id to (old.options.map { it.id }.toSet() - next.options.map { it.id }.toSet())
+        }.toMap()
+        return valuedFieldsByCard.filter { (cardId, ids) -> ids.isNotEmpty() && ids.all { fieldId ->
+            fieldId in deleted || choiceValuesByCard[cardId]?.get(fieldId)?.let { it in removedOptions[fieldId].orEmpty() } == true
+        } }.keys
     }
     private val byId = storedFields.associateBy { it.field.id }
     fun initial(name: String, secondary: String?) = TemplateCreationDraft(name,
@@ -56,8 +62,8 @@ class TemplateEditRules(val storedFields: List<StoredTemplateField>,
             val saved = byId[f.id]
             val recovering = saved != null && (saved.archived || draft.removals[saved.field.id] == FieldRemoval.ARCHIVE)
             val effective = if (saved == null) f else f.copy(type = saved.field.type,
-                sortable = f.primary || f.sortable, ratingLabels = saved.field.ratingLabels,
-                ratingEdit = if (recovering) saved.field.ratingEdit else f.ratingEdit ?: saved.field.ratingEdit)
+                sortable = f.primary || f.sortable, choiceLabels = saved.field.choiceLabels,
+                choiceEdit = f.choiceEdit ?: saved.field.choiceEdit)
             ResolvedTemplateField(f.id, effective, saved, recovering)
         }
     }
@@ -117,8 +123,8 @@ class TemplateEditRules(val storedFields: List<StoredTemplateField>,
             val raw = draft.fields.first { it.id == row.draftId }
             // Old field type never changes. The primary designation belongs to the draft.
             (old == null || raw.type == old.type) &&
-                (old == null || old.type != FieldType.RATING || row.field.ratingEdit?.isValid(requireNotNull(old.ratingEdit).options, row.stored.optionUsage) == true) &&
-                (old != null || raw.ratingEdit == null)
+                (old == null || old.type != FieldType.CHOICE || row.field.choiceEdit?.isValid(requireNotNull(old.choiceEdit).options, row.stored.optionUsage) == true) &&
+                (old != null || raw.choiceEdit == null)
         }
     }
 }

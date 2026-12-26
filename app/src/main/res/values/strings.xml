@@ -75,20 +75,20 @@
     <string name="type_year">Year</string>
     <string name="type_years">Years</string>
     <string name="type_year_period">Year period</string>
-    <string name="type_rating">Rating</string>
-    <string name="type_status">Status</string>
+    <string name="type_choice">Choice</string>
+
     <string name="preview_secondary_field">Secondary field</string>
     <string name="no_secondary_field">-</string>
     <string name="unnamed_field">Unnamed field %1$d</string>
-    <string name="rating_scale">Rating scale</string>
-    <string name="rating_scale_count">Rating scale (%1$d)</string>
-    <string name="rating_scale_instructions">Arrange ratings from highest to lowest.</string>
-    <string name="rating_scale_invalid">Enter at least one rating. Each label must be unique.</string>
-    <string name="rating_scale_default">Restore default scale</string>
+    <string name="choice_scale">Choices</string>
+    <string name="choice_scale_count">Choices (%1$d)</string>
+    <string name="choice_scale_instructions">Define at least one choice. Their order determines sorting.</string>
+    <string name="choice_scale_invalid">Enter at least one choice. Each label must be unique and cannot be a dash.</string>
+    <string name="choice_scale_default">Rating preset</string>
     <string name="discard_title">Discard changes?</string>
     <string name="discard_message">Your unsaved changes will be lost.</string>
     <string name="restore_collection_title">Restore collection?</string>
-    <string name="restore_collection_message">Restore %1$s with its original template, rating scales and cards? Your current creation draft will not be applied.</string>
+    <string name="restore_collection_message">Restore %1$s with its original template, choices and cards? Your current creation draft will not be applied.</string>
     <string name="restore_existing_message">Restore %1$s with its original template and cards?</string>
     <string name="remove_collection_message">Archive %1$s to keep its data, or delete it permanently.</string>
     <string name="delete_collection_message">Permanently delete %1$s and all of its data (%2$d cards)? This cannot be undone.</string>
@@ -110,22 +110,22 @@
     <string name="field_value_count">Cards using this field: %1$d</string>
     <string name="delete_field_message">Permanently delete %1$s and its values in %2$d cards when you confirm the template? This cannot be undone after saving.</string>
     <string name="archived_field_match">A field with this name is archived. Restore it or create a separate field.</string>
-    <string name="restored_scale_locked">The original rating scale will be restored. You can edit it after saving the template.</string>
-    <string name="edit_rating_instructions">Highest to lowest. You can rename or move ratings; ratings used by cards cannot be removed.</string>
-    <string name="rating_label">Rating label</string>
-    <string name="action_add_rating">+ Rating</string>
-    <string name="remove_rating_title">Remove rating?</string>
-    <string name="remove_rating_message">The rating %1$s is used by %2$d cards. Choose whether to replace it or clear those values.</string>
-    <string name="rating_replacement">Replace with</string>
-    <string name="clear_rating_values">Clear values</string>
+
+    <string name="edit_choice_instructions">Rename, reorder, add or remove choices. Removing a used choice clears it from the affected cards when the template is saved.</string>
+    <string name="choice_label">Choice label</string>
+    <string name="action_add_choice">+ Choice</string>
+    <string name="remove_choice_title">Remove choice?</string>
+    <string name="remove_choice_message">The choice %1$s is used by %2$d cards. Removing it will clear these selections when you save the template.</string>
+
+    <string name="clear_choice_values">Remove choice</string>
     <string name="confirm_template_changes_title">Save template changes?</string>
     <string name="template_summary_added">Additions</string>
     <string name="template_summary_removed">Removals</string>
     <string name="template_summary_modified">Modifications</string>
     <string name="template_summary_collection_rename">Collection name</string>
     <string name="template_summary_sortable">Sortable: %1$s</string>
-    <string name="template_summary_rating_label">%1$d. %2$s</string>
-    <string name="template_summary_rating_count">Cards using this rating: %1$d</string>
+    <string name="template_summary_choice_label">%1$d. %2$s</string>
+    <string name="template_summary_choice_count">Cards using this choice: %1$d</string>
     <string name="template_summary_archive_preserves">Existing values will be preserved.</string>
     <string name="template_summary_delete_loses">Existing values will be permanently deleted.</string>
     <string name="action_edit_card">Edit card</string>
@@ -142,15 +142,12 @@
     <string name="latest_year">Latest year</string>
     <string name="action_select_value">Select</string>
     <string name="action_clear_value">Clear</string>
-    <string name="status_canceled">Canceled</string>
-    <string name="status_completed">Completed</string>
-    <string name="status_ongoing">Ongoing</string>
+
     <string name="type_month_year">Month Year</string>
     <string name="select_month_year">Select month — %1$d</string>
     <string name="field_identity">Field: %1$s</string>
     <string name="archive_preserve_values">Archive to preserve these values.</string>
-    <string name="rating_option_locked">Cannot remove: used by %1$d cards.</string>
-    <string name="rating_scale_in_use">This rating scale is in use and cannot be changed.</string>
+
     <string name="sort_title">Sort by</string>
     <string name="sort_mode_default">Default order</string>
     <string name="sort_mode_reverse">Reverse order</string>
@@ -161,7 +158,7 @@
     <string name="search_result_count">%1$d / %2$d cards</string>
     <string name="search_close">Close search</string>
     <string name="backup_working">Processing profile…</string>
-    <string name="backup_unsupported_version">This backup uses an unsupported format version. Update the app before importing it.</string>
+    <string name="backup_unsupported_version">This backup uses an unsupported format version. Only the current development format can be imported.</string>
     <string name="backup_import_invalid">Could not read a valid Rating List profile. Your current data has not changed.</string>
     <string name="backup_same_file">Choose a different file for the backup of your current profile.</string>
     <string name="backup_export_success">Profile exported successfully. Keep the backup file somewhere safe.</string>
@@ -221,7 +218,7 @@
     <string name="template_summary_order_before">Before:</string>
     <string name="template_summary_order_after">After:</string>
     <string name="template_summary_empty_cards">Cards to be deleted: %1$d</string>
-    <string name="template_summary_empty_cards_details">These cards will have no values left, including archived values, after the permanent field deletions. They will be deleted permanently.</string>
+    <string name="template_summary_empty_cards_details">These cards will have no values left, including archived values, after the field or choice deletions. They will be deleted permanently.</string>
     <string name="template_summary_archived_deletions">Permanently deleted archived fields</string>
     <string name="template_summary_archived_field">%1$s — %2$s (archived)</string>
     <string name="template_summary_unattributed_order">Field order changed.</string>
@@ -232,5 +229,5 @@
     <string name="template_summary_previous_position">Previous position: %1$d</string>
     <string name="template_summary_moved">Moved relative to other fields</string>
     <string name="template_summary_property">%1$s: %2$s</string>
-    <string name="template_summary_rating_reordered">Rating order changed</string>
+    <string name="template_summary_choice_reordered">Choice order changed</string>
 </resources>

@@ -13,17 +13,17 @@ fun browseTextKey(text: String): String {
     return Normalizer.normalize(lower, Normalizer.Form.NFD).replace(combiningMarks, "")
 }
 
-/** Natural comparator direction for Default mode. Rating stores its highest rank at position zero. */
+/** Natural comparator direction for Default mode. Choice stores its highest rank at position zero. */
 fun FieldType.defaultSortDescending(): Boolean = when (this) {
-    FieldType.TEXT, FieldType.LONG_TEXT, FieldType.RATING, FieldType.STATUS -> false
+    FieldType.TEXT, FieldType.LONG_TEXT, FieldType.CHOICE -> false
     FieldType.NUMBER, FieldType.YEAR, FieldType.MONTH_YEAR, FieldType.YEARS,
     FieldType.YEAR_PERIOD, FieldType.DATE, FieldType.DATES, FieldType.PERIOD, FieldType.PERIODS -> true
 }
 
 /** The arrow represents the displayed order, not the underlying numeric rank.
- * For Rating an ascending position index means highest-to-lowest rating. */
+ * For Choice an ascending position index means highest-to-lowest option order. */
 fun FieldType.sortOrderIsDescending(descending: Boolean): Boolean =
-    if (this == FieldType.RATING) !descending else descending
+    if (this == FieldType.CHOICE) !descending else descending
 
 /** The existing persisted comparator direction also encodes the collection's mode. */
 fun FieldType.isReverseSortMode(descending: Boolean): Boolean = descending != defaultSortDescending()
@@ -37,12 +37,12 @@ fun sortDirectionForSelection(currentType: FieldType, currentDescending: Boolean
 data class BrowsableCard(val id: String, val primary: String, val value: FieldValue?,
     val primaryValue: FieldValue? = primary.takeIf { it.isNotBlank() }?.let { FieldValue.Text(it) })
 
-/** Typed sort and optional Status filtering. Missing sort values are included last in either direction.
+/** Typed sort and optional Choice filtering. Missing sort values are included last in either direction.
  * Only the chosen field is reversed, never the default primary tie-breaker. */
 object CardBrowsing {
     private data class Row(val card: BrowsableCard, val primaryKey: Comparable<*>?, val sortKey: Comparable<*>?)
 
-    private fun key(value: FieldValue?, ratingPositions: Map<String, Int>): Comparable<*>? = when (value) {
+    private fun key(value: FieldValue?, choicePositions: Map<String, Int>): Comparable<*>? = when (value) {
         null -> null
         is FieldValue.Text -> value.value.takeUnless { it.isBlank() }?.let(::browseTextKey)
         is FieldValue.Number -> value.value
@@ -54,31 +54,26 @@ object CardBrowsing {
         is FieldValue.YearPeriod -> value.first
         is FieldValue.Period -> value.value.first.orderKey
         is FieldValue.Periods -> value.values.minOfOrNull { it.first.orderKey }
-        is FieldValue.Rating -> ratingPositions[value.optionId]
-        is FieldValue.Status -> when (value.value) {
-            ItemStatus.CANCELED -> 0
-            ItemStatus.COMPLETED -> 1
-            ItemStatus.ONGOING -> 2
-        }
+        is FieldValue.Choice -> choicePositions[value.optionId]
     }
 
     // All non-null keys in a collection come from a single validated field type.
     @Suppress("UNCHECKED_CAST")
     private fun compare(a: Comparable<*>, b: Comparable<*>): Int = (a as Comparable<Any>).compareTo(b)
 
-    fun filledCount(cards: List<BrowsableCard>, ratingPositions: Map<String, Int> = emptyMap()): Int =
-        cards.count { key(it.value, ratingPositions) != null }
+    fun filledCount(cards: List<BrowsableCard>, choicePositions: Map<String, Int> = emptyMap()): Int =
+        cards.count { key(it.value, choicePositions) != null }
 
     fun ordered(cards: List<BrowsableCard>, query: String, descending: Boolean,
-        ratingPositions: Map<String, Int> = emptyMap(), statusFilter: ItemStatus? = null,
+        choicePositions: Map<String, Int> = emptyMap(), choiceFilter: String? = null,
         primaryType: FieldType = FieldType.TEXT): List<BrowsableCard> {
         val needle = browseTextKey(query.trim())
         val rows = cards.mapNotNull { card ->
             val primaryKey = browseTextKey(card.primary)
-            val sortKey = key(card.value, ratingPositions)
+            val sortKey = key(card.value, choicePositions)
             if (needle !in primaryKey ||
-                (statusFilter != null && (card.value as? FieldValue.Status)?.value != statusFilter)) null
-            else Row(card, key(card.primaryValue, ratingPositions), sortKey)
+                (choiceFilter != null && (card.value as? FieldValue.Choice)?.optionId != choiceFilter)) null
+            else Row(card, key(card.primaryValue, choicePositions), sortKey)
         }
         return rows.sortedWith { a, b ->
             val x = a.sortKey; val y = b.sortKey

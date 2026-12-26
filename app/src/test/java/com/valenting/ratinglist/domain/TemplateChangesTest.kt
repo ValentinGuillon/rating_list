@@ -4,12 +4,12 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class TemplateChangesTest {
-    private val scale = RatingScaleEdit(listOf(RatingChoice("a", "A"), RatingChoice("b", "B"), RatingChoice("c", "C")))
+    private val scale = ChoiceScaleEdit(listOf(ChoiceOption("a", "A"), ChoiceOption("b", "B"), ChoiceOption("c", "C")))
     private val primary = StoredTemplateField(CreationField("p", "Name", primary = true), false, 4)
     private val number = StoredTemplateField(CreationField("n", "Score", FieldType.NUMBER, sortable = false), false, 2)
     private val duplicate = StoredTemplateField(CreationField("d", "Score", FieldType.NUMBER), false, 3)
-    private val rating = StoredTemplateField(CreationField("r", "Rating", FieldType.RATING,
-        ratingLabels = scale.options.map { it.label }, ratingEdit = scale), false)
+    private val rating = StoredTemplateField(CreationField("r", "Rating", FieldType.CHOICE,
+        choiceLabels = scale.options.map { it.label }, choiceEdit = scale), false)
     private val archived = StoredTemplateField(CreationField("old", "Notes", FieldType.LONG_TEXT), true, 5)
     private val rules = TemplateEditRules(listOf(primary, number, duplicate, rating, archived))
     private val initial = rules.initial("Films", "n")
@@ -86,21 +86,21 @@ class TemplateChangesTest {
         assertEquals(TemplateChangeCategory.ADDED, result.first().category)
     }
 
-    @Test fun ratingChangesCompareStableOptionsAndIgnoreTransientEdits() {
-        val options = listOf(RatingChoice("b", "Good"), RatingChoice("a", "A"), RatingChoice("x", "New"))
-        val draft = initial.replace(rating.field.copy(ratingEdit = RatingScaleEdit(options, mapOf("c" to null))))
+    @Test fun choiceChangesCompareStableOptionsAndIgnoreTransientEdits() {
+        val options = listOf(ChoiceOption("b", "Good"), ChoiceOption("a", "A"), ChoiceOption("x", "New"))
+        val draft = initial.replace(rating.field.copy(choiceEdit = ChoiceScaleEdit(options, mapOf("c" to null))))
         val result = changes(draft)
         assertEquals(4, result.size)
-        assertEquals("x", result.filterIsInstance<TemplateChange.RatingAdded>().single().option.id)
-        assertEquals("c", result.filterIsInstance<TemplateChange.RatingRemoved>().single().option.id)
-        assertEquals(0, result.filterIsInstance<TemplateChange.RatingRemoved>().single().valueCount)
-        assertEquals("Good", result.filterIsInstance<TemplateChange.RatingRenamed>().single().after.label)
-        assertEquals(listOf("b", "a"), result.filterIsInstance<TemplateChange.RatingOrderChanged>().single().after.map { it.id })
-        val added = scale.copy(options = scale.options + RatingChoice("temporary", "D"))
+        assertEquals("x", result.filterIsInstance<TemplateChange.ChoiceAdded>().single().option.id)
+        assertEquals("c", result.filterIsInstance<TemplateChange.ChoiceRemoved>().single().option.id)
+        assertEquals(0, result.filterIsInstance<TemplateChange.ChoiceRemoved>().single().valueCount)
+        assertEquals("Good", result.filterIsInstance<TemplateChange.ChoiceRenamed>().single().after.label)
+        assertEquals(listOf("b", "a"), result.filterIsInstance<TemplateChange.ChoiceOrderChanged>().single().after.map { it.id })
+        val added = scale.copy(options = scale.options + ChoiceOption("temporary", "D"))
         val reverted = added.remove("temporary", null, scale.options.map { it.id }.toSet())
-        assertTrue(changes(initial.replace(rating.field.copy(ratingEdit = reverted))).isEmpty())
-        val newScale = CreationField("new", "Rating", FieldType.RATING, ratingLabels = listOf("Yes", "No"))
-        assertEquals(listOf("Yes", "No"), (changes(initial.copy(fields = initial.fields + newScale)).single() as TemplateChange.FieldAdded).ratings)
+        assertTrue(changes(initial.replace(rating.field.copy(choiceEdit = reverted))).isEmpty())
+        val newScale = CreationField("new", "Rating", FieldType.CHOICE, choiceLabels = listOf("Yes", "No"))
+        assertEquals(listOf("Yes", "No"), (changes(initial.copy(fields = initial.fields + newScale)).single() as TemplateChange.FieldAdded).choices)
     }
 
     @Test fun restoringAnArchivedMatchUsesItsIdentityNotTheTemporaryNewRow() {
@@ -250,22 +250,22 @@ class TemplateChangesTest {
         assertTrue(rules.comparison(original, original).before.all { it.category == null })
     }
 
-    @Test fun comparisonShowsRatingOptionsInTheirActualOrdersAndColorsOnlyChangedOptions() {
-        val options = listOf(RatingChoice("b", "Good"), RatingChoice("a", "A"), RatingChoice("x", "New"))
-        val draft = initial.replace(rating.field.copy(ratingEdit = RatingScaleEdit(options, mapOf("c" to null))))
+    @Test fun comparisonShowsChoiceOptionsInTheirActualOrdersAndColorsOnlyChangedOptions() {
+        val options = listOf(ChoiceOption("b", "Good"), ChoiceOption("a", "A"), ChoiceOption("x", "New"))
+        val draft = initial.replace(rating.field.copy(choiceEdit = ChoiceScaleEdit(options, mapOf("c" to null))))
         val view = rules.comparison(initial, draft)
         val old = view.before.last()
         val next = view.after.last()
-        assertTrue(old.ratingReordered && next.ratingReordered)
-        assertEquals(listOf("a", "b", "c"), old.ratings!!.map { it.option.id })
-        assertEquals(listOf("b", "a", "x"), next.ratings!!.map { it.option.id })
-        assertEquals(listOf(null, TemplateChangeCategory.MODIFIED, TemplateChangeCategory.REMOVED), old.ratings.map { it.category })
-        assertEquals(listOf(TemplateChangeCategory.MODIFIED, null, TemplateChangeCategory.ADDED), next.ratings.map { it.category })
-        assertEquals(0, old.ratings.last().removedValueCount)
-        val newScale = CreationField("new", "Rating", FieldType.RATING, ratingLabels = listOf("Yes", "No"))
+        assertTrue(old.choiceReordered && next.choiceReordered)
+        assertEquals(listOf("a", "b", "c"), old.choices!!.map { it.option.id })
+        assertEquals(listOf("b", "a", "x"), next.choices!!.map { it.option.id })
+        assertEquals(listOf(null, TemplateChangeCategory.MODIFIED, TemplateChangeCategory.REMOVED), old.choices.map { it.category })
+        assertEquals(listOf(TemplateChangeCategory.MODIFIED, null, TemplateChangeCategory.ADDED), next.choices.map { it.category })
+        assertEquals(0, old.choices.last().removedValueCount)
+        val newScale = CreationField("new", "Rating", FieldType.CHOICE, choiceLabels = listOf("Yes", "No"))
         val added = rules.comparison(initial, initial.copy(fields = initial.fields + newScale)).after.last()
-        assertEquals(listOf("Yes", "No"), added.ratings!!.map { it.option.label })
-        assertTrue(added.ratings.all { it.category == TemplateChangeCategory.ADDED })
+        assertEquals(listOf("Yes", "No"), added.choices!!.map { it.option.label })
+        assertTrue(added.choices.all { it.category == TemplateChangeCategory.ADDED })
     }
 
     @Test fun comparisonRowsSplitMovedFieldsAndPairUnmovedDuplicateNames() {

@@ -1,5 +1,7 @@
 # Pre-release review (increment 25)
 
+> Historical review of increment 25, not the current development schema or verification result. See DATABASE.md and CHANGELOG.md for the current model.
+
 Reviewed the committed `RatingList-pre-release.zip` supplied after increment 24, rather than reconstructing the project from successive patches. The archive passed its ZIP integrity check. Application ID: `com.valenting.ratinglist`; minimum SDK 26; Room schema 6; portable profile format 4. Dependency versions and versionCode/versionName are unchanged by this review.
 
 ## Checks completed

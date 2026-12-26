@@ -105,16 +105,16 @@ data class TemplateComparisonField(
     val category: TemplateChangeCategory?,
     val sortable: Boolean? = null,
     val roles: Map<TemplateFieldRole, Boolean> = emptyMap(),
-    val ratings: List<TemplateComparisonRating>? = null,
-    val ratingReordered: Boolean = false,
+    val choices: List<TemplateComparisonChoice>? = null,
+    val choiceReordered: Boolean = false,
     val renamedCounterpart: TemplateFieldRef? = null,
     val movedCounterpartPosition: Int? = null,
     val removal: TemplateChange.FieldRemoved? = null,
     val restoredValueCount: Int? = null,
 )
 
-data class TemplateComparisonRating(
-    val option: TemplateRatingRef,
+data class TemplateComparisonChoice(
+    val option: TemplateChoiceRef,
     val category: TemplateChangeCategory?,
     val removedValueCount: Int? = null,
 )
@@ -136,13 +136,13 @@ fun TemplateEditRules.comparison(original: TemplateCreationDraft, draft: Templat
     val sortables = changes.filterIsInstance<TemplateChange.SortableChanged>().associateBy { it.field.id }
     val order = changes.filterIsInstance<TemplateChange.FieldOrderChanged>().singleOrNull()
     val roles = changes.filterIsInstance<TemplateChange.RoleChanged>()
-    val ratingAdds = changes.filterIsInstance<TemplateChange.RatingAdded>().groupBy { it.field.id }
-    val ratingRemoves = changes.filterIsInstance<TemplateChange.RatingRemoved>().groupBy { it.field.id }
-    val ratingRenames = changes.filterIsInstance<TemplateChange.RatingRenamed>().groupBy { it.field.id }
-    val ratingOrders = changes.filterIsInstance<TemplateChange.RatingOrderChanged>().map { it.field.id }.toSet()
-    val ratingChanges = ratingAdds.keys + ratingRemoves.keys + ratingRenames.keys + ratingOrders
+    val choiceAdds = changes.filterIsInstance<TemplateChange.ChoiceAdded>().groupBy { it.field.id }
+    val choiceRemoves = changes.filterIsInstance<TemplateChange.ChoiceRemoved>().groupBy { it.field.id }
+    val choiceRenames = changes.filterIsInstance<TemplateChange.ChoiceRenamed>().groupBy { it.field.id }
+    val choiceOrders = changes.filterIsInstance<TemplateChange.ChoiceOrderChanged>().map { it.field.id }.toSet()
+    val choiceChanges = choiceAdds.keys + choiceRemoves.keys + choiceRenames.keys + choiceOrders
     val moved = order?.movedIds.orEmpty()
-    val modified = restores.keys + renames.keys + sortables.keys + moved + ratingChanges +
+    val modified = restores.keys + renames.keys + sortables.keys + moved + choiceChanges +
         roles.flatMap { listOfNotNull(it.before?.id, it.after?.id) }
 
     fun cell(field: CreationField, position: Int, after: Boolean, archived: Boolean = false): TemplateComparisonField {
@@ -157,13 +157,13 @@ fun TemplateEditRules.comparison(original: TemplateCreationDraft, draft: Templat
             .associate { it.role to ((if (after) it.after else it.before)?.id == id) }
         // New/removed fields need only the role they actually hold on their existing side.
         val displayRoles = if (id in adds || id in removes || id in restores) relevantRoles.filterValues { it } else relevantRoles
-        val options = if (!archived && field.type == FieldType.RATING && (id in ratingChanges || id in adds)) {
-            val source = field.ratingEdit?.options ?: field.ratingLabels.mapIndexed { i, label -> RatingChoice("new-$i", label) }
-            val added = ratingAdds[id].orEmpty().map { it.option.id }.toSet()
-            val removed = ratingRemoves[id].orEmpty().associateBy { it.option.id }
-            val renamed = ratingRenames[id].orEmpty().map { it.before.id }.toSet()
+        val options = if (!archived && field.type == FieldType.CHOICE && (id in choiceChanges || id in adds)) {
+            val source = field.choiceEdit?.options ?: field.choiceLabels.mapIndexed { i, label -> ChoiceOption("new-$i", label) }
+            val added = choiceAdds[id].orEmpty().map { it.option.id }.toSet()
+            val removed = choiceRemoves[id].orEmpty().associateBy { it.option.id }
+            val renamed = choiceRenames[id].orEmpty().map { it.before.id }.toSet()
             source.mapIndexed { i, option ->
-                TemplateComparisonRating(TemplateRatingRef(option.id, CollectionRules.name(option.label), i + 1),
+                TemplateComparisonChoice(TemplateChoiceRef(option.id, CollectionRules.name(option.label), i + 1),
                     when {
                         id in adds || option.id in added -> TemplateChangeCategory.ADDED
                         option.id in removed -> TemplateChangeCategory.REMOVED
@@ -178,8 +178,8 @@ fun TemplateEditRules.comparison(original: TemplateCreationDraft, draft: Templat
             category = category,
             sortable = field.sortable.takeIf { !archived && (id in adds || id in sortables) },
             roles = displayRoles,
-            ratings = options,
-            ratingReordered = !archived && id in ratingOrders,
+            choices = options,
+            choiceReordered = !archived && id in choiceOrders,
             renamedCounterpart = renames[id]?.let { if (after) it.before else it.after },
             movedCounterpartPosition = if (id in moved) (if (after) beforeById else afterById)[id] else null,
             removal = removes[id].takeIf { !after },

@@ -4,10 +4,10 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class TemplateEditRulesTest {
-    private val scale = RatingScaleEdit(listOf(RatingChoice("optA", "A"), RatingChoice("optB", "B"), RatingChoice("optC", "C")))
+    private val scale = ChoiceScaleEdit(listOf(ChoiceOption("optA", "A"), ChoiceOption("optB", "B"), ChoiceOption("optC", "C")))
     private val primary = StoredTemplateField(CreationField("p", "Name", primary = true), false)
     private val number = StoredTemplateField(CreationField("n", "Episodes", FieldType.NUMBER), false, 2)
-    private val rating = StoredTemplateField(CreationField("r", "Rating", FieldType.RATING, ratingLabels = scale.options.map { it.label }, ratingEdit = scale), true, 3, mapOf("optA" to 2, "optB" to 1))
+    private val rating = StoredTemplateField(CreationField("r", "Rating", FieldType.CHOICE, choiceLabels = scale.options.map { it.label }, choiceEdit = scale), true, 3, mapOf("optA" to 2, "optB" to 1))
     private val rules = TemplateEditRules(listOf(primary, number, rating))
     private val initial = rules.initial("Anime", "n")
 
@@ -23,9 +23,9 @@ class TemplateEditRulesTest {
         assertTrue(rules.isValid(selected))
         assertTrue(resolved.recovering)
         assertEquals("r", resolved.stored!!.field.id)
-        assertEquals(FieldType.RATING, resolved.field.type)
+        assertEquals(FieldType.CHOICE, resolved.field.type)
         assertEquals(rating.field.sortable, resolved.field.sortable)
-        assertEquals(scale, resolved.field.ratingEdit)
+        assertEquals(scale, resolved.field.choiceEdit)
         assertEquals("r", selected.secondaryId)
         assertEquals(selected, decodeCreationDraft(selected.encode()))
         assertEquals(initial, added.remove(draftId))
@@ -88,27 +88,48 @@ class TemplateEditRulesTest {
         assertEquals(initial.copy(secondaryId = null), recovered)
     }
 
-    @Test fun usedScalesAreReadOnlyUntilAllRatingsAreCleared() {
+    @Test fun usedChoicesCanBeRenamedReorderedAddedAndRemoved() {
         val ids = scale.options.map { it.id }.toSet()
         val renamed = scale.copy(options = scale.options.map { if (it.id == "optA") it.copy(label = "Great") else it })
         val moved = scale.move("optA", 1)
-        val removed = scale.remove("optC", null, ids)
-        val added = scale.copy(options = scale.options + RatingChoice("optD", "D"))
-        assertTrue(scale.isValid(scale.options, rating.optionUsage))
+        val removed = scale.remove("optA", null, ids)
+        val added = scale.copy(options = scale.options + ChoiceOption("optD", "D"))
         for (change in listOf(renamed, moved, removed, added)) {
-            assertFalse(change.isValid(scale.options, rating.optionUsage))
+            assertTrue(change.isValid(scale.options, rating.optionUsage))
             assertTrue(change.isValid(scale.options, emptyMap()))
         }
-        assertTrue(scale.options.none { scale.canRemove(it.id, rating.optionUsage) })
-        assertTrue(scale.canRemove("optC", emptyMap()))
+        assertTrue(scale.options.all { scale.canRemove(it.id, rating.optionUsage) })
+        val one = removed.remove("optB", null, ids)
+        assertTrue(one.isValid(scale.options, rating.optionUsage))
+        assertFalse(one.canRemove("optC", rating.optionUsage))
+        assertFalse(scale.copy(options = emptyList()).isValid(scale.options))
+        assertFalse(scale.copy(options = scale.options.map { it.copy(label = "same") }).isValid(scale.options))
+        assertFalse(removed.copy(replacements = emptyMap()).isValid(scale.options))
         val activeRules = TemplateEditRules(listOf(primary, rating.copy(archived = false)))
         val before = activeRules.initial("Anime", "r")
-        assertTrue(activeRules.isValid(before))
-        assertFalse(activeRules.isValid(before.replace(rating.field.copy(ratingEdit = renamed))))
-        assertFalse(activeRules.isValid(before.replace(rating.field.copy(ratingEdit = removed))))
-        val unusedRules = TemplateEditRules(listOf(primary, rating.copy(archived = false, valueCount = 0, optionUsage = emptyMap())))
-        val edited = before.replace(rating.field.copy(ratingEdit = removed))
-        assertTrue(unusedRules.isValid(edited))
+        val edited = before.replace(rating.field.copy(choiceEdit = removed))
+        assertTrue(activeRules.isValid(edited))
         assertEquals(edited, decodeCreationDraft(edited.encode()))
     }
+
+    @Test fun choiceAndFieldDeletionsCountOnlyCardsLosingTheirFinalStoredValue() {
+        val active = rating.copy(archived = false, valueCount = 5, optionUsage = mapOf("optA" to 4, "optB" to 1))
+        val archive = StoredTemplateField(CreationField("hidden", "Hidden"), true)
+        val rules = TemplateEditRules(listOf(primary, number, active, archive),
+            mapOf("onlyChoice" to setOf("r"), "both" to setOf("r", "n"),
+                "hidden" to setOf("r", "hidden"), "otherChoice" to setOf("r"), "primary" to setOf("p", "r")),
+            mapOf("onlyChoice" to mapOf("r" to "optA"), "both" to mapOf("r" to "optA"),
+                "hidden" to mapOf("r" to "optA"), "otherChoice" to mapOf("r" to "optB"), "primary" to mapOf("r" to "optA")))
+        val before = rules.initial("Anime", "r")
+        val edited = before.replace(active.field.copy(choiceEdit = scale.remove("optA", null, scale.options.map { it.id }.toSet())))
+        assertTrue(rules.isValid(edited))
+        assertEquals(setOf("onlyChoice"), rules.cardsEmptiedByDeletion(edited))
+        val deleted = rules.remove(edited, "n", FieldRemoval.DELETE)
+        assertEquals(setOf("onlyChoice", "both"), rules.cardsEmptiedByDeletion(deleted))
+        val archived = rules.remove(edited, "n", FieldRemoval.ARCHIVE)
+        assertEquals(setOf("onlyChoice"), rules.cardsEmptiedByDeletion(archived))
+        assertEquals(2, rules.changes(before, deleted).filterIsInstance<TemplateChange.CardsEmptied>().single().count)
+        assertEquals(4, rules.changes(before, deleted).filterIsInstance<TemplateChange.ChoiceRemoved>().single().valueCount)
+    }
+
 }

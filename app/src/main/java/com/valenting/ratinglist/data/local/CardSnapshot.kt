@@ -10,8 +10,7 @@ fun FieldValueEntity.rawValue(type: FieldType): String = when (type) {
     FieldType.NUMBER -> numberValue?.let { BigDecimal(it).toPlainString() }.orEmpty()
     FieldType.YEAR -> firstYear?.toString().orEmpty()
     FieldType.YEAR_PERIOD -> CardValueDraft.period(firstYear, latestYear)
-    FieldType.RATING -> ratingOptionId.orEmpty()
-    FieldType.STATUS -> statusValue.orEmpty()
+    FieldType.CHOICE -> choiceOptionId.orEmpty()
 }
 
 fun CollectionSnapshot.cardDraft(cardId: String?, currentYear: Int = java.time.Year.now().value): Map<String, String> {
@@ -26,9 +25,9 @@ fun CollectionSnapshot.sortField(): FieldEntity = activeFields().let { active ->
     active.firstOrNull { it.id == collection.sortFieldId && it.sortable } ?: active.single { it.isPrimary }
 }
 
-fun CollectionSnapshot.statusFilter(sort: FieldEntity = sortField()): ItemStatus? =
-    if (sort.id == collection.sortFieldId && sort.type == FieldType.STATUS.name)
-        ItemStatus.entries.firstOrNull { it.name == collection.sortStatus } else null
+fun CollectionSnapshot.choiceFilter(sort: FieldEntity = sortField()): String? =
+    if (sort.id == collection.sortFieldId && sort.type == FieldType.CHOICE.name)
+        collection.sortChoiceId?.takeIf { id -> choiceOptions.any { it.fieldId == sort.id && it.id == id } } else null
 
 fun CollectionSnapshot.primaryField(): FieldEntity = activeFields().single { it.isPrimary }
 
@@ -56,25 +55,25 @@ private fun CollectionSnapshot.browseEntries(sort: FieldEntity, primaryDisplay: 
     val primaryType = FieldType.valueOf(primary.type)
     val stored = values.filter { it.fieldId == sort.id }.associateBy { it.cardId }
     val primaryStored = if (sort.id == primary.id) stored else values.filter { it.fieldId == primary.id }.associateBy { it.cardId }
-    val labels = ratingOptions.filter { it.fieldId == primary.id }.associate { it.id to it.label }
+    val labels = choiceOptions.filter { it.fieldId == primary.id }.associate { it.id to it.label }
     return cards.map { card ->
         val value = stored[card.id]?.let { CardValueDraft.parse(type, it.rawValue(type)) }
         val raw = primaryStored[card.id]?.rawValue(primaryType).orEmpty()
         val primaryValue = if (sort.id == primary.id) value else CardValueDraft.parse(primaryType, raw)
-        val search = primaryDisplay?.invoke(raw) ?: if (primaryType == FieldType.RATING) labels[raw].orEmpty() else raw
+        val search = primaryDisplay?.invoke(raw) ?: if (primaryType == FieldType.CHOICE) labels[raw].orEmpty() else raw
         BrowsableCard(card.id, search, value, primaryValue)
     }
 }
 
-private fun CollectionSnapshot.ratingPositions(): Map<String, Int> = ratingOptions.associate { it.id to it.position }
+private fun CollectionSnapshot.choicePositions(): Map<String, Int> = choiceOptions.associate { it.id to it.position }
 
 fun CollectionSnapshot.sortValueCount(sort: FieldEntity): Int =
-    CardBrowsing.filledCount(browseEntries(sort), ratingPositions())
+    CardBrowsing.filledCount(browseEntries(sort), choicePositions())
 
 fun CollectionSnapshot.browseCards(query: String, sort: FieldEntity = sortField(),
-    descending: Boolean = sortDescending(sort), status: ItemStatus? = statusFilter(sort),
+    descending: Boolean = sortDescending(sort), choiceFilter: String? = choiceFilter(sort),
     primaryDisplay: ((String) -> String)? = null): List<CardEntity> {
     val byId = cards.associateBy { it.id }
-    return CardBrowsing.ordered(browseEntries(sort, primaryDisplay), query, descending, ratingPositions(), status,
+    return CardBrowsing.ordered(browseEntries(sort, primaryDisplay), query, descending, choicePositions(), choiceFilter,
         FieldType.valueOf(primaryField().type)).map { byId.getValue(it.id) }
 }

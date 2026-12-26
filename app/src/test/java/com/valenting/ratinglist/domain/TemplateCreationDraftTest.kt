@@ -21,7 +21,7 @@ class TemplateCreationDraftTest {
         assertFalse(named.replace(named.fields.first().copy(sortable = false)).isValid())
     }
 
-    @Test fun ratingScaleAndPreviewFollowFieldIdentity() {
+    @Test fun choiceScaleAndPreviewFollowFieldIdentity() {
         var draft = TemplateCreationDraft.initial("Name", "Rating").copy(name = "Anime")
         val field = draft.fields[1]
         assertTrue(draft.isValid())
@@ -32,10 +32,10 @@ class TemplateCreationDraftTest {
         assertEquals(2, draft.secondaryIndex())
         assertEquals("primary", draft.fields.first().id)
         assertEquals(draft, decodeCreationDraft(draft.encode()))
-        assertFalse(draft.replace(field.copy(ratingLabels = listOf("S", " s "))).isValid())
+        assertFalse(draft.replace(field.copy(choiceLabels = listOf("S", " s "))).isValid())
         assertNull(draft.remove(field.id).secondaryId)
-        assertEquals(listOf("S", "A"), field.copy(ratingLabels = listOf("S", "A")).toFieldDraft().ratingLabels)
-        assertTrue(field.copy(type = FieldType.TEXT).toFieldDraft().ratingLabels.isEmpty())
+        assertEquals(listOf("S", "A"), field.copy(choiceLabels = listOf("S", "A")).toFieldDraft().choiceLabels)
+        assertTrue(field.copy(type = FieldType.TEXT).toFieldDraft().choiceLabels.isEmpty())
     }
 
     @Test fun primaryPositionIsLocked() {
@@ -60,28 +60,30 @@ class TemplateCreationDraftTest {
     }
 
     @Test fun invalidScaleAndInvalidPrimaryPreview() {
-        assertFalse(validRatingLabels(emptyList()))
-        assertFalse(validRatingLabels(listOf(" ")))
-        assertFalse(validRatingLabels(listOf("a", "A")))
-        assertTrue(validRatingLabels(listOf("S", "A+", "A")))
+        assertFalse(validChoiceLabels(emptyList()))
+        assertFalse(validChoiceLabels(listOf(" ")))
+        assertFalse(validChoiceLabels(listOf("a", "A")))
+        assertFalse(validChoiceLabels(listOf("-")))
+        assertTrue(validChoiceLabels(listOf("Only choice")))
+        assertTrue(validChoiceLabels(listOf("S", "A+", "A")))
         assertFalse(TemplateCreationDraft.initial("Name", "Rating").copy(name = "Films", secondaryId = "primary").isValid())
     }
-    @Test fun defaultsAreLocalizedAndRatingRemainsOptional() {
+    @Test fun defaultsAreLocalizedAndChoiceRemainsOptional() {
         val draft = TemplateCreationDraft.initial("Nom", "Note").copy(name = "Films")
         assertEquals(listOf("Nom", "Note"), draft.fields.map { it.name })
         val rating = draft.fields[1]
-        assertEquals(FieldType.RATING, rating.type)
+        assertEquals(FieldType.CHOICE, rating.type)
         assertTrue(rating.sortable)
         assertFalse(rating.primary)
-        assertEquals(CollectionRules.defaultRatings, rating.ratingLabels)
+        assertEquals(CollectionRules.defaultRatings, rating.choiceLabels)
         assertEquals(rating.id, draft.secondaryId)
         assertEquals(1, draft.secondaryIndex())
         assertTrue(draft.isValid())
         assertEquals(draft, decodeCreationDraft(draft.encode()))
-        val changed = draft.replace(rating.copy(name = "Release years", type = FieldType.YEARS, sortable = false))
+        val changed = draft.replace(rating.copy(name = "Release years", type = FieldType.DATE, sortable = false))
         assertTrue(changed.isValid())
-        assertEquals(FieldType.YEARS, changed.fields[1].toFieldDraft().type)
-        assertTrue(changed.fields[1].toFieldDraft().ratingLabels.isEmpty())
+        assertEquals(FieldType.DATE, changed.fields[1].toFieldDraft().type)
+        assertTrue(changed.fields[1].toFieldDraft().choiceLabels.isEmpty())
         assertEquals(changed, decodeCreationDraft(changed.encode()))
         val removed = draft.remove(rating.id)
         assertTrue(removed.isValid())

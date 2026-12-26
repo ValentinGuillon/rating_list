@@ -45,27 +45,18 @@ private val CardDraftSaver = listSaver<Map<String, String>, String>(
     restore = { entries -> entries.chunked(2).associate { it[0] to it[1] } },
 )
 
+/** Choice IDs are resolved through the current ordered options; other values use their typed display format. */
 @Composable
-internal fun statusLabel(status: ItemStatus): String = stringResource(when (status) {
-    ItemStatus.CANCELED -> R.string.status_canceled
-    ItemStatus.COMPLETED -> R.string.status_completed
-    ItemStatus.ONGOING -> R.string.status_ongoing
-})
-
-/** Rating IDs are resolved through the current scale; other values use their typed display format. */
-@Composable
-fun cardValueDisplay(field: FieldEntity, raw: String, options: List<RatingOptionEntity>, multiline: Boolean = false): String {
+fun cardValueDisplay(field: FieldEntity, raw: String, options: List<ChoiceOptionEntity>, multiline: Boolean = false): String {
     val locale = LocalResources.current.configuration.locales[0]
-    val statusLabels = if (field.type == FieldType.STATUS.name) ItemStatus.entries.associateWith { statusLabel(it) } else emptyMap()
-    return formatCardValue(field, raw, options, locale, statusLabels, multiline)
+    return formatCardValue(field, raw, options, locale, multiline)
 }
 
-internal fun formatCardValue(field: FieldEntity, raw: String, options: List<RatingOptionEntity>,
-    locale: java.util.Locale, statusLabels: Map<ItemStatus, String>, multiline: Boolean = false): String {
+internal fun formatCardValue(field: FieldEntity, raw: String, options: List<ChoiceOptionEntity>,
+    locale: java.util.Locale, multiline: Boolean = false): String {
     if (raw.isBlank()) return ""
     return when (FieldType.valueOf(field.type)) {
-        FieldType.RATING -> options.firstOrNull { it.id == raw && it.fieldId == field.id }?.label.orEmpty()
-        FieldType.STATUS -> statusLabels[ItemStatus.valueOf(raw)] ?: raw
+        FieldType.CHOICE -> options.firstOrNull { it.id == raw && it.fieldId == field.id }?.label.orEmpty()
         FieldType.MONTH_YEAR -> (CardValueDraft.parse(FieldType.MONTH_YEAR, raw) as FieldValue.MonthYear).let {
             "${monthLabel(it.month, locale)} ${it.year}"
         }
@@ -126,7 +117,7 @@ fun CardViewScreen(snapshot: CollectionSnapshot, card: CardEntity, onBack: () ->
         RatingListLazyColumn(Modifier.weight(1f).fillMaxWidth().testTag("cardViewFields"), contentPadding = PaddingValues(22.dp, 20.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically)) {
             items(fields, key = { it.id }) { field ->
-                val display = cardValueDisplay(field, values[field.id].orEmpty(), snapshot.ratingOptions, multiline = true)
+                val display = cardValueDisplay(field, values[field.id].orEmpty(), snapshot.choiceOptions, multiline = true)
                 Column(Modifier.fillMaxWidth().testTag("cardViewField-${field.id}"),
                     horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(5.dp)) {
                     Text(field.name, style = MaterialTheme.typography.bodyMedium, color = colors.text,
@@ -144,7 +135,7 @@ fun CardViewScreen(snapshot: CollectionSnapshot, card: CardEntity, onBack: () ->
         title = { Text(stringResource(R.string.action_delete_permanently)) },
         text = {
             val primary = fields.single { it.isPrimary }
-            val label = cardValueDisplay(primary, values[primary.id].orEmpty(), snapshot.ratingOptions).ifBlank { "-" }
+            val label = cardValueDisplay(primary, values[primary.id].orEmpty(), snapshot.choiceOptions).ifBlank { "-" }
             Text(stringResource(R.string.delete_card_message, label))
         },
         confirmButton = { RatingListDialogButton(onClick = {
@@ -192,7 +183,7 @@ fun CardEditorScreen(snapshot: CollectionSnapshot, cardId: String?, onBack: () -
     val regions = remember { TextInputRegions() }
     val primaryRequester = remember { FocusRequester() }
     val colors = RatingListTokens.colors
-    val choices = remember(snapshot) { snapshot.ratingOptions.groupBy { it.fieldId } }
+    val choices = remember(snapshot) { snapshot.choiceOptions.groupBy { it.fieldId } }
     val primaryType = FieldType.valueOf(primary.type)
     val primaryRaw = draft[primary.id].orEmpty()
     val primaryValue = runCatching { CardValueDraft.parse(primaryType, primaryRaw) }.getOrNull()
@@ -320,10 +311,11 @@ fun CardEditorScreen(snapshot: CollectionSnapshot, cardId: String?, onBack: () -
                                 if (!requested) { withFrameNanos { }; primaryRequester.requestFocus(); requested = true }
                             }
                         }
-                        FieldType.YEAR, FieldType.MONTH_YEAR, FieldType.RATING, FieldType.STATUS -> {
+                        FieldType.YEAR, FieldType.MONTH_YEAR, FieldType.CHOICE -> {
                             val display = cardValueDisplay(field, raw, choices[field.id].orEmpty())
-                            SelectorValue(display, enabled = !busy && !leaving, onChoose = { select(field.id, "single") },
-                                onClear = if (raw.isNotEmpty()) ({ change(field.id, "") }) else null)
+                            SelectorValue(if (type == FieldType.CHOICE) display.ifBlank { "-" } else display,
+                                enabled = !busy && !leaving, onChoose = { select(field.id, "single") },
+                                onClear = if (type != FieldType.CHOICE && raw.isNotEmpty()) ({ change(field.id, "") }) else null)
                         }
                         FieldType.YEARS -> {
                             val years = CollectionRules.decodeYears(raw)
@@ -512,9 +504,8 @@ fun CardEditorScreen(snapshot: CollectionSnapshot, cardId: String?, onBack: () -
                         close()
                     })
             }
-            FieldType.RATING, FieldType.STATUS -> {
-                val entries = if (type == FieldType.RATING) choices[selecting.id].orEmpty().sortedBy { it.position }.map { it.id to it.label }
-                    else ItemStatus.entries.map { it.name to statusLabel(it) }
+            FieldType.CHOICE -> {
+                val entries = listOf("" to "-") + choices[selecting.id].orEmpty().sortedBy { it.position }.map { it.id to it.label }
                 ChoiceDialog(selecting.name, entries, raw, onClose = close, onSelect = { change(selecting.id, it); close() })
             }
             else -> Unit
@@ -531,7 +522,7 @@ fun CardEditorScreen(snapshot: CollectionSnapshot, cardId: String?, onBack: () -
             if (cardId != null) Text(stringResource(R.string.confirm_card_changes_message))
             if (newDuplicate) {
                 Text(stringResource(R.string.card_name_duplicate), color = colors.duplicateWarning)
-                Text(cardValueDisplay(primary, primaryRaw, snapshot.ratingOptions), style = MaterialTheme.typography.titleSmall)
+                Text(cardValueDisplay(primary, primaryRaw, snapshot.choiceOptions), style = MaterialTheme.typography.titleSmall)
                 Text(stringResource(R.string.duplicate_card_count, duplicateCount))
             }
         } }, confirmButton = { RatingListDialogButton(onClick = { saveChangesDialog = false; confirm(confirmed = true) },
@@ -550,7 +541,7 @@ fun CardEditorScreen(snapshot: CollectionSnapshot, cardId: String?, onBack: () -
                         Text(stringResource(R.string.duplicate_field_item, field.position + 1, field.name,
                             stringResource(FieldType.valueOf(field.type).labelResource())), color = colors.archive,
                             style = MaterialTheme.typography.titleSmall)
-                        Text(cardValueDisplay(field, raw, snapshot.ratingOptions, multiline = true), color = colors.text)
+                        Text(cardValueDisplay(field, raw, snapshot.choiceOptions, multiline = true), color = colors.text)
                     }
                 }
             }

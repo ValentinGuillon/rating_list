@@ -26,6 +26,7 @@ class FieldLabelsTest {
             Triple(FieldType.LONG_TEXT, "Notepad", "Bloc-notes"),
             Triple(FieldType.DATE, "Date(s)", "Date(s)"),
             Triple(FieldType.PERIOD, "Period(s)", "Période(s)"),
+            Triple(FieldType.CHOICE, "Choice", "Choix"),
         )
         expected.forEach { (type, english, french) ->
             assertEquals(english, en.getString(type.labelResource()))

@@ -4,7 +4,6 @@ import com.valenting.ratinglist.data.local.*
 import com.valenting.ratinglist.data.preferences.AppPreferences
 import com.valenting.ratinglist.domain.CollectionRules as Rules
 import com.valenting.ratinglist.domain.FieldType
-import com.valenting.ratinglist.domain.ItemStatus
 import com.valenting.ratinglist.domain.PartialDate
 import com.valenting.ratinglist.domain.PartialPeriod
 import java.math.BigDecimal
@@ -15,26 +14,6 @@ data class ProfileBackup(val preferences: AppPreferences, val collections: List<
     val cardCount: Int get() = collections.sumOf { it.cards.size }
     val archivedCount: Int get() = collections.count { it.collection.archived }
 }
-
-/** Upgrade validated old payloads in memory before any database replacement. */
-fun ProfileBackup.withUnifiedDates(): ProfileBackup = copy(collections = collections.map { snapshot ->
-    val types = snapshot.fields.associate { it.id to FieldType.valueOf(it.type) }
-    snapshot.copy(fields = snapshot.fields.map { f ->
-        val type = when (types.getValue(f.id)) {
-            FieldType.YEAR, FieldType.MONTH_YEAR -> FieldType.DATE
-            FieldType.YEARS, FieldType.DATES -> FieldType.DATE
-            FieldType.YEAR_PERIOD, FieldType.PERIODS -> FieldType.PERIOD
-            else -> types.getValue(f.id)
-        }
-        f.copy(type = type.name)
-    }, values = snapshot.values.map { v ->
-        when (types[v.fieldId]) {
-            FieldType.YEAR -> v.copy(textValue = requireNotNull(v.firstYear).toString(), firstYear = null)
-            FieldType.YEAR_PERIOD -> v.copy(textValue = "${requireNotNull(v.firstYear)}:${requireNotNull(v.latestYear)}", firstYear = null, latestYear = null)
-            else -> v
-        }
-    })
-})
 
 object ProfileBackupValidation {
     private fun validId(id: String) = require(UUID.fromString(id).toString() == id) { "Invalid ID" }
@@ -50,7 +29,7 @@ object ProfileBackupValidation {
         unique(all.map { it.collection.creationOrder })
         unique(all.flatMap { it.fields }.map { it.id })
         unique(all.flatMap { it.cards }.map { it.id })
-        unique(all.flatMap { it.ratingOptions }.map { it.id })
+        unique(all.flatMap { it.choiceOptions }.map { it.id })
         all.forEach(::validateCollection)
     }
 
@@ -60,8 +39,8 @@ object ProfileBackupValidation {
         require(c.creationOrder > 0 && c.creationOrder < Long.MAX_VALUE)
         val fields = s.fields.associateBy { it.id }
         val cards = s.cards.associateBy { it.id }
-        val options = s.ratingOptions.associateBy { it.id }
-        val scales = s.ratingOptions.groupBy { it.fieldId }
+        val options = s.choiceOptions.associateBy { it.id }
+        val scales = s.choiceOptions.groupBy { it.fieldId }
         val primary = s.fields.singleOrNull { it.isPrimary } ?: error("Missing or duplicate primary field")
         require(!primary.archived && primary.sortable && FieldType.valueOf(primary.type) in FieldType.selectable)
         require(primary.position == 0 && s.fields.none { !it.isPrimary && it.position == 0 })
@@ -69,20 +48,21 @@ object ProfileBackupValidation {
             validId(f.id); name(f.name, f.nameKey)
             require(f.collectionId == c.id && f.position >= 0)
             val type = FieldType.valueOf(f.type)
+            require(type in FieldType.selectable)
             val scale = scales[f.id].orEmpty()
-            require((type == FieldType.RATING) == scale.isNotEmpty())
-            unique(scale.map { it.labelKey }); unique(scale.map { it.position })
+            require((type == FieldType.CHOICE) == scale.isNotEmpty())
+            unique(scale.map { it.labelKey }); require(scale.map { it.position }.sorted() == scale.indices.toList())
         }
         s.cards.forEach { k ->
             validId(k.id); require(k.collectionId == c.id)
         }
-        s.ratingOptions.forEach { o ->
-            validId(o.id); name(o.label, o.labelKey)
-            require(fields[o.fieldId]?.type == FieldType.RATING.name && o.position >= 0)
+        s.choiceOptions.forEach { o ->
+            validId(o.id); name(o.label, o.labelKey); require(o.label != "-")
+            require(fields[o.fieldId]?.type == FieldType.CHOICE.name && o.position >= 0)
         }
         val sort = c.sortFieldId?.let { requireNotNull(fields[it]).also { f -> require(!f.archived && f.sortable) } }
         c.secondaryFieldId?.let { requireNotNull(fields[it]).also { f -> require(!f.archived && !f.isPrimary) } }
-        c.sortStatus?.let { require(sort?.type == FieldType.STATUS.name); ItemStatus.valueOf(it) }
+        c.sortChoiceId?.let { require(sort?.type == FieldType.CHOICE.name && options[it]?.fieldId == sort.id) }
         require(s.values.map { it.cardId }.toSet() == cards.keys) { "Every card must contain at least one value" }
         unique(s.values.map { it.cardId to it.fieldId })
         s.values.forEach { v ->
@@ -128,11 +108,10 @@ object ProfileBackupValidation {
                     val first = Rules.year(requireNotNull(v.firstYear)); val latest = Rules.year(requireNotNull(v.latestYear))
                     require(latest >= first); empty.copy(firstYear = first, latestYear = latest)
                 }
-                FieldType.RATING -> {
-                    val option = requireNotNull(options[v.ratingOptionId]); require(option.fieldId == f.id)
-                    empty.copy(ratingOptionId = option.id)
+                FieldType.CHOICE -> {
+                    val option = requireNotNull(options[v.choiceOptionId]); require(option.fieldId == f.id)
+                    empty.copy(choiceOptionId = option.id)
                 }
-                FieldType.STATUS -> empty.copy(statusValue = ItemStatus.valueOf(requireNotNull(v.statusValue)).name)
             }
             require(expected == v) { "Invalid typed value" }
         }

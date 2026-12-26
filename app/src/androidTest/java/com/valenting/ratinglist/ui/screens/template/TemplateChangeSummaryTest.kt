@@ -153,8 +153,8 @@ class TemplateChangeSummaryTest {
     }
 
     @Test fun ratingsAndArchiveChangesAppearOnlyOnceInsideTheSameComparison() {
-        val scale = RatingScaleEdit(listOf(RatingChoice("a", "A"), RatingChoice("b", "B"), RatingChoice("c", "C")))
-        val rating = CreationField("r", "Rating", FieldType.RATING, ratingEdit = scale)
+        val scale = ChoiceScaleEdit(listOf(ChoiceOption("a", "A"), ChoiceOption("b", "B"), ChoiceOption("c", "C")))
+        val rating = CreationField("r", "Rating", FieldType.CHOICE, choiceEdit = scale)
         val rules = TemplateEditRules(listOf(
             StoredTemplateField(CreationField("p", "Title", primary = true), false),
             StoredTemplateField(rating, false),
@@ -162,7 +162,7 @@ class TemplateChangeSummaryTest {
             StoredTemplateField(CreationField("old", "Release", FieldType.DATE), true, 3),
         ))
         val initial = rules.initial("Films", null)
-        val edited = rating.copy(ratingEdit = RatingScaleEdit(listOf(RatingChoice("b", "Good"), RatingChoice("a", "A"), RatingChoice("x", "New")), mapOf("c" to null)))
+        val edited = rating.copy(choiceEdit = ChoiceScaleEdit(listOf(ChoiceOption("b", "Good"), ChoiceOption("a", "A"), ChoiceOption("x", "New")), mapOf("c" to null)))
         val draft = rules.restore(rules.remove(initial.replace(edited), "n", FieldRemoval.ARCHIVE), "old")
         show(rules.comparison(initial, draft))
         val list = compose.onNodeWithTag("templateChangeList")

@@ -16,7 +16,7 @@ data class CollectionEntity(
     val descending: Boolean = false,
     val secondaryFieldId: String? = null,
     @ColumnInfo(defaultValue = "0") val creationOrder: Long = 0,
-    val sortStatus: String? = null,
+    val sortChoiceId: String? = null,
 )
 
 @Entity(
@@ -47,11 +47,11 @@ data class CardEntity(
 )
 
 @Entity(
-    tableName = "rating_options",
+    tableName = "choice_options",
     foreignKeys = [ForeignKey(entity = FieldEntity::class, parentColumns = ["id"], childColumns = ["fieldId"], onDelete = ForeignKey.CASCADE)],
     indices = [Index(value = ["fieldId", "labelKey"], unique = true), Index(value = ["fieldId", "id"], unique = true)],
 )
-data class RatingOptionEntity(
+data class ChoiceOptionEntity(
     @PrimaryKey val id: String,
     val fieldId: String,
     val label: String,
@@ -66,9 +66,9 @@ data class RatingOptionEntity(
     foreignKeys = [
         ForeignKey(entity = CardEntity::class, parentColumns = ["collectionId", "id"], childColumns = ["collectionId", "cardId"], onDelete = ForeignKey.CASCADE),
         ForeignKey(entity = FieldEntity::class, parentColumns = ["collectionId", "id"], childColumns = ["collectionId", "fieldId"], onDelete = ForeignKey.CASCADE),
-        ForeignKey(entity = RatingOptionEntity::class, parentColumns = ["fieldId", "id"], childColumns = ["fieldId", "ratingOptionId"], onDelete = ForeignKey.NO_ACTION),
+        ForeignKey(entity = ChoiceOptionEntity::class, parentColumns = ["fieldId", "id"], childColumns = ["fieldId", "choiceOptionId"], onDelete = ForeignKey.NO_ACTION),
     ],
-    indices = [Index(value = ["collectionId", "cardId"]), Index(value = ["collectionId", "fieldId"]), Index(value = ["fieldId", "ratingOptionId"])],
+    indices = [Index(value = ["collectionId", "cardId"]), Index(value = ["collectionId", "fieldId"]), Index(value = ["fieldId", "choiceOptionId"])],
 )
 data class FieldValueEntity(
     val cardId: String,
@@ -78,8 +78,7 @@ data class FieldValueEntity(
     val numberValue: String? = null,
     val firstYear: Int? = null,
     val latestYear: Int? = null,
-    val ratingOptionId: String? = null,
-    val statusValue: String? = null,
+    val choiceOptionId: String? = null,
 )
 
 data class CollectionSummary(val id: String, val name: String, val nameKey: String, val archived: Boolean, val cardCount: Int)
@@ -89,5 +88,5 @@ data class CollectionSnapshot(
     val fields: List<FieldEntity>,
     val cards: List<CardEntity>,
     val values: List<FieldValueEntity>,
-    val ratingOptions: List<RatingOptionEntity>,
+    val choiceOptions: List<ChoiceOptionEntity>,
 )
