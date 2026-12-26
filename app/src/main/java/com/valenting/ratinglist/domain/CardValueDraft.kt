@@ -55,12 +55,13 @@ object CardValueDraft {
 }
 
 /** Duplicate comparison, not storage normalization: even multiline values may be primary.
- * Whitespace-only input is absence; numerical equality is exact, regardless of scale. */
+ * Whitespace-only input is absence. Number identity retains canonical fraction
+ * representation; decimal scale is normalized, and list order is ignored. */
 fun primaryEqualityKey(value: FieldValue?): Any? = when (value) {
     is FieldValue.Text -> value.value.trim().takeIf { it.isNotBlank() }?.let {
         java.text.Normalizer.normalize(it.lowercase(java.util.Locale.ROOT), java.text.Normalizer.Form.NFC)
     }
-    is FieldValue.Numbers -> value.values.sorted().map { it.mathematicalKey() }.takeIf { it.isNotEmpty() }
+    is FieldValue.Numbers -> value.values.map { it.encoded }.sorted().takeIf { it.isNotEmpty() }
     is FieldValue.Years -> value.values.distinct().sorted().takeIf { it.isNotEmpty() }?.let { FieldValue.Years(it) }
     is FieldValue.Date -> FieldValue.Dates(listOf(value.value))
     is FieldValue.Dates -> value.values.sorted().takeIf { it.isNotEmpty() }?.let { FieldValue.Dates(it) }

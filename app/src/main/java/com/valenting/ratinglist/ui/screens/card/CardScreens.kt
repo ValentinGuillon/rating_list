@@ -1,7 +1,7 @@
 package com.valenting.ratinglist.ui.screens.card
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.layout.*
 import com.valenting.ratinglist.ui.components.RatingListLazyColumn
 import androidx.compose.foundation.lazy.items
@@ -23,6 +23,7 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
@@ -32,6 +33,7 @@ import com.valenting.ratinglist.data.local.*
 import com.valenting.ratinglist.domain.*
 import com.valenting.ratinglist.ui.components.*
 import com.valenting.ratinglist.ui.theme.RatingListTokens
+import com.valenting.ratinglist.ui.localization.LocalUse24HourClock
 import com.valenting.ratinglist.ui.screens.template.labelResource
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
@@ -51,11 +53,12 @@ private val CardDraftSaver = listSaver<Map<String, String>, String>(
 @Composable
 fun cardValueDisplay(field: FieldEntity, raw: String, options: List<ChoiceOptionEntity>, multiline: Boolean = false): String {
     val locale = LocalResources.current.configuration.locales[0]
-    return formatCardValue(field, raw, options, locale, multiline)
+    return formatCardValue(field, raw, options, locale, multiline, LocalUse24HourClock.current,
+        stringResource(R.string.date_component_day))
 }
 
 internal fun formatCardValue(field: FieldEntity, raw: String, options: List<ChoiceOptionEntity>,
-    locale: java.util.Locale, multiline: Boolean = false): String {
+    locale: java.util.Locale, multiline: Boolean = false, use24HourClock: Boolean = true, dayLabel: String = "Day"): String {
     if (raw.isBlank()) return ""
     return when (FieldType.valueOf(field.type)) {
         FieldType.CHOICE -> options.firstOrNull { it.id == raw && it.fieldId == field.id }?.label.orEmpty()
@@ -65,8 +68,8 @@ internal fun formatCardValue(field: FieldEntity, raw: String, options: List<Choi
             "${monthLabel(it.month, locale)} ${it.year}"
         }
         FieldType.YEARS -> CollectionRules.decodeYears(raw).joinToString(if (multiline) "\n" else ", ")
-        FieldType.DATE, FieldType.DATES -> PartialDate.decodeList(raw).map { partialDateLabel(it, locale) }.joinToString(if (multiline) "\n" else "; ")
-        FieldType.PERIOD, FieldType.PERIODS -> PartialPeriod.decodeList(raw).map { partialPeriodLabel(it, locale) }.joinToString(if (multiline) "\n" else "; ")
+        FieldType.DATE, FieldType.DATES -> MultipleEntryDraft.filledRows(FieldType.DATE, raw).map { DateDisplay.format(PartialDate.decode(it), locale, use24HourClock, dayLabel) }.joinToString(if (multiline) "\n" else "; ")
+        FieldType.PERIOD, FieldType.PERIODS -> MultipleEntryDraft.filledRows(FieldType.PERIOD, raw).map { partialPeriodLabel(PartialPeriod.decode(it), locale) }.joinToString(if (multiline) "\n" else "; ")
         FieldType.YEAR_PERIOD -> raw.replace(":", "–")
         else -> raw
     }
@@ -193,10 +196,8 @@ fun CardEditorScreen(snapshot: CollectionSnapshot, cardId: String?, onBack: () -
     val primaryType = FieldType.valueOf(primary.type)
     val primaryRaw = draft[primary.id].orEmpty()
     val primaryValue = runCatching { CardValueDraft.parse(primaryType, primaryRaw) }.getOrNull()
-    val duplicateCount = remember(snapshot, cardId, primaryValue) { snapshot.primaryDuplicateCount(cardId, primaryValue) }
-    val duplicate = duplicateCount > 0
-    val newDuplicate = duplicate && (cardId == null || primaryEqualityKey(primaryValue) !=
-        primaryEqualityKey(CardValueDraft.parse(primaryType, initial[primary.id].orEmpty())))
+    val duplicateCount = remember(snapshot, cardId, primaryValue) { snapshot.newPrimaryDuplicateCount(cardId, primaryValue) }
+    val newDuplicate = duplicateCount > 0
     val invalidFields = fields.filterNot { field ->
         CardValueDraft.valid(FieldType.valueOf(field.type), draft[field.id].orEmpty(), choices[field.id].orEmpty().map { it.id }.toSet())
     }.map { it.id }.toSet()
@@ -275,10 +276,10 @@ fun CardEditorScreen(snapshot: CollectionSnapshot, cardId: String?, onBack: () -
     }
     fun select(id: String, mode: String) {
         dismissInput(); pendingMonthYear = null; pendingDateMonth = null; pendingPeriodStart = null
-        pendingEntryIndex = if (mode.startsWith("dateEntry:") || mode.startsWith("periodEntry:"))
-            mode.substringAfter(':').toIntOrNull() else null
+        pendingEntryIndex = if (mode.startsWith("periodEntry:") || mode.startsWith("dateEntry:"))
+            mode.substringAfter(':').substringBefore(':').toIntOrNull() else null
         periodEndpoint = if (mode.startsWith("periodEntry:")) "multiFirst" else ""
-        selectorMode = if (pendingEntryIndex != null) "dateYear" else mode
+        selectorMode = if (mode.startsWith("periodEntry:")) "dateYear" else mode
         selectorId = id
     }
     ClearFocusOnKeyboardDismiss(enabled = !busy && !leaving && selectorId == null && !discardDialog && !saveChangesDialog && !emptyCardDialog, focusSessionKey = focusedInputKey)
@@ -312,8 +313,8 @@ fun CardEditorScreen(snapshot: CollectionSnapshot, cardId: String?, onBack: () -
                                 isError = fieldError, shape = MaterialTheme.shapes.medium,
                                 colors = OutlinedTextFieldDefaults.colors(focusedContainerColor = colors.input,
                                     unfocusedContainerColor = colors.input, errorContainerColor = colors.input,
-                                    focusedBorderColor = if (showFeedback && field.isPrimary && duplicate) colors.duplicateWarning else colors.border,
-                                    unfocusedBorderColor = if (showFeedback && field.isPrimary && duplicate) colors.duplicateWarning else colors.border,
+                                    focusedBorderColor = if (showFeedback && field.isPrimary && newDuplicate) colors.duplicateWarning else colors.border,
+                                    unfocusedBorderColor = if (showFeedback && field.isPrimary && newDuplicate) colors.duplicateWarning else colors.border,
                                     errorBorderColor = colors.duplicate,
                                     cursorColor = colors.text, errorCursorColor = colors.duplicate))
                             if (field.isPrimary && cardId == null) LaunchedEffect(Unit) {
@@ -359,18 +360,22 @@ fun CardEditorScreen(snapshot: CollectionSnapshot, cardId: String?, onBack: () -
                                         isError = fieldError && !CardValueDraft.valid(type, entry), shape = MaterialTheme.shapes.medium,
                                         colors = OutlinedTextFieldDefaults.colors(focusedContainerColor = colors.input,
                                             unfocusedContainerColor = colors.input, errorContainerColor = colors.input,
-                                            focusedBorderColor = if (showFeedback && field.isPrimary && duplicate) colors.duplicateWarning else colors.border,
-                                            unfocusedBorderColor = if (showFeedback && field.isPrimary && duplicate) colors.duplicateWarning else colors.border,
+                                            focusedBorderColor = if (showFeedback && field.isPrimary && newDuplicate) colors.duplicateWarning else colors.border,
+                                            unfocusedBorderColor = if (showFeedback && field.isPrimary && newDuplicate) colors.duplicateWarning else colors.border,
                                             errorBorderColor = colors.duplicate, cursorColor = colors.text, errorCursorColor = colors.duplicate))
                                     if (field.isPrimary && cardId == null && index == 0) LaunchedEffect(Unit) {
                                         if (!requested) { withFrameNanos { }; primaryRequester.requestFocus(); requested = true }
                                     }
+                                } else if (type == FieldType.DATE || type == FieldType.DATES) {
+                                    val display = cardValueDisplay(field, entry, choices[field.id].orEmpty())
+                                        .ifBlank { stringResource(R.string.action_select_value) }
+                                    RatingListButton(display, { select(field.id, "dateEntry:$index") },
+                                        modifier.testTag("entrySelect-${field.id}-$index"), enabled = !busy && !leaving,
+                                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp))
                                 } else {
-                                    val isDate = type == FieldType.DATE || type == FieldType.DATES
                                     val display = if (entry.isBlank()) stringResource(R.string.action_select_value)
-                                    else if (isDate) partialDateLabel(PartialDate.decode(entry))
                                     else partialPeriodLabel(PartialPeriod.decode(entry))
-                                    RatingListButton(display, { select(field.id, if (isDate) "dateEntry:$index" else "periodEntry:$index") },
+                                    RatingListButton(display, { select(field.id, "periodEntry:$index") },
                                         modifier.testTag("entrySelect-${field.id}-$index"), enabled = !busy && !leaving,
                                         contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp))
                                 }
@@ -386,7 +391,7 @@ fun CardEditorScreen(snapshot: CollectionSnapshot, cardId: String?, onBack: () -
                             if (raw.isNotEmpty() && field.id in invalidFields && showFeedback) Text(stringResource(R.string.year_period_invalid), color = colors.duplicate)
                         }
                     }
-                    if (showFeedback && field.isPrimary && duplicate) Text(stringResource(R.string.card_name_duplicate),
+                    if (showFeedback && field.isPrimary && newDuplicate) Text(stringResource(R.string.card_name_duplicate),
                         color = colors.duplicateWarning, style = MaterialTheme.typography.bodySmall)
                     if (fieldError) Text(stringResource(when {
                         type == FieldType.NUMBER -> R.string.number_invalid
@@ -423,15 +428,26 @@ fun CardEditorScreen(snapshot: CollectionSnapshot, cardId: String?, onBack: () -
                 }, modifier = Modifier.testTag("confirmRemoveEntry")) { Text(stringResource(R.string.entry_remove), color = colors.duplicate) } },
                 dismissButton = { RatingListDialogButton(onClick = close, modifier = Modifier.testTag("cancelRemoveEntry")) { Text(stringResource(R.string.action_cancel)) } })
         } else when (type) {
-            FieldType.DATE, FieldType.DATES, FieldType.PERIOD, FieldType.PERIODS -> {
-                val isDate = type == FieldType.DATE || type == FieldType.DATES
+            FieldType.DATE, FieldType.DATES -> {
+                val rows = MultipleEntryDraft.rows(type, raw)
+                val index = pendingEntryIndex?.takeIf { it in rows.indices }
+                if (index != null) {
+                    val existing = rows[index].takeIf { it.isNotBlank() }?.let(PartialDate::decode)
+                    DateEntryDialog(selecting.name, existing, selecting.id, index, onClose = close, onConfirm = { next ->
+                        change(selecting.id, MultipleEntryDraft.join(type,
+                            MultipleEntryDraft.replace(rows, index, next?.encode().orEmpty())))
+                        if (selecting.id !in checkedFields) checkedFields = checkedFields + selecting.id
+                        close()
+                    })
+                }
+            }
+            FieldType.PERIOD, FieldType.PERIODS -> {
                 val rows = MultipleEntryDraft.rows(type, raw)
                 val index = pendingEntryIndex?.takeIf { it in rows.indices }
                 val entry = index?.let { rows[it] }.orEmpty()
-                val previousPeriod = if (!isDate && entry.isNotBlank()) PartialPeriod.decode(entry) else null
+                val previousPeriod = if (entry.isNotBlank()) PartialPeriod.decode(entry) else null
                 val multiStart = pendingPeriodStart?.let(PartialDate::decode)
                 val existing = when {
-                    isDate -> entry.takeIf { it.isNotBlank() }?.let(PartialDate::decode)
                     periodEndpoint == "multiLatest" -> previousPeriod?.latest?.takeIf { multiStart != null && PartialPeriod.canEnd(multiStart, it) } ?: multiStart
                     else -> previousPeriod?.first
                 }
@@ -452,16 +468,14 @@ fun CardEditorScreen(snapshot: CollectionSnapshot, cardId: String?, onBack: () -
                 }
                 fun finish(date: PartialDate) {
                     if (index == null || !allowed(date)) return
-                    val replacement = if (isDate) date.encode() else {
-                        if (periodEndpoint == "multiFirst") {
-                            pendingPeriodStart = date.encode()
-                            periodEndpoint = "multiLatest"
-                            pendingMonthYear = null; pendingDateMonth = null; selectorMode = "dateYear"
-                            return
-                        }
-                        val start = multiStart ?: return
-                        PartialPeriod(start, date).encode()
+                    if (periodEndpoint == "multiFirst") {
+                        pendingPeriodStart = date.encode()
+                        periodEndpoint = "multiLatest"
+                        pendingMonthYear = null; pendingDateMonth = null; selectorMode = "dateYear"
+                        return
                     }
+                    val start = multiStart ?: return
+                    val replacement = PartialPeriod(start, date).encode()
                     change(selecting.id, MultipleEntryDraft.join(type, MultipleEntryDraft.replace(rows, index, replacement)))
                     if (selecting.id !in checkedFields) checkedFields = checkedFields + selecting.id
                     close()
@@ -474,7 +488,7 @@ fun CardEditorScreen(snapshot: CollectionSnapshot, cardId: String?, onBack: () -
                             if (!allowed(PartialDate(year, month, id.toIntOrNull()))) id else null
                         }.toSet()
                         ChoiceDialog(stringResource(R.string.select_day, partialDateLabel(PartialDate(year, month))), entries,
-                            existing?.takeIf { it.year == year && it.month == month }?.let { it.day?.toString() ?: "none" }.orEmpty(),
+                            existing?.takeIf { it.year == year.toBigInteger() && it.month == month }?.let { it.day?.toString() ?: "none" }.orEmpty(),
                             onClose = close, onSelect = { finish(PartialDate(year, month, it.toIntOrNull())) }, disabled = disabled)
                     }
                     selectorMode == "dateMonth" && year != null -> {
@@ -482,19 +496,19 @@ fun CardEditorScreen(snapshot: CollectionSnapshot, cardId: String?, onBack: () -
                             (1..12).map { it.toString() to monthLabel(it) }
                         val disabled = entries.mapNotNull { (id, _) ->
                             if (id == "none") { if (!allowed(PartialDate(year))) id else null }
-                            else if (!isDate && periodEndpoint == "multiLatest" && multiStart != null &&
+                            else if (periodEndpoint == "multiLatest" && multiStart != null &&
                                 !PartialPeriod.canEnd(multiStart, PartialDate(year, id.toInt()))) id else null
                         }.toSet()
                         ChoiceDialog(stringResource(R.string.select_month_year, year), entries,
-                            existing?.takeIf { it.year == year }?.let { it.month?.toString() ?: "none" }.orEmpty(),
+                            existing?.takeIf { it.year == year.toBigInteger() }?.let { it.month?.toString() ?: "none" }.orEmpty(),
                             onClose = close, onSelect = {
                                 if (it == "none") finish(PartialDate(year))
                                 else { pendingDateMonth = it.toInt(); selectorMode = "dateDay" }
                             }, disabled = disabled)
                     }
                     else -> YearSelectorDialog(title = endpointTitle,
-                        selected = existing?.year ?: Year.now().value,
-                        minYear = if (periodEndpoint == "multiLatest") multiStart?.year ?: 1 else 1,
+                        selected = existing?.year?.toInt() ?: Year.now().value,
+                        minYear = if (periodEndpoint == "multiLatest") multiStart?.year?.toInt() ?: 1 else 1,
                         maxYear = 9999, excluded = emptySet(), onClose = close, onSelect = {
                             pendingMonthYear = it; selectorMode = "dateMonth"
                         })
@@ -621,21 +635,43 @@ private fun SelectorValue(display: String, enabled: Boolean, onChoose: () -> Uni
 }
 
 @Composable
-private fun ChoiceDialog(title: String, entries: List<Pair<String, String>>, selected: String,
-    onClose: () -> Unit, onSelect: (String) -> Unit, disabled: Set<String> = emptySet()) {
+internal fun ChoiceDialog(title: String, entries: List<Pair<String, String>>, selected: String,
+    onClose: () -> Unit, onSelect: (String) -> Unit, disabled: Set<String> = emptySet(),
+    initialVisibleKey: String? = null, confirmSelected: Boolean = false) {
+    val selectedAvailable = selected !in disabled && entries.any { it.first == selected }
+    val initialIndex = entries.indexOfFirst { it.first == initialVisibleKey }.coerceAtLeast(0)
+    val list = rememberLazyListState(initialFirstVisibleItemIndex = initialIndex)
     AlertDialog(onDismissRequest = onClose, title = { Text(title) }, text = {
-        RatingListLazyColumn(Modifier.fillMaxWidth().heightIn(max = 360.dp)) {
+        RatingListLazyColumn(Modifier.fillMaxWidth().heightIn(max = 360.dp).testTag("valueChoices"), state = list) {
             items(entries, key = { it.first }) { entry ->
                 ChoiceRow(entry.second, selected == entry.first, entry.first !in disabled, Modifier.testTag("valueChoice-${entry.first}")) { onSelect(entry.first) }
             }
         }
-    }, confirmButton = { RatingListDialogButton(onClick = onClose) { Text(stringResource(R.string.action_cancel)) } })
+    }, confirmButton = {
+        if (confirmSelected) {
+            RatingListDialogButton(onClick = { if (selectedAvailable) onSelect(selected) },
+                enabled = selectedAvailable, modifier = Modifier.testTag("confirmValueChoice")) {
+                Text(stringResource(R.string.action_confirm))
+            }
+        } else {
+            RatingListDialogButton(onClick = onClose, modifier = Modifier.testTag("cancelValueChoice")) {
+                Text(stringResource(R.string.action_cancel))
+            }
+        }
+    }, dismissButton = {
+        if (confirmSelected) {
+            RatingListDialogButton(onClick = onClose, modifier = Modifier.testTag("cancelValueChoice")) {
+                Text(stringResource(R.string.action_cancel))
+            }
+        }
+    })
 }
 
 @Composable
-private fun ChoiceRow(label: String, selected: Boolean, enabled: Boolean, modifier: Modifier = Modifier, onSelect: () -> Unit) {
+internal fun ChoiceRow(label: String, selected: Boolean, enabled: Boolean, modifier: Modifier = Modifier, onSelect: () -> Unit) {
     val colors = RatingListTokens.colors
-    Row(modifier.fillMaxWidth().clickable(enabled = enabled, onClick = onSelect).heightIn(min = 48.dp),
+    Row(modifier.fillMaxWidth().selectable(selected = selected, enabled = enabled, role = Role.RadioButton,
+        onClick = onSelect).heightIn(min = 48.dp),
         verticalAlignment = Alignment.CenterVertically) {
         RadioButton(selected = selected, onClick = null, enabled = enabled,
             colors = RadioButtonDefaults.colors(selectedColor = colors.dialogAction, unselectedColor = colors.muted))
@@ -644,7 +680,7 @@ private fun ChoiceRow(label: String, selected: Boolean, enabled: Boolean, modifi
 }
 
 @Composable
-private fun YearSelectorDialog(title: String, selected: Int?, minYear: Int, maxYear: Int, excluded: Set<Int>,
+internal fun YearSelectorDialog(title: String, selected: Int?, minYear: Int, maxYear: Int, excluded: Set<Int>,
     onClose: () -> Unit, onSelect: (Int) -> Unit) {
     val initialYear = (selected ?: Year.now().value).coerceIn(minYear, maxYear)
     val list = rememberLazyListState(initialFirstVisibleItemIndex = maxYear - initialYear)

@@ -65,6 +65,18 @@ fun CollectionSnapshot.primaryDuplicateCount(cardId: String?, value: FieldValue?
         primaryEqualityKey(CardValueDraft.parse(type, it.rawValue(type))) == key }
 }
 
+/** An existing card's accepted primary identity is not a new conflict.
+ * Use the same typed equality for inline feedback and save confirmation. */
+fun CollectionSnapshot.newPrimaryDuplicateCount(cardId: String?, value: FieldValue?): Int {
+    val key = primaryEqualityKey(value) ?: return 0
+    if (cardId != null) {
+        val type = FieldType.valueOf(primaryField().type)
+        val original = CardValueDraft.parse(type, primaryRaw(cardId))
+        if (key == primaryEqualityKey(original)) return 0
+    }
+    return primaryDuplicateCount(cardId, value)
+}
+
 fun CollectionSnapshot.sortDescending(sort: FieldEntity = sortField()): Boolean =
     if (sort.id == collection.sortFieldId) collection.descending else FieldType.valueOf(sort.type).defaultSortDescending()
 

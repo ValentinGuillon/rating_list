@@ -170,7 +170,7 @@
     <string name="backup_replace_title">Replace current profile?</string>
     <string name="backup_summary">Collections: %1$d (including %2$d archived)\nCards: %3$d</string>
     <string name="backup_replace_warning">This will replace all current collections, including archives. It will not merge them.</string>
-    <string name="backup_restore_preferences">Restore theme and language</string>
+    <string name="backup_restore_preferences">Restore theme, language and time format</string>
     <string name="backup_current_saved">Your current profile has been backed up.</string>
     <string name="backup_current_first">Back up current profile first</string>
     <string name="backup_replace_action">Replace profile</string>
@@ -254,4 +254,17 @@
     <string name="entry_move_down">Move entry down</string>
     <string name="entry_remove">Remove entry</string>
     <string name="entry_remove_message">Remove entry %1$d from “%2$s”?</string>
+    <string name="date_component_month">Month</string>
+    <string name="date_component_day">Day</string>
+    <string name="date_component_hour">Hour</string>
+    <string name="date_component_minute">Minute</string>
+    <string name="date_component_second">Second</string>
+    <string name="date_now">Now</string>
+    <string name="date_era_ad">AD</string>
+    <string name="date_era_bc">BC</string>
+    <string name="date_era_toggle">Era: %1$s. Tap to change.</string>
+    <string name="date_year_invalid">Enter a positive whole year.</string>
+    <string name="date_year_calendar_invalid">This year is incompatible with the selected date.</string>
+    <string name="time_format_24">Time: 24h</string>
+    <string name="time_format_12">Time: 12h</string>
 </resources>

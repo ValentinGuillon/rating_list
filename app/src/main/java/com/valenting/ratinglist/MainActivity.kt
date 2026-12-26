@@ -69,7 +69,7 @@ class MainActivity : ComponentActivity() {
                     if (current == null) {
                         Box(contentAlignment = Alignment.Center) { CircularProgressIndicator() }
                     } else {
-                        RatingListLanguage(current.language) {
+                        RatingListLanguage(current.language, current.use24HourClock) {
                             val loaded = collectionState
                             if (loaded == null) {
                                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
@@ -89,6 +89,12 @@ class MainActivity : ComponentActivity() {
                                         onToggleTheme = {
                                             scope.launch {
                                                 try { repository.toggleTheme(systemDark) }
+                                                catch (_: IOException) { writeFailed = true }
+                                            }
+                                        },
+                                        onToggleTimeFormat = {
+                                            scope.launch {
+                                                try { repository.toggleTimeFormat() }
                                                 catch (_: IOException) { writeFailed = true }
                                             }
                                         },

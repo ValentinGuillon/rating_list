@@ -334,8 +334,8 @@ class CollectionRepositoryTest {
         val saved = repo.snapshot(id)!!
         val value = saved.values.single { it.fieldId == years.id }
         assertEquals("2010,2001,2004,2001", value.textValue)
-        assertEquals(listOf(2010, 2001, 2004, 2001), PartialDate.decodeList(value.textValue!!).map { it.year })
-        try { repo.updateNamedCard(card, "Invalid", mapOf(years.id to FieldValue.Dates(listOf(0).map { PartialDate(it) }))); fail("Invalid year accepted") }
+        assertEquals(listOf(2010, 2001, 2004, 2001).map { it.toBigInteger() }, PartialDate.decodeList(value.textValue!!).map { it.year })
+        try { repo.updateNamedCard(card, "Invalid", mapOf(years.id to FieldValue.Dates(listOf(PartialDate(2023, 2, 29))))); fail("Invalid calendar date accepted") }
         catch (_: IllegalArgumentException) { }
         assertEquals(saved, repo.snapshot(id))
         try { repo.updateNamedCard(card, "Invalid", mapOf(rating.id to FieldValue.Dates(emptyList()))); fail("Wrong type accepted") }
@@ -777,20 +777,77 @@ class CollectionRepositoryTest {
         fun value(raw: String) = CardValueDraft.parse(FieldType.NUMBER, raw)
         val fraction = repo.createCard(id, mapOf(field.id to value("2/4")))
         val decimal = repo.createCard(id, mapOf(field.id to value("0.5")))
+        val half = repo.createCard(id, mapOf(field.id to value("1/2")))
         val third = repo.createCard(id, mapOf(field.id to value("1/3")))
         val below = repo.createCard(id, mapOf(field.id to value("0.3333333333333333333333333333")))
         val above = repo.createCard(id, mapOf(field.id to value("0.3333333333333333333333333334")))
         val snapshot = repo.snapshot(id)!!
         assertEquals("2/4", snapshot.primaryRaw(fraction))
+        assertEquals(0, snapshot.primaryDuplicateCount(fraction, value("2/4")))
         assertEquals(1, snapshot.primaryDuplicateCount(fraction, value("1/2")))
-        assertEquals(listOf(below, third, above) + listOf(fraction, decimal).sorted(),
-            snapshot.browseCards("", descending = false).map { it.id })
+        assertEquals(1, snapshot.primaryDuplicateCount(fraction, value("0.5")))
+        assertEquals(0, snapshot.primaryDuplicateCount(fraction, value("3/6")))
+        assertEquals(1, snapshot.newPrimaryDuplicateCount(fraction, value("1/2")))
+        val ascending = listOf(below, third, above, fraction, half, decimal)
+        assertEquals(ascending, snapshot.browseCards("", descending = false).map { it.id })
+        assertEquals(ascending.reversed(), snapshot.browseCards("", descending = true).map { it.id })
         assertTrue(repo.updateCard(fraction, mapOf(field.id to value("1/2"))))
-        assertEquals("1/2", repo.snapshot(id)!!.primaryRaw(fraction))
+        val updated = repo.snapshot(id)!!
+        assertEquals("1/2", updated.primaryRaw(fraction))
+        assertEquals(1, updated.primaryDuplicateCount(fraction, value("1/2")))
+        assertEquals(0, updated.newPrimaryDuplicateCount(fraction, value("1/2")))
         val profile = repo.exportProfile(com.valenting.ratinglist.data.preferences.AppPreferences())
         repo.replaceProfile(profile)
         assertEquals(profile, repo.exportProfile(profile.preferences))
         assertEquals("1/3", repo.snapshot(id)!!.primaryRaw(third))
+    }
+
+    @Test fun extendedDatesPreservePrecisionThroughStorageSortingArchivesAndBackup() = runBlocking<Unit> {
+        val id = repo.createCollection("Dates", listOf(FieldDraft("Date", FieldType.DATE, isPrimary = true),
+            FieldDraft("Other dates", FieldType.DATE), FieldDraft("Note", FieldType.TEXT)))
+        val fields = repo.snapshot(id)!!.activeFields()
+        val primary = fields[0].id; val archived = fields[1].id; val note = fields[2].id
+        fun value(raw: String) = CardValueDraft.parse(FieldType.DATE, raw)
+        val year = repo.createCard(id, mapOf(primary to value("2024")))
+        val month = repo.createCard(id, mapOf(primary to value("@1/2/29")))
+        val early = repo.createCard(id, mapOf(primary to value("@3/0/0")))
+        val later = repo.createCard(id, mapOf(primary to value("@3/15/30"),
+            archived to value("@5/0,@1/2/29,@5/0")))
+        val second = repo.createCard(id, mapOf(primary to value("@5/0")))
+        val empty = repo.createCard(id, mapOf(note to FieldValue.Text("No primary")))
+        val snapshot = repo.snapshot(id)!!
+        assertEquals("@1/2/29", snapshot.primaryRaw(month))
+        assertEquals(listOf(year, month, early, later, second, empty), snapshot.browseCards("", descending = false).map { it.id })
+        assertEquals(listOf(year, month, later, early, second, empty), snapshot.browseCards("", descending = true).map { it.id })
+        assertEquals(1, snapshot.primaryDuplicateCount(null, value("@5/0")))
+        assertEquals(0, snapshot.primaryDuplicateCount(null, value("@4/0/0")))
+        repo.setFieldArchived(id, archived, true)
+        val profile = repo.exportProfile(com.valenting.ratinglist.data.preferences.AppPreferences(use24HourClock = false))
+        val decoded = com.valenting.ratinglist.data.backup.ProfileBackupCodec.decode(
+            com.valenting.ratinglist.data.backup.ProfileBackupCodec.encode(profile))
+        assertEquals(profile, decoded)
+        repo.replaceProfile(decoded)
+        assertEquals("@5/0,@1/2/29,@5/0", repo.snapshot(id)!!.values.single { it.fieldId == archived }.textValue)
+        assertEquals("@3/15/30", repo.snapshot(id)!!.primaryRaw(later))
+    }
+
+    @Test fun arbitraryYearsSurviveRoomAndSortAcrossTheEraBoundary() = runBlocking<Unit> {
+        val id = repo.createCollection("Chronology", listOf(FieldDraft("Date", FieldType.DATE, isPrimary = true)))
+        val field = repo.snapshot(id)!!.primaryField()
+        val values = listOf("@0/-64999999", "@0/-1", "@0/0", "1", "2017", "@0/1000000000000000000000000000000000000000")
+        val ids = values.map { raw -> repo.createCard(id, mapOf(field.id to CardValueDraft.parse(FieldType.DATE, raw))) }
+        val snapshot = repo.snapshot(id)!!
+        assertEquals(ids, snapshot.browseCards("", descending = false).map { it.id })
+        assertEquals(ids.reversed(), snapshot.browseCards("", descending = true).map { it.id })
+        assertEquals(values, ids.map { snapshot.primaryRaw(it) })
+        assertEquals(1, snapshot.primaryDuplicateCount(null, FieldValue.Dates(listOf(PartialDate(0)))))
+        val profile = repo.exportProfile(com.valenting.ratinglist.data.preferences.AppPreferences())
+        val restored = com.valenting.ratinglist.data.backup.ProfileBackupCodec.decode(
+            com.valenting.ratinglist.data.backup.ProfileBackupCodec.encode(profile))
+        assertEquals(profile, restored)
+        repo.replaceProfile(restored)
+        val reopened = repo.snapshot(id)!!
+        assertEquals(values, ids.map { reopened.primaryRaw(it) })
     }
 
 }

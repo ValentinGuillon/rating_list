@@ -1,5 +1,17 @@
 # Changelog
 
+## Field-system redesign 8 — Date(s), flexible precision and time format
+- R9: distinguish decimal and unreduced fraction representations in duplicate detection. Compare numerical values exactly, then order equal fractions by larger denominator first, before decimals in ascending order. Preserve existing storage and profile format.
+- R8: suppress inline duplicate Primary warnings and amber outlines for already accepted values in existing cards. Apply the same typed comparison to inline feedback and save confirmation for every field type.
+- R5: add direct year entry and an inline BC/AD toggle alongside the scrolling selector. Preserve exact arbitrary-precision years, localized era labels, chronological sorting and Gregorian leap validation. Profile v12; schema 10 unchanged. Expand the test fixture to 74 cards.
+
+- Extend Date(s) to any nonempty contiguous span of Year, Month, Day, Hour, Minute and Second, including yearless dates and time-only values. Validate calendar days, preserve precision, and keep repeated entries in saved order.
+- Preselect and scroll to the saved value or current local date/time component in each Date component picker (nearest legal value when necessary). Confirm accepts the preselected value; tapping another choice still advances immediately. Opening or canceling a picker never stores a component.
+- Use a compact Select/value button opening a scrollable staged component dialog with one component per row, always-visible vector X actions in a fixed-width column on the right (enabled only on populated boundaries), automatic progression to the next finer component after choosing a value, and a Now shortcut. Keep the legacy Period(s) picker/validation unchanged until Redesign 9.
+- Persist an independent 24h/12h setting (24h default), apply it to selectors and display/search, and include it in optional profile preference restoration.
+- Sort dates by fixed coarsest-component groups, with chronological reversal within groups and missing finer parts compared at their legal minima; retain the earliest member strategy for now.
+- Keep Room schema 10 and existing date tokens valid; use current-only profile format 11 and an expanded 70-card fixture. Add domain, repository, preference, codec and UI regression coverage. Device validation pending.
+
 ## Field-system redesign 7 — unified multiple-entry editing and Number(s)
 
 - Replace the scalar Number value with an ordered list of exact decimals. Preserve order and repetitions for Date(s) and Period(s) as well. Keep Tags' separate autocomplete and uniqueness rules.

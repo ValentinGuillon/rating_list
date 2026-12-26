@@ -171,7 +171,7 @@
     <string name="backup_replace_title">Remplacer le profil actuel ?</string>
     <string name="backup_summary">Collections : %1$d (dont %2$d archivées)\nFiches : %3$d</string>
     <string name="backup_replace_warning">Toutes les collections actuelles, archives comprises, seront remplacées. Elles ne seront pas fusionnées.</string>
-    <string name="backup_restore_preferences">Restaurer le thème et la langue</string>
+    <string name="backup_restore_preferences">Restaurer le thème, la langue et le format horaire</string>
     <string name="backup_current_saved">Votre profil actuel a été sauvegardé.</string>
     <string name="backup_current_first">Sauvegarder le profil actuel</string>
     <string name="backup_replace_action">Remplacer le profil</string>
@@ -256,4 +256,17 @@
     <string name="entry_move_down">Descendre la valeur</string>
     <string name="entry_remove">Retirer la valeur</string>
     <string name="entry_remove_message">Retirer la valeur %1$d de « %2$s » ?</string>
+    <string name="date_component_month">Mois</string>
+    <string name="date_component_day">Jour</string>
+    <string name="date_component_hour">Heure</string>
+    <string name="date_component_minute">Minute</string>
+    <string name="date_component_second">Seconde</string>
+    <string name="date_now">Maintenant</string>
+    <string name="date_era_ad">ap. J.-C.</string>
+    <string name="date_era_bc">av. J.-C.</string>
+    <string name="date_era_toggle">Ère : %1$s. Appuyez pour changer.</string>
+    <string name="date_year_invalid">Saisissez une année entière strictement positive.</string>
+    <string name="date_year_calendar_invalid">Cette année est incompatible avec la date sélectionnée.</string>
+    <string name="time_format_24">Heure : 24 h</string>
+    <string name="time_format_12">Heure : 12 h</string>
 </resources>

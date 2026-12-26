@@ -4,7 +4,8 @@ import java.math.BigDecimal
 import java.math.BigInteger
 
 /** An exact number with a retained storage/display representation. Fractions are
- * not reduced for display, but their mathematical key is reduced for comparison. */
+ * reduced only for numerical comparison, never for identity. Equal numerical
+ * values sort by representation: larger denominators first, then decimals. */
 class ExactNumber private constructor(
     private val decimal: BigDecimal?,
     private val fraction: Pair<BigInteger, BigInteger>?,
@@ -21,13 +22,21 @@ class ExactNumber private constructor(
         numerator.divide(divisor) to denominator.divide(divisor)
     }
 
-    internal fun mathematicalKey(): Pair<BigInteger, BigInteger> = rationalKey
-
     override fun compareTo(other: ExactNumber): Int {
         if (decimal != null && other.decimal != null) return decimal.compareTo(other.decimal)
         val (a, b) = rationalKey
         val (c, d) = other.rationalKey
-        return if (b == d) a.compareTo(c) else a.multiply(d).compareTo(c.multiply(b))
+        val numerical = if (b == d) a.compareTo(c) else a.multiply(d).compareTo(c.multiply(b))
+        if (numerical != 0) return numerical
+        // The unreduced denominator is significant when exact magnitudes tie.
+        val left = fraction?.second
+        val right = other.fraction?.second
+        return when {
+            left == null && right == null -> 0
+            left == null -> 1
+            right == null -> -1
+            else -> right.compareTo(left)
+        }
     }
 
     fun toPlainString(): String = decimal?.toPlainString() ?: encoded

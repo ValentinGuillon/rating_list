@@ -10,15 +10,15 @@ class PartialDateTest {
             assertTrue(CardValueDraft.valid(FieldType.DATE, raw))
         }
         val yearOnly = PartialDate.decode("1998")
-        assertEquals(1998, yearOnly.year)
+        assertEquals(1998.toBigInteger(), yearOnly.year)
         assertNull(yearOnly.month)
         assertNull(yearOnly.day)
         val monthOnly = PartialDate.decode("2024-04")
-        assertEquals(2024, monthOnly.year)
+        assertEquals(2024.toBigInteger(), monthOnly.year)
         assertEquals(4, monthOnly.month ?: -1)
         assertNull(monthOnly.day)
         val full = PartialDate.decode("2024-02-29")
-        assertEquals(2024, full.year)
+        assertEquals(2024.toBigInteger(), full.year)
         assertEquals(2, full.month ?: -1)
         assertEquals(29, full.day ?: -1)
         for (raw in listOf("0", "2023-02-29", "1900-02-29", "2024-04-31", "2024-00", "2024-13", "2024-01-00", "2024-01-32", "2024-1", "0200", "10000", "2024-01-01-01")) {

@@ -158,4 +158,19 @@ class ProfileBackupValidationTest {
         for (raw in listOf("", "1,,2", "1,2,", "01,2", "1,2.00", "1,NaN", "1,1E+100001", "1/0", "1/-2", "01/2", "1 / 2", "1.5/2", "1/2/3"))
             rejected(modified { s -> s.copy(values = s.values.map { if (it.numberValue != null) it.copy(numberValue = raw) else it }) })
     }
+    @Test fun extendedDatePayloadsRemainStrictAndPeriodsKeepCalendarEndpoints() {
+        val original = fixture()
+        val source = original.collections.single()
+        val date = source.fields.single { it.type == FieldType.DATE.name }
+        val period = source.fields.single { it.type == FieldType.PERIOD.name }
+        fun replace(fieldId: String, raw: String) = original.copy(collections = listOf(source.copy(values = source.values.map {
+            if (it.fieldId == fieldId) it.copy(textValue = raw) else it
+        })))
+        ProfileBackupValidation.validate(replace(date.id, "@3/0/0,@1/2/29,@5/0,@3/0/0"))
+        for (invalid in listOf("@1/2/30", "@4/60", "@0/2024", "@3/12/0,", "@2/31/24")) {
+            assertTrue(runCatching { ProfileBackupValidation.validate(replace(date.id, invalid)) }.isFailure)
+        }
+        assertTrue(runCatching { ProfileBackupValidation.validate(replace(period.id, "@1/2/29:@1/3/1")) }.isFailure)
+    }
+
 }

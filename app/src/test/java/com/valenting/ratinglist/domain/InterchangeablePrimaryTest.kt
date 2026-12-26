@@ -77,6 +77,75 @@ class InterchangeablePrimaryTest {
         assertNull(primaryEqualityKey(FieldValue.Periods(emptyList())))
     }
 
+    @Test fun acceptedPrimaryDuplicatesStayNeutralUntilTheTypedValueChanges() {
+        data class Example(val type: FieldType, val original: String, val equivalent: String,
+            val otherDuplicate: String, val unique: String)
+        val examples = listOf(
+            Example(FieldType.TEXT, "Existing", " existing ", "Other", "Unique"),
+            Example(FieldType.LONG_TEXT, "Line 1\nLine 2", "LINE 1\nLINE 2", "Other\nnote", "Unique"),
+            Example(FieldType.NUMBER, "1/2\n3", "3\n1/2", "2", "7/9"),
+            Example(FieldType.DATE, "2026,2025", "2025,2026", "@3/15/30", "@5/42"),
+            Example(FieldType.PERIOD, "2020:2021,2022:2023", "2022:2023,2020:2021", "2024:2025", "2027:2028"),
+            Example(FieldType.CHOICE, "a", "a", "b", "c"),
+            Example(FieldType.TAGS, "Com\ncom", "com\nCom", "Comedy", "Unique"))
+        assertEquals(FieldType.selectable.toSet(), examples.map { it.type }.toSet())
+        for (example in examples) {
+            fun parsed(raw: String) = CardValueDraft.parse(example.type, raw)
+            fun stored(card: String, raw: String): FieldValueEntity = when (example.type) {
+                FieldType.NUMBER -> FieldValueEntity(card, "p", "c",
+                    numberValue = NumberValues.encode((parsed(raw) as FieldValue.Numbers).values))
+                FieldType.CHOICE -> FieldValueEntity(card, "p", "c", choiceOptionId = raw)
+                else -> FieldValueEntity(card, "p", "c", textValue = raw)
+            }
+            val snapshot = CollectionSnapshot(CollectionEntity("c", "Collection", "collection"),
+                listOf(FieldEntity("p", "c", "Primary", "primary", example.type.name, 0, true, true),
+                    FieldEntity("note", "c", "Note", "note", "TEXT", 1, true)),
+                listOf("editing", "same", "other1", "other2", "missing").map { CardEntity(it, "c") },
+                listOf(stored("editing", example.original), stored("same", example.original),
+                    stored("other1", example.otherDuplicate), stored("other2", example.otherDuplicate),
+                    FieldValueEntity("missing", "note", "c", textValue = "Has other content")),
+                if (example.type == FieldType.CHOICE) listOf("a", "b", "c").mapIndexed { i, id ->
+                    ChoiceOptionEntity(id, "p", id, id, i)
+                } else emptyList())
+            val original = parsed(example.original)
+            val equivalent = parsed(example.equivalent)
+            val other = parsed(example.otherDuplicate)
+            val unique = parsed(example.unique)
+            assertEquals(1, snapshot.primaryDuplicateCount("editing", original))
+            assertEquals(0, snapshot.newPrimaryDuplicateCount("editing", original))
+            assertEquals(0, snapshot.newPrimaryDuplicateCount("editing", equivalent))
+            assertEquals(2, snapshot.newPrimaryDuplicateCount("editing", other))
+            assertEquals(0, snapshot.newPrimaryDuplicateCount("editing", unique))
+            assertEquals(0, snapshot.newPrimaryDuplicateCount("editing", null))
+            assertEquals(0, snapshot.newPrimaryDuplicateCount("editing", original)) // Reverted.
+            assertEquals(2, snapshot.newPrimaryDuplicateCount(null, original))
+            assertEquals(2, snapshot.newPrimaryDuplicateCount("missing", original))
+            assertEquals(0, snapshot.newPrimaryDuplicateCount(null, null))
+        }
+    }
+
+    @Test fun distinctRepresentationsHaveIndependentDuplicateWarningsAndDefaultPrimaryTieOrder() {
+        val labels = mapOf("editing" to "2/4", "same" to "2/4", "half" to "1/2", "decimal" to "0.5")
+        val snapshot = CollectionSnapshot(CollectionEntity("c", "Numbers", "numbers"),
+            listOf(FieldEntity("p", "c", "Number", "number", "NUMBER", 0, true, true)),
+            labels.keys.map { CardEntity(it, "c") },
+            labels.map { (id, value) -> FieldValueEntity(id, "p", "c", numberValue = value) }, emptyList())
+        fun value(raw: String) = CardValueDraft.parse(FieldType.NUMBER, raw)
+        for (raw in listOf("1/2", "0.5")) {
+            assertEquals(1, snapshot.primaryDuplicateCount(null, value(raw)))
+            assertEquals(1, snapshot.newPrimaryDuplicateCount("editing", value(raw)))
+        }
+        assertEquals(0, snapshot.newPrimaryDuplicateCount("editing", value("2/4")))
+        assertEquals(0, snapshot.newPrimaryDuplicateCount("editing", value("3/6")))
+        assertEquals(2, snapshot.newPrimaryDuplicateCount(null, value("2/4")))
+        assertEquals(1, snapshot.newPrimaryDuplicateCount("editing", value("0.50")))
+        val rows = labels.map { (id, raw) -> BrowsableCard(id, raw, null, value(raw)) }
+        for (descending in listOf(false, true)) {
+            assertEquals(listOf("decimal", "half", "editing", "same"),
+                CardBrowsing.ordered(rows, "", descending, primaryType = FieldType.NUMBER).map { it.id })
+        }
+    }
+
     @Test fun typedPrimaryDeterminesTieOrderAndEmptyGroupRegardlessOfSortDirection() {
         val rows = listOf(
             BrowsableCard("ten", "10", FieldValue.Text("same"), FieldValue.Numbers(BigDecimal.TEN)),

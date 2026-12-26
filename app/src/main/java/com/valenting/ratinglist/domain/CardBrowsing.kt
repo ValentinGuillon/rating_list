@@ -49,8 +49,8 @@ object CardBrowsing {
         is FieldValue.Year -> value.value
         is FieldValue.MonthYear -> value.year * 12 + value.month
         is FieldValue.Years -> value.values.minOrNull()
-        is FieldValue.Date -> value.value.orderKey
-        is FieldValue.Dates -> value.values.minOrNull()?.orderKey
+        is FieldValue.Date -> value.value
+        is FieldValue.Dates -> value.values.minOrNull()
         is FieldValue.YearPeriod -> value.first
         is FieldValue.Period -> value.value.first.orderKey
         is FieldValue.Periods -> value.values.minOfOrNull { it.first.orderKey }
@@ -61,6 +61,10 @@ object CardBrowsing {
     // All non-null keys in a collection come from a single validated field type.
     @Suppress("UNCHECKED_CAST")
     private fun compare(a: Comparable<*>, b: Comparable<*>): Int = (a as Comparable<Any>).compareTo(b)
+
+    private fun compareDirected(a: Comparable<*>, b: Comparable<*>, descending: Boolean): Int =
+        if (a is PartialDate && b is PartialDate) a.compareForSort(b, descending)
+        else if (descending) compare(b, a) else compare(a, b)
 
     fun filledCount(cards: List<BrowsableCard>, choicePositions: Map<String, Int> = emptyMap()): Int =
         cards.count { key(it.value, choicePositions) != null }
@@ -84,8 +88,7 @@ object CardBrowsing {
                 x == null && y == null -> 0
                 x == null -> 1
                 y == null -> -1
-                descending -> compare(y, x)
-                else -> compare(x, y)
+                else -> compareDirected(x, y, descending)
             }
             if (main != 0) main else {
                 val xPrimary = a.primaryKey; val yPrimary = b.primaryKey
@@ -93,8 +96,7 @@ object CardBrowsing {
                     xPrimary == null && yPrimary == null -> 0
                     xPrimary == null -> 1
                     yPrimary == null -> -1
-                    primaryType.defaultSortDescending() -> compare(yPrimary, xPrimary)
-                    else -> compare(xPrimary, yPrimary)
+                    else -> compareDirected(xPrimary, yPrimary, primaryType.defaultSortDescending())
                 }
                 if (primary != 0) primary else {
                     // Preserve the existing normalized original-text tie-break (including accents).
