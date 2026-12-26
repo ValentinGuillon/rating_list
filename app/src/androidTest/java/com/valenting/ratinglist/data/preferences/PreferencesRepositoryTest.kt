@@ -15,12 +15,14 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Assert.assertFalse
 import org.junit.Test
 import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class PreferencesRepositoryTest {
-    @Test fun selectionsSurviveReopeningStore() = runBlocking {
+    @Test fun selectionsSurviveReopeningStore() = runBlocking<Unit> {
         // Isolated test file: never touch the user's live settings.
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val file = File(context.cacheDir, "preferences-test-${UUID.randomUUID()}.preferences_pb")
@@ -30,6 +32,8 @@ class PreferencesRepositoryTest {
             withTimeout(10_000) {
                 val initial = repository()
                 assertNull(initial.preferences.first().darkTheme)
+                assertTrue(initial.preferences.first().use24HourClock)
+                initial.toggleTimeFormat()
                 initial.toggleTheme(systemDark = false)
                 initial.toggleLanguage()
                 scope.coroutineContext[Job]!!.cancelAndJoin()
@@ -38,9 +42,10 @@ class PreferencesRepositoryTest {
                 val loaded = reopened.preferences.first()
                 assertEquals(true, loaded.darkTheme)
                 assertEquals(AppLanguage.FRENCH, loaded.language)
+                assertFalse(loaded.use24HourClock)
                 reopened.toggleTheme(systemDark = true)
                 reopened.toggleLanguage()
-                assertEquals(AppPreferences(darkTheme = false), reopened.preferences.first())
+                assertEquals(AppPreferences(darkTheme = false, use24HourClock = false), reopened.preferences.first())
                 reopened.restore(AppPreferences(AppLanguage.FRENCH, null))
                 assertEquals(AppPreferences(AppLanguage.FRENCH, null), reopened.preferences.first())
             }
@@ -48,6 +53,5 @@ class PreferencesRepositoryTest {
             scope.coroutineContext[Job]!!.cancelAndJoin()
             file.delete()
         }
-        Unit
     }
 }

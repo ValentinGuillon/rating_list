@@ -28,20 +28,40 @@ class ExactNumberTest {
         }
     }
 
-    @Test fun duplicateIdentityIsMathematicalButDraftEqualityPreservesRepresentation() {
+    @Test fun duplicateIdentityPreservesCanonicalRepresentationAndMultiplicity() {
         fun value(raw: String) = CardValueDraft.parse(FieldType.NUMBER, raw)
-        val a = value("2/4\n1/3\n0.5")
-        val b = value("1/2\n3/9\n0.50")
-        val c = value("1/3\n0.5\n1/2")
-        assertNotEquals(a, b)
-        assertNotEquals(a, c)
-        assertEquals(primaryEqualityKey(a), primaryEqualityKey(b))
-        assertEquals(primaryEqualityKey(a), primaryEqualityKey(c))
-        assertNotEquals(primaryEqualityKey(a), primaryEqualityKey(value("1/2\n1/3")))
-        assertEquals(primaryEqualityKey(value("0/999")), primaryEqualityKey(value("0")))
-        assertEquals(primaryEqualityKey(value("-5/2")), primaryEqualityKey(value("-2.5")))
-        assertEquals(primaryEqualityKey(value("1000")), primaryEqualityKey(value("1000/1")))
-        assertNotEquals(primaryEqualityKey(value("1/3")), primaryEqualityKey(value("0.3333333333333333333333333333")))
+        fun identity(raw: String) = primaryEqualityKey(value(raw))
+        val original = value("2/4\n1/3\n0.5")
+        val reordered = value("1/3\n0.50\n2/4")
+        assertNotEquals(original, reordered)
+        assertEquals(primaryEqualityKey(original), primaryEqualityKey(reordered))
+        assertNotEquals(primaryEqualityKey(original), identity("1/2\n3/9\n0.50"))
+        assertNotEquals(primaryEqualityKey(original), identity("1/3\n0.5\n2/4\n2/4"))
+        val halves = listOf("0.5", "1/2", "2/4")
+        assertEquals(halves.size, halves.map(::identity).toSet().size)
+        assertEquals(identity("0.5"), identity("0.50"))
+        assertEquals(identity("2/4"), identity("-02/-04"))
+        assertNotEquals(identity("0/999"), identity("0"))
+        assertNotEquals(identity("-5/2"), identity("-2.5"))
+        assertNotEquals(identity("1000"), identity("1000/1"))
+        assertNotEquals(identity("1/3"), identity("0.3333333333333333333333333333"))
+    }
+
+    @Test fun equalMagnitudesSortByUnreducedDenominatorThenDecimal() {
+        fun checkOrder(labels: List<String>) {
+            val expected = labels.map(NumberValues::parseEntry)
+            assertEquals(expected, expected.reversed().sorted())
+            for (i in expected.indices) for (j in expected.indices) {
+                val comparison = expected[i].compareTo(expected[j]).compareTo(0)
+                assertEquals(i.compareTo(j), comparison)
+                assertEquals(i == j, expected[i] == expected[j])
+            }
+        }
+        checkOrder(listOf("4/8", "2/4", "1/2", "0.5"))
+        checkOrder(listOf("-4/8", "-2/4", "-1/2", "-0.5"))
+        checkOrder(listOf("0/100", "0/2", "0/1", "0"))
+        checkOrder(listOf("-1", "1/4", "0.4", "2/4", "1/2", "0.5", "3/4", "1", "3/2"))
+        checkOrder(listOf("${BigInteger.TEN.pow(120)}/${BigInteger.TWO * BigInteger.TEN.pow(120)}", "1/2", "0.5"))
     }
 
     @Test fun sortsFractionsAndDecimalsWithoutRoundingAndMissingValuesRemainLast() {
@@ -56,12 +76,13 @@ class ExactNumberTest {
             "decimal" to "0.4",
             "zero" to "0/2",
             "equivalent" to "2/4",
+            "halfDecimal" to "0.5",
         ).map { (id, raw) -> BrowsableCard(id, id, CardValueDraft.parse(FieldType.NUMBER, raw)) }
-        val ascending = listOf("negative", "zero", "quarter", "below", "third", "above", "decimal", "equivalent", "half", "missing")
-        val descending = listOf("equivalent", "half", "decimal", "above", "third", "below", "quarter", "zero", "negative", "missing")
+        val ascending = listOf("negative", "zero", "quarter", "below", "third", "above", "decimal", "equivalent", "half", "halfDecimal", "missing")
+        val descending = listOf("halfDecimal", "half", "equivalent", "decimal", "above", "third", "below", "quarter", "zero", "negative", "missing")
         assertEquals(ascending, CardBrowsing.ordered(rows, "", false).map { it.id })
         assertEquals(descending, CardBrowsing.ordered(rows, "", true).map { it.id })
-        assertEquals(9, CardBrowsing.filledCount(rows))
+        assertEquals(10, CardBrowsing.filledCount(rows))
     }
 
     @Test fun veryLargeFractionsCompareExactlyAndDecimalRoundTripDoesNotExpandStorage() {

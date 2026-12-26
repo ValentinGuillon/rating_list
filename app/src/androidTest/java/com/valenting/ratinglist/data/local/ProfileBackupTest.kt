@@ -23,7 +23,7 @@ import java.math.BigDecimal
 class ProfileBackupTest {
     private lateinit var db: RatingListDatabase
     private lateinit var repo: CollectionRepository
-    private val preferences = AppPreferences(AppLanguage.FRENCH, true)
+    private val preferences = AppPreferences(AppLanguage.FRENCH, true, use24HourClock = false)
     private val primary = FieldDraft("Titre", FieldType.TEXT, isPrimary = true)
     @Before fun setup() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
@@ -43,7 +43,7 @@ class ProfileBackupTest {
             FieldType.YEAR -> FieldValue.Year(2020)
             FieldType.MONTH_YEAR -> FieldValue.MonthYear(2024, 4)
             FieldType.YEARS -> FieldValue.Years(listOf(1998, 2012, 2024))
-            FieldType.DATE -> FieldValue.Dates(listOf(PartialDate(1998), PartialDate(2024, 2, 29)))
+            FieldType.DATE -> FieldValue.Dates(listOf(PartialDate(1998), PartialDate(2024, 2, 29), PartialDate(month = 2, day = 29), PartialDate(hour = 0, minute = 0), PartialDate(second = 0), PartialDate(0, 2, 29), PartialDate("100000000000000000000".toBigInteger())))
             FieldType.DATES -> FieldValue.Dates(listOf(PartialDate(1998), PartialDate(2012, 4), PartialDate(2024, 2, 29)))
             FieldType.YEAR_PERIOD -> FieldValue.YearPeriod(2001, 2025)
             FieldType.PERIOD -> FieldValue.Periods(PartialPeriod.decodeList("2001:2004,2024-02-29:2025-03"))
@@ -95,6 +95,10 @@ class ProfileBackupTest {
         assertTrue(runCatching { ProfileBackupCodec.decode((good + " {} ").toByteArray()) }.isFailure)
         val future = good.replace(Regex("\"version\"\\s*:\\s*${ProfileBackupCodec.VERSION}"), "\"version\": 99")
         assertTrue(runCatching { ProfileBackupCodec.decode(future.toByteArray()) }.exceptionOrNull() is UnsupportedProfileVersion)
+        val invalidClock = org.json.JSONObject(good).apply {
+            getJSONObject("preferences").put("use24HourClock", "false")
+        }
+        assertTrue(runCatching { ProfileBackupCodec.decode(invalidClock.toString().toByteArray()) }.isFailure)
         val invalid = original.copy(collections = original.collections + original.collections)
         assertTrue(runCatching { repo.replaceProfile(invalid) }.isFailure)
         assertEquals(original, repo.exportProfile(preferences))
@@ -189,7 +193,7 @@ class ProfileBackupTest {
         val profile = InstrumentationRegistry.getInstrumentation().context.assets
             .open("rating-list-test-profile.json").use(ProfileBackupCodec::read)
         assertEquals(10, profile.collections.size)
-        assertEquals(64, profile.cardCount)
+        assertEquals(74, profile.cardCount)
         assertEquals(1, profile.archivedCount)
         assertEquals(3, profile.collections.count { it.collection.name == "Test lab" })
         val lab = profile.collections.single { it.collection.creationOrder == 1L }

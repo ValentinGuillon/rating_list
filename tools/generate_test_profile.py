@@ -48,7 +48,7 @@ lab=Fixture('lab','Test lab',[
  f('genres','Genres','TAGS'),f('actors','Actors','TAGS'),
  f('old_release','Release','DATE',archive=True),f('old_notes','Old notes','LONG_TEXT',archive=True),f('old_text','Old notes','TEXT',archive=True)
 ],secondary='notes')
-lab.card('full',genres=['Drama','Science fiction'],actors=['Alex','Morgan'],title='Éclair',alt='Alternate title',notes='First line\nSecond line\nThird line',review='A detailed review with accents: été, Noël, résumé.',score='1234567890.0000000000000001,-2.5,0,-2.5,2/4,-1/3',episodes='12,24,12',release='2024-02-29,1998,2024-02-29',dates='2026-12-25,2001-04',run='2024-02-29:2025-03,1998:2001,2024-02-29:2025-03',periods='2020-12:2021-02',rating='S',status='Completed',progress='Ongoing',old_release='1998',old_notes='Preserved first note\nStill here.',old_text='Archived text')
+lab.card('full',genres=['Drama','Science fiction'],actors=['Alex','Morgan'],title='Éclair',alt='Alternate title',notes='First line\nSecond line\nThird line',review='A detailed review with accents: été, Noël, résumé.',score='1234567890.0000000000000001,-2.5,0,-2.5,2/4,-1/3',episodes='12,24,12',release='2024-02-29,1998,2024-02-29',dates='2026-12-25,@1/2/29,@3/15/30,@4/30/15,2001-04,@3/15/30',run='2024-02-29:2025-03,1998:2001,2024-02-29:2025-03',periods='2020-12:2021-02',rating='S',status='Completed',progress='Ongoing',old_release='1998',old_notes='Preserved first note\nStill here.',old_text='Archived text')
 lab.card('duplicate',genres=['Horror','Drama'],actors=['Morgan','Sam'],title='éclair',alt='Different content, same primary',notes='Duplicate title; independent card.',score='1234567890.0000000000000002',episodes='24',release='2024',dates='2024-02',run='2024:2024-02',rating='A',status='Ongoing',progress='Completed',old_release='2024-02',old_notes='Second preserved note')
 lab.card('alpha',genres=['Comedy','Horror'],actors=['Alex'],title='Alpha',alt='Second text field',notes='A short note',review='Same score as another card.',score='-2.5',episodes='1',release='2000-01-01',dates='2000',run='2000:2000',periods='2024-03-01:2024-03-03',rating='C',status='Canceled',progress='Canceled',old_text='Keep this too')
 lab.card('zebra',genres=['Comedy'],title='Zebra',review='Some values are missing.',rating='B')
@@ -72,6 +72,16 @@ notepad.card('empty',note='Only this field is filled; clear it to test card dele
 date=Fixture('date','Date primary',[f('p','Dates','DATE'),f('note','Description','TEXT')],secondary='note')
 for i,(value,label) in enumerate([('2024','Year only'),('2024-02','Month and year'),('2024-02-29','Leap day'),('2026-12,1999,2024-02-29,1999','Ordered dates with a repeated year'),('2024-02-29','Duplicate leap day'),(None,'Missing primary')]):date.card(str(i),p=value,note=label)
 date.card('empty',note='Only this field is filled; clear it to test card deletion.')
+date.card('full-time',p='@0/2026/12/24/15/30/45',note='Full date and time')
+date.card('yearless-leap',p='@1/2/29',note='February 29 without a year')
+date.card('day-hour',p='@2/24/15',note='Day 24, hour 15; no month or year')
+date.card('midnight',p='@3/0/0',note='Midnight in 12-hour and 24-hour time')
+date.card('minute-second',p='@4/30/15',note='Minute and second, no hour')
+date.card('second-zero',p='@5/0',note='Zero seconds is not absence')
+date.card('prehistoric',p='@0/-64999999',note='65,000,000 BC; arbitrary precision')
+date.card('last-bc',p='@0/0/2/29',note='1 BC leap day (astronomical year zero)')
+date.card('first-ad',p='1',note='1 AD follows 1 BC; no displayed year zero')
+date.card('far-future',p='@0/1000000000000000000000000000000000000000',note='Arbitrary-precision future year')
 period=Fixture('period','Period primary',[f('p','Periods','PERIOD'),f('note','Description','TEXT')],secondary='note')
 for i,(value,label) in enumerate([('1999:2002','Years'),('2024-02:2024-03','Months'),('2024-02-29:2024-03-01','Days'),('2025-12:2026-01,2000:2001,2025-12:2026-01','Ordered periods with a repeated range'),('2024-02:2024-03','Duplicate period'),(None,'Missing primary')]):period.card(str(i),p=value,note=label)
 period.card('empty',note='Only this field is filled; clear it to test card deletion.')
@@ -96,7 +106,7 @@ archive.card('0',p='Archived card',note='This entire collection is archived.',ra
 Fixture('empty','Empty collection',[f('p','Title','TEXT')])
 for c in collections:
     c['cards'].sort(key=lambda x:x['id']);c['values'].sort(key=lambda x:(x['cardId'],x['fieldId']));c['choiceOptions'].sort(key=lambda x:(x['fieldId'],x['position'],x['id']))
-profile={'format':'rating-list-profile','version':10,'preferences':{'language':'en','darkTheme':None},'collections':collections}
+profile={'format':'rating-list-profile','version':12,'preferences':{'language':'en','darkTheme':None,'use24HourClock':True},'collections':collections}
 p=Path(__file__).resolve().parents[1] / 'app/src/androidTest/assets/rating-list-test-profile.json'
 p.parent.mkdir(parents=True, exist_ok=True)
 p.write_text(json.dumps(profile,ensure_ascii=False,indent=2)+'\n', encoding='utf-8')

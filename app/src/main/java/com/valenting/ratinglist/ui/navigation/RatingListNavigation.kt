@@ -58,7 +58,7 @@ private object Routes {
 @Composable
 fun RatingListNavigation(repository: CollectionRepository, collections: List<CollectionSummary>,
     darkTheme: Boolean, preferencesAvailable: Boolean, onToggleTheme: () -> Unit, onToggleLanguage: () -> Unit,
-    onImport: (() -> Unit)? = null, onExport: (() -> Unit)? = null) {
+    onImport: (() -> Unit)? = null, onExport: (() -> Unit)? = null, onToggleTimeFormat: (() -> Unit)? = null) {
     val nav = rememberNavController()
     var refreshVersion by remember { mutableIntStateOf(0) }
     val currentCollections by rememberUpdatedState(collections)
@@ -66,6 +66,7 @@ fun RatingListNavigation(repository: CollectionRepository, collections: List<Col
     val currentPreferencesAvailable by rememberUpdatedState(preferencesAvailable)
     val toggleTheme by rememberUpdatedState(onToggleTheme)
     val toggleLanguage by rememberUpdatedState(onToggleLanguage)
+    val toggleTimeFormat by rememberUpdatedState(onToggleTimeFormat)
     val importProfile by rememberUpdatedState(onImport)
     val exportProfile by rememberUpdatedState(onExport)
     // Home stays on the back stack. Successful creation/restoration replaces its editor/list.
@@ -106,7 +107,7 @@ fun RatingListNavigation(repository: CollectionRepository, collections: List<Col
                 onOpenCollection = { id -> if (nav.currentDestination?.route == Routes.HOME) openCollection(id) },
                 onAddCollection = { if (nav.currentDestination?.route == Routes.HOME) nav.navigate(Routes.CREATE) },
                 onArchives = { if (nav.currentDestination?.route == Routes.HOME) nav.navigate(Routes.ARCHIVES) },
-                onImport = importProfile, onExport = exportProfile) }
+                onImport = importProfile, onExport = exportProfile, onToggleTimeFormat = toggleTimeFormat) }
         }
         composable(Routes.CREATE) {
             NavigationPage { TemplateCreationScreen(currentCollections, onBack = { nav.popBackStack() },

@@ -1,9 +1,10 @@
 {
   "format": "rating-list-profile",
-  "version": 10,
+  "version": 12,
   "preferences": {
     "language": "en",
-    "darkTheme": null
+    "darkTheme": null,
+    "use24HourClock": true
   },
   "collections": [
     {
@@ -1058,7 +1059,7 @@
         {
           "cardId": "b5bca19b-dd31-578c-a6bf-caa58cb02a5a",
           "fieldId": "fa6d6429-26cc-5e45-b3ae-8f271fab8a45",
-          "text": "2026-12-25,2001-04",
+          "text": "2026-12-25,@1/2/29,@3/15/30,@4/30/15,2001-04,@3/15/30",
           "number": null,
           "firstYear": null,
           "latestYear": null,
@@ -1645,7 +1646,25 @@
       ],
       "cards": [
         {
+          "id": "0fe59d57-e1dd-5e5c-8f23-b529362446ea"
+        },
+        {
           "id": "17fb35cb-7e01-554c-97f7-d39d1978fb9a"
+        },
+        {
+          "id": "2e131aae-694f-5923-af22-797725a06cb7"
+        },
+        {
+          "id": "373b859f-266e-5e74-a043-99e336f84cb2"
+        },
+        {
+          "id": "66438417-be56-5a6c-8674-cbe39735a42b"
+        },
+        {
+          "id": "72c363d6-cbe9-5604-a1ce-2e3e596df99c"
+        },
+        {
+          "id": "7ff34f2f-622a-5206-aca1-b9683825372f"
         },
         {
           "id": "9377b0da-349a-5f46-8c8c-066be1e79895"
@@ -1660,7 +1679,19 @@
           "id": "9e07f0a2-85ce-5452-b945-211dcc0d8208"
         },
         {
+          "id": "d7c6cfd1-95d3-5708-9cde-70ba340ce1f7"
+        },
+        {
           "id": "e4bd4f6d-30cd-5f99-85b0-d784af1d11e3"
+        },
+        {
+          "id": "e917527f-e9dd-58b6-be24-06ef93bab06b"
+        },
+        {
+          "id": "ead95ec5-4f62-50f0-b3b0-55ae64c12788"
+        },
+        {
+          "id": "f82179a5-38d9-503e-b629-edafcf02c8a9"
         },
         {
           "id": "feac50e5-f579-5ff6-a58f-638e613685d4"
@@ -1669,9 +1700,117 @@
       "choiceOptions": [],
       "values": [
         {
+          "cardId": "0fe59d57-e1dd-5e5c-8f23-b529362446ea",
+          "fieldId": "329690b8-3667-534d-ab16-df5859db0b7a",
+          "text": "@0/1000000000000000000000000000000000000000",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "choiceOptionId": null
+        },
+        {
+          "cardId": "0fe59d57-e1dd-5e5c-8f23-b529362446ea",
+          "fieldId": "baba01a8-86ca-5d72-b102-a32936184277",
+          "text": "Arbitrary-precision future year",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "choiceOptionId": null
+        },
+        {
           "cardId": "17fb35cb-7e01-554c-97f7-d39d1978fb9a",
           "fieldId": "baba01a8-86ca-5d72-b102-a32936184277",
           "text": "Only this field is filled; clear it to test card deletion.",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "choiceOptionId": null
+        },
+        {
+          "cardId": "2e131aae-694f-5923-af22-797725a06cb7",
+          "fieldId": "329690b8-3667-534d-ab16-df5859db0b7a",
+          "text": "@0/-64999999",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "choiceOptionId": null
+        },
+        {
+          "cardId": "2e131aae-694f-5923-af22-797725a06cb7",
+          "fieldId": "baba01a8-86ca-5d72-b102-a32936184277",
+          "text": "65,000,000 BC; arbitrary precision",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "choiceOptionId": null
+        },
+        {
+          "cardId": "373b859f-266e-5e74-a043-99e336f84cb2",
+          "fieldId": "329690b8-3667-534d-ab16-df5859db0b7a",
+          "text": "@4/30/15",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "choiceOptionId": null
+        },
+        {
+          "cardId": "373b859f-266e-5e74-a043-99e336f84cb2",
+          "fieldId": "baba01a8-86ca-5d72-b102-a32936184277",
+          "text": "Minute and second, no hour",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "choiceOptionId": null
+        },
+        {
+          "cardId": "66438417-be56-5a6c-8674-cbe39735a42b",
+          "fieldId": "329690b8-3667-534d-ab16-df5859db0b7a",
+          "text": "@5/0",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "choiceOptionId": null
+        },
+        {
+          "cardId": "66438417-be56-5a6c-8674-cbe39735a42b",
+          "fieldId": "baba01a8-86ca-5d72-b102-a32936184277",
+          "text": "Zero seconds is not absence",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "choiceOptionId": null
+        },
+        {
+          "cardId": "72c363d6-cbe9-5604-a1ce-2e3e596df99c",
+          "fieldId": "329690b8-3667-534d-ab16-df5859db0b7a",
+          "text": "@0/0/2/29",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "choiceOptionId": null
+        },
+        {
+          "cardId": "72c363d6-cbe9-5604-a1ce-2e3e596df99c",
+          "fieldId": "baba01a8-86ca-5d72-b102-a32936184277",
+          "text": "1 BC leap day (astronomical year zero)",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "choiceOptionId": null
+        },
+        {
+          "cardId": "7ff34f2f-622a-5206-aca1-b9683825372f",
+          "fieldId": "329690b8-3667-534d-ab16-df5859db0b7a",
+          "text": "1",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "choiceOptionId": null
+        },
+        {
+          "cardId": "7ff34f2f-622a-5206-aca1-b9683825372f",
+          "fieldId": "baba01a8-86ca-5d72-b102-a32936184277",
+          "text": "1 AD follows 1 BC; no displayed year zero",
           "number": null,
           "firstYear": null,
           "latestYear": null,
@@ -1741,6 +1880,24 @@
           "choiceOptionId": null
         },
         {
+          "cardId": "d7c6cfd1-95d3-5708-9cde-70ba340ce1f7",
+          "fieldId": "329690b8-3667-534d-ab16-df5859db0b7a",
+          "text": "@3/0/0",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "choiceOptionId": null
+        },
+        {
+          "cardId": "d7c6cfd1-95d3-5708-9cde-70ba340ce1f7",
+          "fieldId": "baba01a8-86ca-5d72-b102-a32936184277",
+          "text": "Midnight in 12-hour and 24-hour time",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "choiceOptionId": null
+        },
+        {
           "cardId": "e4bd4f6d-30cd-5f99-85b0-d784af1d11e3",
           "fieldId": "329690b8-3667-534d-ab16-df5859db0b7a",
           "text": "2024",
@@ -1753,6 +1910,60 @@
           "cardId": "e4bd4f6d-30cd-5f99-85b0-d784af1d11e3",
           "fieldId": "baba01a8-86ca-5d72-b102-a32936184277",
           "text": "Year only",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "choiceOptionId": null
+        },
+        {
+          "cardId": "e917527f-e9dd-58b6-be24-06ef93bab06b",
+          "fieldId": "329690b8-3667-534d-ab16-df5859db0b7a",
+          "text": "@0/2026/12/24/15/30/45",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "choiceOptionId": null
+        },
+        {
+          "cardId": "e917527f-e9dd-58b6-be24-06ef93bab06b",
+          "fieldId": "baba01a8-86ca-5d72-b102-a32936184277",
+          "text": "Full date and time",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "choiceOptionId": null
+        },
+        {
+          "cardId": "ead95ec5-4f62-50f0-b3b0-55ae64c12788",
+          "fieldId": "329690b8-3667-534d-ab16-df5859db0b7a",
+          "text": "@1/2/29",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "choiceOptionId": null
+        },
+        {
+          "cardId": "ead95ec5-4f62-50f0-b3b0-55ae64c12788",
+          "fieldId": "baba01a8-86ca-5d72-b102-a32936184277",
+          "text": "February 29 without a year",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "choiceOptionId": null
+        },
+        {
+          "cardId": "f82179a5-38d9-503e-b629-edafcf02c8a9",
+          "fieldId": "329690b8-3667-534d-ab16-df5859db0b7a",
+          "text": "@2/24/15",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "choiceOptionId": null
+        },
+        {
+          "cardId": "f82179a5-38d9-503e-b629-edafcf02c8a9",
+          "fieldId": "baba01a8-86ca-5d72-b102-a32936184277",
+          "text": "Day 24, hour 15; no month or year",
           "number": null,
           "firstYear": null,
           "latestYear": null,

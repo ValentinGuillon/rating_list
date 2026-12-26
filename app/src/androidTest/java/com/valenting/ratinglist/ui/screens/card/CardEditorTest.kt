@@ -16,9 +16,12 @@ import com.valenting.ratinglist.domain.FieldValue
 import com.valenting.ratinglist.domain.FieldType
 import com.valenting.ratinglist.domain.CardValueDraft
 import com.valenting.ratinglist.domain.ExactNumber
+import com.valenting.ratinglist.domain.PartialDate
+import com.valenting.ratinglist.domain.DateComponent
 import java.math.BigDecimal
 import java.math.BigInteger
 import java.time.Year
+import java.time.LocalDateTime
 import com.valenting.ratinglist.ui.localization.RatingListLanguage
 import com.valenting.ratinglist.ui.theme.RatingListTheme
 import org.junit.Assert.*
@@ -42,10 +45,10 @@ class CardEditorTest {
         listOf(CardEntity("existing", "films")),
         listOf(FieldValueEntity("existing", "title", "films", textValue = "Existing")), listOf(ChoiceOptionEntity("a", "rating", "A", "a", 0)))
 
-    private fun open(cardId: String? = null, data: CollectionSnapshot = snapshot) {
+    private fun open(cardId: String? = null, data: CollectionSnapshot = snapshot, use24HourClock: Boolean = true) {
         compose.setContent {
             RatingListTheme(darkTheme = false) {
-                RatingListLanguage(AppLanguage.ENGLISH) {
+                RatingListLanguage(AppLanguage.ENGLISH, use24HourClock) {
                     editorView = LocalView.current
                     CardEditorScreen(data, cardId, onBack = { backs++ },
                         onSave = { values -> saves++; savedValues = values; "saved" },
@@ -121,6 +124,89 @@ class CardEditorTest {
         compose.onNodeWithTag("confirmCard").clickWhenStable()
         compose.onNodeWithTag("confirmCardChanges").clickWhenStable()
         compose.runOnIdle { assertEquals(1, saves); assertEquals(mapOf("title" to FieldValue.Text("Existing")), savedValues) }
+    }
+
+    @Test fun existingDuplicateTextPrimaryWarnsOnlyForNewConflictsAndClearsWhenReverted() {
+        val data = snapshot.copy(cards = snapshot.cards + listOf(CardEntity("same", "films"), CardEntity("other", "films")),
+            values = snapshot.values + listOf(FieldValueEntity("same", "title", "films", textValue = "Existing"),
+                FieldValueEntity("other", "title", "films", textValue = "Other")))
+        open("existing", data)
+        val warning = compose.onNodeWithText("This primary field value is already in use in this collection.")
+        val title = compose.onNodeWithTag("cardInput-title")
+        title.assertEditedTitle("Existing")
+        warning.assertDoesNotExist()
+        title.clickWhenStable().performTextReplacement("Other")
+        warning.assertExists()
+        compose.onNodeWithTag("confirmCard").clickWhenStable()
+        compose.onNodeWithText("Save card changes?").assertExists()
+        warning.assertExists()
+        compose.onNodeWithText("Other cards with this value: 1").assertExists()
+        compose.onNodeWithTag("cancelCardChanges").clickWhenStable()
+        title.clickWhenStable().performTextReplacement("Existing")
+        warning.assertDoesNotExist()
+        compose.onNodeWithText("-", substring = false).clickWhenStable()
+        compose.onNodeWithText("A", substring = false).clickWhenStable()
+        warning.assertDoesNotExist()
+        compose.onNodeWithTag("confirmCard").clickWhenStable()
+        compose.onNodeWithText("Save card changes?").assertExists()
+        warning.assertDoesNotExist()
+        compose.onNodeWithTag("confirmCardChanges").clickWhenStable()
+        compose.runOnIdle {
+            assertEquals(1, saves)
+            assertEquals(mapOf("rating" to FieldValue.Choice("a")), savedValues)
+        }
+    }
+
+    @Test fun numericPrimaryWarnsOnlyForTheSameCanonicalRepresentation() {
+        val labels = mapOf("existing" to "2/4", "same" to "2/4", "half" to "1/2", "decimal" to "0.5")
+        val data = CollectionSnapshot(CollectionEntity("numbers", "Numbers", "numbers"),
+            listOf(FieldEntity("number", "numbers", "Number", "number", "NUMBER", 0, true, true)),
+            labels.keys.map { CardEntity(it, "numbers") },
+            labels.map { (id, value) -> FieldValueEntity(id, "number", "numbers", numberValue = value) },
+            emptyList())
+        open("existing", data)
+        val warning = compose.onNodeWithText("This primary field value is already in use in this collection.")
+        val number = compose.onNodeWithTag("cardInput-number")
+        number.assertEditedTitle("2/4")
+        warning.assertDoesNotExist()
+        for (raw in listOf("1/2", "0.5")) {
+            number.clickWhenStable().performTextReplacement(raw)
+            warning.assertExists()
+        }
+        for (raw in listOf("3/6", "2/4")) {
+            number.clickWhenStable().performTextReplacement(raw)
+            warning.assertDoesNotExist()
+        }
+        number.clickWhenStable().performTextReplacement("1/2")
+        compose.onNodeWithTag("confirmCard").assertIsEnabled().clickWhenStable()
+        compose.onNodeWithText("Other cards with this value: 1").assertExists()
+        compose.onNodeWithTag("confirmCardChanges").clickWhenStable()
+        compose.runOnIdle {
+            assertEquals(1, saves)
+            assertEquals(mapOf("number" to CardValueDraft.parse(FieldType.NUMBER, "1/2")), savedValues)
+        }
+    }
+
+    @Test fun existingDuplicateChoicePrimaryWarnsOnlyWhenSelectionIntroducesNewConflict() {
+        val data = snapshot.copy(collection = snapshot.collection.copy(sortFieldId = "rating", secondaryFieldId = null),
+            fields = listOf(snapshot.fields[1].copy(position = 0, isPrimary = true),
+                snapshot.fields[0].copy(position = 1, isPrimary = false)),
+            cards = snapshot.cards + listOf(CardEntity("same", "films"), CardEntity("other", "films")),
+            values = snapshot.values + listOf(FieldValueEntity("existing", "rating", "films", choiceOptionId = "a"),
+                FieldValueEntity("same", "rating", "films", choiceOptionId = "a"),
+                FieldValueEntity("other", "rating", "films", choiceOptionId = "b")),
+            choiceOptions = snapshot.choiceOptions + ChoiceOptionEntity("b", "rating", "B", "b", 1))
+        open("existing", data)
+        val warning = compose.onNodeWithText("This primary field value is already in use in this collection.")
+        warning.assertDoesNotExist()
+        compose.onNodeWithText("A", substring = false).clickWhenStable()
+        compose.onNodeWithText("B", substring = false).clickWhenStable()
+        warning.assertExists()
+        compose.onNodeWithText("B", substring = false).clickWhenStable()
+        compose.onNodeWithText("A", substring = false).clickWhenStable()
+        warning.assertDoesNotExist()
+        compose.onNodeWithTag("confirmCard").clickWhenStable()
+        compose.runOnIdle { assertEquals(0, saves); assertEquals(1, backs) }
     }
 
     @Test fun editingChangedCardRequiresConfirmationAndCancelKeepsDraft() {
@@ -278,6 +364,22 @@ class CardEditorTest {
         compose.onNodeWithText("Avril 2024").assertExists()
     }
 
+
+    @Test fun timePreferenceChangesDisplayWithoutChangingStoredValues() {
+        val field = FieldEntity("time", "films", "Time", "time", "DATE", 2, true)
+        val clock = androidx.compose.runtime.mutableStateOf(true)
+        val raw = "@3/0/0,,@3/12/0,@3/15/30/45,"
+        compose.setContent {
+            RatingListTheme(darkTheme = false) {
+                RatingListLanguage(AppLanguage.ENGLISH, clock.value) {
+                    androidx.compose.material3.Text(cardValueDisplay(field, raw, emptyList(), multiline = true))
+                }
+            }
+        }
+        compose.onNodeWithText("00:00\n12:00\n15:30:45").assertExists()
+        compose.runOnIdle { clock.value = false }
+        compose.onNodeWithText("12:00 AM\n12:00 PM\n3:30:45 PM").assertExists()
+    }
 
     @Test fun emptyCardCreationDisabledButEmptyPrimaryCanBeSaved() {
         open()
@@ -516,14 +618,346 @@ class CardEditorTest {
         val year = Year.now().value
         open("existing", entryFixture("DATE", "$year,1999"))
         compose.onNodeWithTag("entryAdd-entries-0").performScrollTo().clickWhenStable()
-        compose.onNodeWithTag("entrySelect-entries-1").performScrollTo().clickWhenStable()
+        compose.onNodeWithTag("entrySelect-entries-1").performScrollTo().assertTextContains("Select").clickWhenStable()
+        compose.onNodeWithTag("dateComponent-entries-1-YEAR").performScrollTo().clickWhenStable()
         compose.onNodeWithTag("yearChoice-$year").clickWhenStable()
-        compose.onNodeWithTag("valueChoice-none").clickWhenStable()
+        compose.onNodeWithText("Month").assertExists()
+        compose.onNodeWithTag("cancelValueChoice").clickWhenStable()
+        compose.onNodeWithTag("confirmDateEntry").clickWhenStable()
+        compose.onNodeWithTag("entrySelect-entries-1").assertTextContains(year.toString())
         compose.onNodeWithTag("confirmCard").clickWhenStable()
         compose.onNodeWithTag("confirmCardChanges").clickWhenStable()
         compose.runOnIdle {
             assertEquals(1, saves)
             assertEquals(CardValueDraft.parse(FieldType.DATE, "$year,$year,1999"), savedValues["entries"])
+        }
+    }
+
+    @Test fun dateComponentsCanStartWithTimeAndRejectGaps() {
+        open("existing", entryFixture("DATE", "@3/12/0"), use24HourClock = false)
+        compose.onNodeWithTag("entrySelect-entries-0").clickWhenStable()
+        fun component(name: String) = compose.onNodeWithTag("dateComponent-entries-0-$name")
+        component("YEAR").assertIsNotEnabled()
+        component("MONTH").assertIsNotEnabled()
+        component("DAY").assertIsEnabled()
+        component("HOUR").assertTextContains("12 PM", substring = true)
+        component("MINUTE").assertIsEnabled()
+        component("SECOND").assertIsEnabled()
+        // Hour is the first populated component, so clearing is allowed directly.
+        compose.onNodeWithTag("dateClear-entries-0-HOUR").performScrollTo().clickWhenStable()
+        component("DAY").assertIsNotEnabled()
+        component("HOUR").assertIsEnabled()
+        component("MINUTE").assertIsEnabled()
+        component("MINUTE").performScrollTo().clickWhenStable()
+        compose.onNodeWithTag("valueChoices").performScrollToNode(hasTestTag("valueChoice-1"))
+        compose.onNodeWithTag("valueChoice-1").clickWhenStable()
+        compose.onNodeWithText("Second").assertExists()
+        compose.onNodeWithTag("valueChoices").performScrollToNode(hasTestTag("valueChoice-2"))
+        compose.onNodeWithTag("valueChoice-2").clickWhenStable()
+        compose.onNodeWithTag("confirmDateEntry").clickWhenStable()
+        compose.onNodeWithTag("confirmCard").clickWhenStable()
+        compose.onNodeWithTag("confirmCardChanges").clickWhenStable()
+        compose.runOnIdle {
+            assertEquals(1, saves)
+            assertEquals(CardValueDraft.parse(FieldType.DATE, "@4/1/2"), savedValues["entries"])
+        }
+    }
+
+    @Test fun selectingDateValuesAutomaticallyAdvancesThroughFinerComponents() {
+        val year = Year.now().value
+        open("existing", entryFixture("DATE", "1999"))
+        compose.onNodeWithTag("entryAdd-entries-0").clickWhenStable()
+        compose.onNodeWithTag("entrySelect-entries-1").performScrollTo().clickWhenStable()
+        compose.onNodeWithTag("dateComponent-entries-1-YEAR").clickWhenStable()
+        compose.onNodeWithTag("yearChoice-$year").clickWhenStable()
+        for ((label, value) in listOf("Month" to 1, "Day" to 2, "Hour" to 3, "Minute" to 4, "Second" to 5)) {
+            compose.onNodeWithText(label).assertExists()
+            compose.onNodeWithTag("confirmDateEntry").assertDoesNotExist()
+            compose.onNodeWithTag("valueChoices").performScrollToNode(hasTestTag("valueChoice-$value"))
+            compose.onNodeWithTag("valueChoice-$value").clickWhenStable()
+        }
+        // Second is the finest component: return to the staged overview, not the card.
+        compose.onNodeWithTag("confirmDateEntry").assertExists()
+        compose.onNodeWithTag("dateComponent-entries-1-SECOND").performScrollTo().assertTextContains("05", substring = true)
+        compose.onNodeWithTag("confirmDateEntry").clickWhenStable()
+        compose.onNodeWithTag("confirmCard").clickWhenStable()
+        compose.onNodeWithTag("confirmCardChanges").clickWhenStable()
+        compose.runOnIdle {
+            assertEquals(1, saves)
+            assertEquals(FieldValue.Dates(listOf(PartialDate(1999), PartialDate(year, 1, 2, 3, 4, 5))), savedValues["entries"])
+        }
+    }
+
+    @Test fun calendarConstraintsAndNowStoresAllComponents() {
+        open("existing", entryFixture("DATE", "@1/1/31"))
+        compose.onNodeWithTag("entrySelect-entries-0").clickWhenStable()
+        compose.onNodeWithTag("dateComponent-entries-0-MONTH").performScrollTo().clickWhenStable()
+        compose.onNodeWithTag("valueChoices").performScrollToNode(hasTestTag("valueChoice-2"))
+        compose.onNodeWithTag("valueChoice-2").assertIsNotEnabled()
+        compose.onNodeWithTag("valueChoices").performScrollToNode(hasTestTag("valueChoice-1"))
+        compose.onNodeWithTag("valueChoice-1").assertIsEnabled()
+        compose.onNodeWithTag("cancelValueChoice").clickWhenStable()
+        compose.onNodeWithTag("dateComponent-entries-0-DAY").assertTextContains("31", substring = true)
+        val before = java.time.LocalDateTime.now().withNano(0)
+        compose.onNodeWithTag("dateNow-entries-0").performScrollTo().clickWhenStable()
+        compose.onNodeWithTag("confirmDateEntry").clickWhenStable()
+        compose.onNodeWithTag("confirmCard").clickWhenStable()
+        compose.onNodeWithTag("confirmCardChanges").clickWhenStable()
+        val after = java.time.LocalDateTime.now().withNano(0)
+        compose.runOnIdle {
+            assertEquals(1, saves)
+            val date = (savedValues["entries"] as FieldValue.Dates).values.single()
+            assertEquals(DateComponent.YEAR, date.firstComponent)
+            assertEquals(DateComponent.SECOND, date.lastComponent)
+            assertTrue(date >= PartialDate.now(before) && date <= PartialDate.now(after))
+        }
+    }
+
+    @Test fun dateDialogUsesVerticalRowsAndOnlyShowsClearForBoundaries() {
+        open("existing", entryFixture("DATE", "2026-12-24"))
+        val entry = compose.onNodeWithTag("entrySelect-entries-0")
+        entry.assertTextContains("December 24, 2026")
+        compose.onNodeWithTag("dateComponent-entries-0-YEAR").assertDoesNotExist()
+        entry.clickWhenStable()
+        fun component(name: String) = compose.onNodeWithTag("dateComponent-entries-0-$name")
+        fun clear(name: String) = compose.onNodeWithTag("dateClear-entries-0-$name")
+        val year = component("YEAR").getBoundsInRoot()
+        val month = component("MONTH").getBoundsInRoot()
+        val clearYear = clear("YEAR").getBoundsInRoot()
+        assertTrue(year.bottom <= month.top)
+        assertTrue(year.right <= clearYear.left && year.top < clearYear.bottom && clearYear.top < year.bottom)
+        // Disabled clear buttons remain visible and keep all rows aligned.
+        assertTrue(year.left == month.left && year.right == month.right)
+        for (name in listOf("DAY", "HOUR", "MINUTE", "SECOND")) {
+            val bounds = component(name).performScrollTo().getBoundsInRoot()
+            assertTrue(year.left == bounds.left && year.right == bounds.right)
+        }
+        assertEquals(48f, (clearYear.right - clearYear.left).value, 1f)
+        assertEquals(48f, (clearYear.bottom - clearYear.top).value, 1f)
+        clear("YEAR").assertContentDescriptionEquals("Clear").assertIsEnabled()
+        clear("MONTH").assertContentDescriptionEquals("Clear").assertIsNotEnabled()
+        clear("DAY").assertContentDescriptionEquals("Clear").assertIsEnabled()
+        for (name in listOf("HOUR", "MINUTE", "SECOND")) {
+            clear(name).performScrollTo().assertContentDescriptionEquals("Clear").assertIsNotEnabled().assertIsDisplayed()
+            val bounds = clear(name).getBoundsInRoot()
+            assertEquals(48f, (bounds.right - bounds.left).value, 1f)
+            assertEquals(48f, (bounds.bottom - bounds.top).value, 1f)
+        }
+        clear("YEAR").performScrollTo().clickWhenStable()
+        clear("YEAR").assertIsNotEnabled()
+        clear("MONTH").assertContentDescriptionEquals("Clear").assertIsEnabled()
+        val yearAfter = component("YEAR").getBoundsInRoot()
+        val monthAfter = component("MONTH").getBoundsInRoot()
+        assertTrue(year.left == yearAfter.left && year.right == yearAfter.right)
+        assertTrue(month.left == monthAfter.left && month.right == monthAfter.right)
+        component("MONTH").performScrollTo().clickWhenStable()
+        compose.onNodeWithTag("valueChoices").performScrollToNode(hasTestTag("valueChoice-11"))
+        compose.onNodeWithTag("valueChoice-11").clickWhenStable()
+        compose.onNodeWithText("Day").assertExists()
+        compose.onNodeWithTag("cancelValueChoice").clickWhenStable()
+        component("MONTH").assertTextContains("November", substring = true)
+        component("DAY").assertTextContains("24", substring = true)
+        compose.onNodeWithTag("cancelDateEntry").clickWhenStable()
+        entry.assertTextContains("December 24, 2026")
+        entry.clickWhenStable()
+        component("YEAR").assertTextContains("2026", substring = true)
+        component("MONTH").assertTextContains("December", substring = true)
+        compose.onNodeWithTag("cancelDateEntry").clickWhenStable()
+        compose.onNodeWithTag("confirmCard").clickWhenStable()
+        compose.runOnIdle { assertEquals(0, saves); assertEquals(1, backs) }
+    }
+
+    @Test fun dateDialogClearsLastComponentWithoutRemovingOtherEntries() {
+        open("existing", entryFixture("DATE", "2026,1999"))
+        val first = compose.onNodeWithTag("entrySelect-entries-0")
+        first.clickWhenStable()
+        compose.onNodeWithTag("dateClear-entries-0-YEAR").clickWhenStable()
+        DateComponent.entries.forEach { part ->
+            compose.onNodeWithTag("dateComponent-entries-0-${part.name}").assertIsEnabled()
+            compose.onNodeWithTag("dateClear-entries-0-${part.name}").assertIsNotEnabled()
+        }
+        compose.onNodeWithTag("confirmDateEntry").clickWhenStable()
+        first.assertTextContains("Select")
+        compose.onNodeWithTag("entrySelect-entries-1").assertTextContains("1999")
+        compose.onNodeWithTag("confirmCard").clickWhenStable()
+        compose.onNodeWithTag("confirmCardChanges").clickWhenStable()
+        compose.runOnIdle {
+            assertEquals(1, saves)
+            assertEquals(CardValueDraft.parse(FieldType.DATE, "1999"), savedValues["entries"])
+        }
+    }
+
+
+    @Test fun emptyDatePickersStartAtLocalClockWithoutFillingComponents() {
+        val clock = LocalDateTime.of(2026, 12, 24, 21, 48, 55)
+        var confirmed = false
+        var result: PartialDate? = PartialDate(1999)
+        compose.setContent {
+            RatingListTheme(darkTheme = false) {
+                RatingListLanguage(AppLanguage.ENGLISH) {
+                    editorView = LocalView.current
+                    DateEntryDialog("Date", null, "entries", 0, clock = { clock },
+                        onClose = {}, onConfirm = { result = it; confirmed = true })
+                }
+            }
+        }
+        for (component in DateComponent.entries) {
+            val row = compose.onNodeWithTag("dateComponent-entries-0-${component.name}")
+            row.performScrollTo().assertTextContains("-", substring = true).clickWhenStable()
+            val current = requireNotNull(PartialDate.now(clock)[component])
+            if (component == DateComponent.YEAR) {
+                compose.onNodeWithTag("dateYearInput").assertEditedTitle(current.toString())
+                compose.onNodeWithTag("yearChoice-$current").assertIsDisplayed().assertIsSelected()
+                compose.onNodeWithTag("cancelYearSelector").clickWhenStable()
+            } else {
+                // No explicit scrolling or tapping: the current value must be selected and visible.
+                compose.onNodeWithTag("valueChoice-$current").assertIsDisplayed().assertIsEnabled().assertIsSelected()
+                compose.onNodeWithTag("confirmValueChoice").assertIsEnabled()
+                compose.onNodeWithTag("cancelValueChoice").clickWhenStable()
+            }
+            row.performScrollTo().assertTextContains("-", substring = true)
+            compose.onNodeWithTag("dateClear-entries-0-${component.name}").assertIsNotEnabled()
+        }
+        compose.onNodeWithTag("confirmDateEntry").clickWhenStable()
+        compose.runOnIdle { assertTrue(confirmed); assertNull(result) }
+    }
+
+    @Test fun filledDatePickersStartAtTheirSavedValuesInsteadOfLocalClock() {
+        val clock = LocalDateTime.of(2026, 12, 24, 21, 48, 55)
+        val original = PartialDate(1999, 3, 10, 4, 17, 26)
+        var confirmed = false
+        var result: PartialDate? = null
+        compose.setContent {
+            RatingListTheme(darkTheme = false) {
+                RatingListLanguage(AppLanguage.ENGLISH) {
+                    editorView = LocalView.current
+                    DateEntryDialog("Date", original, "entries", 0, clock = { clock },
+                        onClose = {}, onConfirm = { result = it; confirmed = true })
+                }
+            }
+        }
+        for (component in DateComponent.entries) {
+            compose.onNodeWithTag("dateComponent-entries-0-${component.name}").performScrollTo().clickWhenStable()
+            val current = requireNotNull(original[component])
+            if (component == DateComponent.YEAR) {
+                compose.onNodeWithTag("dateYearInput").assertEditedTitle(current.toString())
+                compose.onNodeWithTag("yearChoice-$current").assertIsDisplayed().assertIsSelected()
+                compose.onNodeWithTag("cancelYearSelector").clickWhenStable()
+            } else {
+                compose.onNodeWithTag("valueChoice-$current").assertIsDisplayed().assertIsEnabled().assertIsSelected()
+                compose.onNodeWithTag("confirmValueChoice").assertIsEnabled()
+                compose.onNodeWithTag("cancelValueChoice").clickWhenStable()
+            }
+        }
+        compose.onNodeWithTag("confirmDateEntry").clickWhenStable()
+        compose.runOnIdle { assertTrue(confirmed); assertEquals(original, result) }
+    }
+
+    @Test fun preselectedDateValuesCanBeConfirmedThroughAllComponents() {
+        val clock = LocalDateTime.of(2026, 12, 24, 21, 48, 55)
+        val expected = PartialDate.now(clock)
+        var result: PartialDate? = null
+        var confirmed = false
+        compose.setContent {
+            RatingListTheme(darkTheme = false) {
+                RatingListLanguage(AppLanguage.ENGLISH) {
+                    editorView = LocalView.current
+                    DateEntryDialog("Date", null, "entries", 0, clock = { clock },
+                        onClose = {}, onConfirm = { result = it; confirmed = true })
+                }
+            }
+        }
+        compose.onNodeWithTag("dateComponent-entries-0-YEAR").clickWhenStable()
+        compose.onNodeWithTag("yearChoice-2026").assertIsSelected()
+        compose.onNodeWithTag("confirmYearInput").assertIsEnabled().clickWhenStable()
+        for (component in DateComponent.entries.drop(1)) {
+            val value = requireNotNull(expected[component])
+            compose.onNodeWithTag("valueChoice-$value").assertIsDisplayed().assertIsSelected()
+            compose.onNodeWithTag("confirmValueChoice").assertIsEnabled().clickWhenStable()
+        }
+        compose.runOnIdle { assertFalse(confirmed); assertNull(result) }
+        compose.onNodeWithTag("confirmDateEntry").clickWhenStable()
+        compose.runOnIdle { assertTrue(confirmed); assertEquals(expected, result) }
+    }
+
+    @Test fun nearestLegalDateDefaultIsSelectedAndCanBeConfirmed() {
+        val clock = LocalDateTime.of(2026, 1, 31, 12, 0, 0)
+        var result: PartialDate? = null
+        compose.setContent {
+            RatingListTheme(darkTheme = false) {
+                RatingListLanguage(AppLanguage.ENGLISH) {
+                    editorView = LocalView.current
+                    DateEntryDialog("Date", PartialDate(2025, 2), "entries", 0, clock = { clock },
+                        onClose = {}, onConfirm = { result = it })
+                }
+            }
+        }
+        compose.onNodeWithTag("dateComponent-entries-0-DAY").performScrollTo().clickWhenStable()
+        compose.onNodeWithTag("valueChoice-28").assertIsDisplayed().assertIsEnabled().assertIsSelected()
+        compose.onNodeWithTag("valueChoices").performScrollToNode(hasTestTag("valueChoice-31"))
+        compose.onNodeWithTag("valueChoice-31").assertIsNotEnabled().assertIsNotSelected()
+        compose.onNodeWithTag("confirmValueChoice").clickWhenStable()
+        // Stop automatic progression at Hour; accepting a default must not fill it.
+        compose.onNodeWithTag("cancelValueChoice").clickWhenStable()
+        compose.onNodeWithTag("dateComponent-entries-0-HOUR").performScrollTo()
+            .assertTextContains("-", substring = true)
+        compose.onNodeWithTag("confirmDateEntry").clickWhenStable()
+        compose.runOnIdle { assertEquals(PartialDate(2025, 2, 28), result) }
+    }
+
+    @Test fun yearSelectorAcceptsHugeYearsAndBCWithoutNestedPicker() {
+        open("existing", entryFixture("DATE", "2026"))
+        val entry = compose.onNodeWithTag("entrySelect-entries-0")
+        entry.clickWhenStable()
+        compose.onNodeWithTag("dateComponent-entries-0-YEAR").clickWhenStable()
+        val input = compose.onNodeWithTag("dateYearInput")
+        val confirm = compose.onNodeWithTag("confirmYearInput")
+        input.performTextReplacement("0")
+        confirm.assertIsNotEnabled()
+        input.performTextReplacement("65000000")
+        confirm.assertIsEnabled()
+        compose.onNodeWithTag("dateYearEra").assertTextContains("AD").clickWhenStable()
+        compose.onNodeWithTag("dateYearEra").assertTextContains("BC")
+        confirm.clickWhenStable()
+        compose.onNodeWithTag("valueChoices").assertExists()
+        compose.onNodeWithTag("cancelValueChoice").clickWhenStable()
+        compose.onNodeWithTag("dateComponent-entries-0-YEAR").assertTextContains("65,000,000 BC", substring = true)
+        compose.onNodeWithTag("confirmDateEntry").clickWhenStable()
+        entry.assertTextContains("65,000,000 BC")
+        entry.clickWhenStable()
+        compose.onNodeWithTag("dateComponent-entries-0-YEAR").clickWhenStable()
+        input.assertEditedTitle("65000000")
+        compose.onNodeWithTag("dateYearEra").assertTextContains("BC")
+        compose.onNodeWithTag("cancelYearSelector").clickWhenStable()
+        compose.onNodeWithTag("confirmDateEntry").clickWhenStable()
+        compose.onNodeWithTag("confirmCard").clickWhenStable()
+        compose.onNodeWithTag("confirmCardChanges").clickWhenStable()
+        compose.runOnIdle {
+            assertEquals(1, saves)
+            assertEquals(FieldValue.Dates(listOf(PartialDate(-64999999))), savedValues["entries"])
+        }
+    }
+
+    @Test fun manualYearSelectionRespectsExistingLeapDayAndEra() {
+        open("existing", entryFixture("DATE", "2024-02-29"))
+        val entry = compose.onNodeWithTag("entrySelect-entries-0")
+        entry.clickWhenStable()
+        compose.onNodeWithTag("dateComponent-entries-0-YEAR").clickWhenStable()
+        val input = compose.onNodeWithTag("dateYearInput")
+        val confirm = compose.onNodeWithTag("confirmYearInput")
+        input.performTextReplacement("1")
+        confirm.assertIsNotEnabled() // 1 AD is not a leap year.
+        compose.onNodeWithTag("dateYearEra").clickWhenStable()
+        confirm.assertIsEnabled() // 1 BC is astronomical year zero, a Gregorian leap year.
+        confirm.clickWhenStable()
+        compose.onNodeWithTag("cancelValueChoice").clickWhenStable()
+        compose.onNodeWithTag("confirmDateEntry").clickWhenStable()
+        entry.assertTextContains("February 29, 1 BC")
+        compose.onNodeWithTag("confirmCard").clickWhenStable()
+        compose.onNodeWithTag("confirmCardChanges").clickWhenStable()
+        compose.runOnIdle {
+            assertEquals(1, saves)
+            assertEquals(FieldValue.Dates(listOf(PartialDate(0, 2, 29))), savedValues["entries"])
         }
     }
 

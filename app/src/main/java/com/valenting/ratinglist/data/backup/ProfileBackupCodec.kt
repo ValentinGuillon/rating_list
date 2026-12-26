@@ -15,13 +15,14 @@ import java.nio.charset.CodingErrorAction
 /** UTF-8 JSON. Explicit fields and schema version; no serialization of SQLite internals. */
 object ProfileBackupCodec {
     const val FORMAT = "rating-list-profile"
-    const val VERSION = 10
+    const val VERSION = 12
     const val MAX_BYTES = 32 * 1024 * 1024
 
     fun encode(profile: ProfileBackup): ByteArray {
         ProfileBackupValidation.validate(profile)
         val root = obj("format" to FORMAT, "version" to VERSION,
-            "preferences" to obj("language" to profile.preferences.language.tag, "darkTheme" to profile.preferences.darkTheme),
+            "preferences" to obj("language" to profile.preferences.language.tag, "darkTheme" to profile.preferences.darkTheme,
+                "use24HourClock" to profile.preferences.use24HourClock),
             "collections" to arr(profile.collections.map(::encodeCollection)))
         return root.toString(2).toByteArray(Charsets.UTF_8).also { require(it.size <= MAX_BYTES) { "Backup too large" } }
     }
@@ -51,7 +52,8 @@ object ProfileBackupCodec {
         if (version != VERSION.toLong()) throw UnsupportedProfileVersion()
         val prefs = root.getJSONObject("preferences")
         val lang = AppLanguage.entries.singleOrNull { it.tag == prefs.str("language") } ?: error("Unknown language")
-        val profile = ProfileBackup(AppPreferences(lang, prefs.optional("darkTheme")?.let { it as? Boolean ?: error("Invalid theme") }),
+        val profile = ProfileBackup(AppPreferences(lang, prefs.optional("darkTheme")?.let { it as? Boolean ?: error("Invalid theme") },
+            use24HourClock = prefs.bool("use24HourClock")),
             root.objects("collections").map(::decodeCollection))
         ProfileBackupValidation.validate(profile)
         return profile

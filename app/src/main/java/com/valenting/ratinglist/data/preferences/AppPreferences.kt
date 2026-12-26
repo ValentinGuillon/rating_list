@@ -16,4 +16,5 @@ data class AppPreferences(
     // null follows the device theme until the first explicit user selection.
     val darkTheme: Boolean? = null,
     val readFailed: Boolean = false,
+    val use24HourClock: Boolean = true,
 )

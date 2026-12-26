@@ -25,12 +25,14 @@ class HomeScreenTest {
         compose.setContent {
             var dark by remember { mutableStateOf(false) }
             var language by remember { mutableStateOf(AppLanguage.ENGLISH) }
+            var use24 by remember { mutableStateOf(true) }
             RatingListTheme(darkTheme = dark) {
-                RatingListLanguage(language) {
+                RatingListLanguage(language, use24) {
                     HomeScreen(
                         darkTheme = dark,
                         onToggleTheme = { dark = !dark },
                         onToggleLanguage = { language = language.other() },
+                        onToggleTimeFormat = { use24 = !use24 },
                         collections = listOf(HomeCollection("1", "Steins;Gate", 2)),
                     )
                 }
@@ -41,6 +43,9 @@ class HomeScreenTest {
         compose.onNodeWithText("Archives").assertDoesNotExist()
         compose.onNodeWithText("2 cards").assertExists()
         compose.onNodeWithContentDescription("Home menu").performClick()
+        compose.onNodeWithText("Time: 24h").performClick()
+        compose.onNodeWithContentDescription("Home menu").performClick()
+        compose.onNodeWithText("Time: 12h").assertExists()
         compose.onNodeWithText("Dark mode").performClick()
         compose.onNodeWithContentDescription("Home menu").performClick()
         compose.onNodeWithText("Light mode").assertExists()
@@ -51,6 +56,7 @@ class HomeScreenTest {
         compose.onNodeWithText("Rating List (debug)").assertDoesNotExist()
         compose.onNodeWithContentDescription("Menu principal").performClick()
         compose.onNodeWithText("Mode clair").assertExists()
+        compose.onNodeWithText("Heure : 12 h").assertExists()
         compose.onNodeWithText("Importer / Exporter").performClick()
         compose.onNodeWithText("Importer le profil").assertIsNotEnabled()
         compose.onNodeWithText("Exporter le profil").assertIsNotEnabled()

@@ -47,6 +47,7 @@ import com.valenting.ratinglist.R
 import com.valenting.ratinglist.ui.components.RatingListButton
 import com.valenting.ratinglist.ui.components.RatingListCard
 import com.valenting.ratinglist.ui.theme.RatingListTokens
+import com.valenting.ratinglist.ui.localization.LocalUse24HourClock
 
 /** UI projection only. The real list will be supplied by the collection repository. */
 data class HomeCollection(val id: String, val name: String, val cardCount: Int)
@@ -64,6 +65,7 @@ fun HomeScreen(
     onArchives: (() -> Unit)? = null,
     onImport: (() -> Unit)? = null,
     onExport: (() -> Unit)? = null,
+    onToggleTimeFormat: (() -> Unit)? = null,
 ) {
     val colors = RatingListTokens.colors
     var menuOpen by rememberSaveable { mutableStateOf(false) }
@@ -89,6 +91,12 @@ fun HomeScreen(
                             leadingIcon = { MenuIcon(R.drawable.ic_language) },
                             enabled = preferencesAvailable,
                             onClick = { menuOpen = false; onToggleLanguage() },
+                        )
+                        if (onToggleTimeFormat != null) DropdownMenuItem(
+                            text = { Text(stringResource(if (LocalUse24HourClock.current) R.string.time_format_24 else R.string.time_format_12)) },
+                            leadingIcon = { MenuIcon(R.drawable.ic_clock) },
+                            enabled = preferencesAvailable,
+                            onClick = { menuOpen = false; onToggleTimeFormat() },
                         )
                         DropdownMenuItem(
                             text = { Text(stringResource(R.string.action_import_export)) },

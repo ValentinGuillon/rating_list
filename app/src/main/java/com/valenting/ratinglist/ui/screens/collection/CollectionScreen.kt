@@ -52,6 +52,7 @@ import com.valenting.ratinglist.domain.sortDescendingForMode
 import com.valenting.ratinglist.domain.sortOrderIsDescending
 import com.valenting.ratinglist.ui.screens.card.cardValueDisplay
 import com.valenting.ratinglist.ui.screens.card.formatCardValue
+import com.valenting.ratinglist.ui.localization.LocalUse24HourClock
 import com.valenting.ratinglist.ui.screens.template.labelResource
 import com.valenting.ratinglist.ui.components.*
 import com.valenting.ratinglist.ui.theme.RatingListTokens
@@ -99,9 +100,11 @@ fun CollectionScreen(snapshot: CollectionSnapshot, onBack: () -> Unit,
     }
     val primary = fields.single { it.isPrimary }
     val locale = LocalResources.current.configuration.locales[0]
-    val visibleCards = remember(snapshot, query, sort.id, descending, filter, locale) {
+    val use24HourClock = LocalUse24HourClock.current
+    val dayLabel = stringResource(R.string.date_component_day)
+    val visibleCards = remember(snapshot, query, sort.id, descending, filter, locale, use24HourClock, dayLabel) {
         snapshot.browseCards(query, sort, descending, choice, tags, requireAllTags) { raw ->
-            formatCardValue(primary, raw, snapshot.choiceOptions, locale)
+            formatCardValue(primary, raw, snapshot.choiceOptions, locale, use24HourClock = use24HourClock, dayLabel = dayLabel)
         }
     }
     val filledCount = remember(snapshot, sort.id) { if (sort.isPrimary) null else snapshot.sortValueCount(sort) }

@@ -15,35 +15,6 @@ enum class FieldType {
     }
 }
 
-/** A calendar date with explicit precision. Missing components are never inferred. */
-data class PartialDate(val year: Int, val month: Int? = null, val day: Int? = null) : Comparable<PartialDate> {
-    init {
-        CollectionRules.year(year)
-        require(month == null || month in 1..12) { "Invalid month" }
-        require(day == null || (month != null && day in 1..java.time.YearMonth.of(year, month).lengthOfMonth())) { "Invalid day" }
-    }
-    val orderKey: Int get() = year * 10000 + (month ?: 0) * 100 + (day ?: 0)
-    override fun compareTo(other: PartialDate): Int = orderKey.compareTo(other.orderKey)
-    fun encode(): String = if (month == null) year.toString() else
-        CollectionRules.encodeMonthYear(year, month) + if (day == null) "" else String.format(Locale.ROOT, "-%02d", day)
-
-    companion object {
-        fun decode(raw: String): PartialDate {
-            require(raw.matches(Regex("[0-9]{1,4}(?:-[0-9]{2}(?:-[0-9]{2})?)?"))) { "Invalid date" }
-            val parts = raw.split('-').map(String::toInt)
-            return PartialDate(parts[0], parts.getOrNull(1), parts.getOrNull(2)).also {
-                require(it.encode() == raw) { "Noncanonical date" }
-            }
-        }
-        fun encodeList(values: List<PartialDate>): String = values.joinToString(",") { it.encode() }
-        fun decodeList(raw: String): List<PartialDate> {
-            if (raw.isEmpty()) return emptyList()
-            val values = raw.split(',').map(::decode)
-            require(encodeList(values) == raw) { "Invalid dates" }
-            return values
-        }
-    }
-}
 /** Endpoints retain their independent precision. An imprecise end includes its entire month/year. */
 data class PartialPeriod(val first: PartialDate, val latest: PartialDate) : Comparable<PartialPeriod> {
     init {
@@ -53,10 +24,12 @@ data class PartialPeriod(val first: PartialDate, val latest: PartialDate) : Comp
     fun encode(): String = "${first.encode()}:${latest.encode()}"
     companion object {
         fun canEnd(first: PartialDate, latest: PartialDate): Boolean {
-            val start = java.time.LocalDate.of(first.year, first.month ?: 1, first.day ?: 1)
+            if (!first.isCalendarEndpoint || !latest.isCalendarEndpoint) return false
+            val start = java.time.LocalDate.of(requireNotNull(first.year).toInt(), first.month ?: 1, first.day ?: 1)
             val endMonth = latest.month ?: 12
-            val end = java.time.LocalDate.of(latest.year, endMonth,
-                latest.day ?: java.time.YearMonth.of(latest.year, endMonth).lengthOfMonth())
+            val endYear = requireNotNull(latest.year).toInt()
+            val end = java.time.LocalDate.of(endYear, endMonth,
+                latest.day ?: java.time.YearMonth.of(endYear, endMonth).lengthOfMonth())
             return !end.isBefore(start)
         }
         fun decode(raw: String): PartialPeriod {

@@ -23,6 +23,7 @@ class PreferencesRepository(private val store: DataStore<Preferences>) {
     private companion object {
         val DARK_THEME = booleanPreferencesKey("dark_theme")
         val LANGUAGE = stringPreferencesKey("language")
+        val USE_24_HOUR_CLOCK = booleanPreferencesKey("use_24_hour_clock")
     }
 
     val preferences: Flow<AppPreferences> = store.data
@@ -30,6 +31,7 @@ class PreferencesRepository(private val store: DataStore<Preferences>) {
             AppPreferences(
                 language = AppLanguage.fromTag(stored[LANGUAGE]),
                 darkTheme = stored[DARK_THEME],
+                use24HourClock = stored[USE_24_HOUR_CLOCK] ?: true,
             )
         }
         .retryWhen { cause, attempt ->
@@ -44,6 +46,7 @@ class PreferencesRepository(private val store: DataStore<Preferences>) {
         require(!preferences.readFailed)
         store.edit { stored ->
             stored[LANGUAGE] = preferences.language.tag
+            stored[USE_24_HOUR_CLOCK] = preferences.use24HourClock
             val dark = preferences.darkTheme
             if (dark == null) stored.remove(DARK_THEME) else stored[DARK_THEME] = dark
         }
@@ -52,6 +55,10 @@ class PreferencesRepository(private val store: DataStore<Preferences>) {
     // Resolve toggles inside the transaction so rapid taps cannot lose an update.
     suspend fun toggleTheme(systemDark: Boolean) {
         store.edit { stored -> stored[DARK_THEME] = !(stored[DARK_THEME] ?: systemDark) }
+    }
+
+    suspend fun toggleTimeFormat() {
+        store.edit { stored -> stored[USE_24_HOUR_CLOCK] = !(stored[USE_24_HOUR_CLOCK] ?: true) }
     }
 
     suspend fun toggleLanguage() {
