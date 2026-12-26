@@ -25,6 +25,8 @@ class CardEditorTest {
     @get:Rule val compose = createComposeRule()
     private var saves = 0
     private var backs = 0
+    private var deletes = 0
+    private var deletedNavigation = 0
     private var editorView: View? = null
     private var savedValues: Map<String, FieldValue?> = emptyMap()
     private val snapshot = CollectionSnapshot(
@@ -40,7 +42,8 @@ class CardEditorTest {
                 RatingListLanguage(AppLanguage.ENGLISH) {
                     editorView = LocalView.current
                     CardEditorScreen(data, cardId, onBack = { backs++ },
-                        onSave = { values -> saves++; savedValues = values; "saved" }, onSaved = {})
+                        onSave = { values -> saves++; savedValues = values; "saved" },
+                        onSaved = { if (it == null) deletedNavigation++ }, onDelete = { deletes++ })
                 }
             }
         }
@@ -261,11 +264,17 @@ class CardEditorTest {
     }
 
 
-    @Test fun emptyPrimaryAndCompletelyEmptyCardCanBeCreatedWithoutWarning() {
+    @Test fun emptyCardCreationDisabledButEmptyPrimaryCanBeSaved() {
         open()
-        compose.onNodeWithTag("cardInput-title").assertIsFocused()
+        val title = compose.onNodeWithTag("cardInput-title")
+        title.assertIsFocused()
+        compose.onNodeWithTag("confirmCard").assertIsNotEnabled()
+        title.performTextInput("   ")
+        compose.onNodeWithTag("confirmCard").assertIsNotEnabled()
+        compose.onNodeWithText("Select", substring = false).clickWhenStable()
+        compose.onNodeWithText("A", substring = false).clickWhenStable()
         compose.onNodeWithTag("confirmCard").assertIsEnabled().clickWhenStable()
-        compose.runOnIdle { assertEquals(1, saves); assertTrue(savedValues.isEmpty()) }
+        compose.runOnIdle { assertEquals(1, saves); assertEquals(mapOf("rating" to FieldValue.Rating("a")), savedValues) }
         compose.onNodeWithText("Duplicate primary value").assertDoesNotExist()
     }
 
@@ -287,7 +296,7 @@ class CardEditorTest {
     }
 
     @Test fun clearingExistingPrimaryStillRequiresSaveConfirmation() {
-        open("existing")
+        open("existing", snapshot.copy(values = snapshot.values + FieldValueEntity("existing", "rating", "films", ratingOptionId = "a")))
         val title = compose.onNodeWithTag("cardInput-title")
         title.clickWhenStable().performTextClearance()
         compose.onNodeWithTag("confirmCard").clickWhenStable()
@@ -295,6 +304,46 @@ class CardEditorTest {
         compose.runOnIdle { assertEquals(0, saves) }
         compose.onNodeWithTag("confirmCardChanges").clickWhenStable()
         compose.runOnIdle { assertEquals(1, saves); assertEquals(mapOf("title" to null), savedValues) }
+    }
+
+
+    @Test fun clearingLastValueRequiresDeletionConfirmationAndCancelKeepsDraft() {
+        open("existing")
+        val title = compose.onNodeWithTag("cardInput-title")
+        title.clickWhenStable().performTextClearance()
+        compose.onNodeWithTag("confirmCard").clickWhenStable()
+        compose.onNodeWithText("Delete empty card?").assertExists()
+        compose.onNodeWithTag("keepArchivedCard").assertDoesNotExist()
+        compose.onNodeWithTag("cancelEmptyCard").clickWhenStable()
+        title.assertEditedTitle("")
+        compose.runOnIdle { assertEquals(0, deletes); assertEquals(0, saves) }
+        compose.onNodeWithTag("confirmCard").clickWhenStable()
+        compose.onNodeWithTag("deleteEmptiedCard").clickWhenStable()
+        compose.runOnIdle { assertEquals(1, deletes); assertEquals(1, deletedNavigation); assertEquals(0, saves) }
+    }
+
+    private fun archivedOnlyFixture() = snapshot.copy(
+        fields = snapshot.fields + FieldEntity("hidden", "films", "Hidden note", "hidden note", "LONG_TEXT", 2, true, archived = true),
+        values = snapshot.values + FieldValueEntity("existing", "hidden", "films", textValue = "A retained archived note"))
+
+    @Test fun clearingVisibleValuesListsArchivedContentAndCanKeepIt() {
+        open("existing", archivedOnlyFixture())
+        compose.onNodeWithTag("cardInput-title").clickWhenStable().performTextClearance()
+        compose.onNodeWithTag("confirmCard").clickWhenStable()
+        compose.onNodeWithText("Only archived values remain").assertExists()
+        compose.onNodeWithText("Hidden note", substring = true).assertExists()
+        compose.onNodeWithText("A retained archived note").assertExists()
+        compose.onNodeWithTag("keepArchivedCard").clickWhenStable()
+        compose.runOnIdle { assertEquals(1, saves); assertEquals(mapOf("title" to null), savedValues); assertEquals(0, deletes) }
+    }
+
+    @Test fun clearingVisibleValuesCanDeleteCardIncludingArchivedContent() {
+        open("existing", archivedOnlyFixture())
+        compose.onNodeWithTag("cardInput-title").clickWhenStable().performTextClearance()
+        compose.onNodeWithTag("confirmCard").clickWhenStable()
+        compose.onNodeWithText("Only archived values remain").assertExists()
+        compose.onNodeWithTag("deleteEmptiedCard").clickWhenStable()
+        compose.runOnIdle { assertEquals(1, deletes); assertEquals(1, deletedNavigation); assertEquals(0, saves) }
     }
 
 }

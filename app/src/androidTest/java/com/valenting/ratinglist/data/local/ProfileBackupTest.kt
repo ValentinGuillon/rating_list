@@ -207,7 +207,7 @@ class ProfileBackupTest {
             repo.exportProfile(preferences).collections.map { it.copy(values = it.values.sortedBy { v -> v.fieldId }) })
     }
 
-    @Test fun versionSixRoundTripsEveryTypedPrimaryIncludingEmptyAndDuplicateCards() = runBlocking {
+    @Test fun versionSixRoundTripsEveryTypedPrimaryIncludingEmptyPrimaryAndDuplicateCards() = runBlocking {
         for (type in FieldType.selectable) {
             val id = repo.createCollection(type.name, listOf(FieldDraft("Primary", type, isPrimary = true), FieldDraft("Other", FieldType.TEXT)))
             val snapshot = repo.snapshot(id)!!
@@ -225,7 +225,7 @@ class ProfileBackupTest {
             val value = CardValueDraft.parse(type, raw)
             repo.createCard(id, mapOf(field.id to value))
             repo.createCard(id, mapOf(field.id to value))
-            repo.createCard(id)
+            repo.createCard(id, mapOf(snapshot.activeFields().last().id to FieldValue.Text("Missing primary")))
             if (type == FieldType.RATING) repo.setCollectionArchived(id, true)
         }
         val profile = repo.exportProfile(preferences)
@@ -269,6 +269,51 @@ class ProfileBackupTest {
         newJson.getJSONArray("collections").getJSONObject(0).getJSONArray("cards").getJSONObject(0).put("name", "Obsolete")
         assertTrue(runCatching { ProfileBackupCodec.decode(newJson.toString().toByteArray()) }.isFailure)
         assertEquals(profile, repo.exportProfile(preferences))
+        Unit
+    }
+
+
+    @Test fun manualTestProfileImportsAndCoversEveryCurrentPrimaryType() = runBlocking {
+        // This is the exact JSON provided for manual testing, not production seed data.
+        val profile = InstrumentationRegistry.getInstrumentation().context.assets
+            .open("rating-list-test-profile.json").use(ProfileBackupCodec::read)
+        assertEquals(9, profile.collections.size)
+        assertEquals(51, profile.cardCount)
+        assertEquals(1, profile.archivedCount)
+        assertEquals(3, profile.collections.count { it.collection.name == "Test lab" })
+        val lab = profile.collections.single { it.collection.creationOrder == 1L }
+        assertEquals(FieldType.selectable.associateWith { 2 }, lab.activeFields().groupingBy { FieldType.valueOf(it.type) }.eachCount())
+        assertEquals(3, lab.fields.count { it.archived })
+        assertEquals(2, lab.activeFields().count { it.name == "Title" })
+        val archivedFieldIds = lab.fields.filter { it.archived }.map { it.id }.toSet()
+        assertTrue(lab.cards.any { card ->
+            val rows = lab.values.filter { it.cardId == card.id }
+            rows.isNotEmpty() && rows.all { it.fieldId in archivedFieldIds }
+        })
+        assertEquals(0, lab.values.count { v -> v.fieldId == lab.fields.single { it.name == "Spare rating" }.id })
+        assertEquals(FieldType.selectable.toSet(), profile.collections.filter { !it.collection.archived && it.cards.isNotEmpty() }
+            .map { FieldType.valueOf(it.primaryField().type) }.toSet())
+        repo.createCollection("Will be replaced", listOf(primary))
+        repo.replaceProfile(profile)
+        val restored = repo.exportProfile(profile.preferences)
+        assertEquals(profile, restored)
+        assertEquals(restored, ProfileBackupCodec.decode(ProfileBackupCodec.encode(restored)))
+        restored.collections.filter { it.cards.isNotEmpty() }.forEach { snapshot ->
+            val primaryField = snapshot.primaryField()
+            val filled = snapshot.sortValueCount(primaryField)
+            assertTrue(filled in 1 until snapshot.cards.size)
+            assertTrue(snapshot.cards.all { card -> snapshot.values.any { it.cardId == card.id } })
+            val primaryType = FieldType.valueOf(primaryField.type)
+            assertTrue(snapshot.cards.any { card ->
+                snapshot.primaryDuplicateCount(card.id, CardValueDraft.parse(primaryType, snapshot.primaryRaw(card.id))) > 0
+            })
+            for (descending in listOf(false, true)) {
+                val ordered = snapshot.browseCards("", primaryField, descending, null)
+                assertEquals(snapshot.cards.size, ordered.size)
+                assertTrue(ordered.take(filled).all { snapshot.primaryRaw(it.id).isNotBlank() })
+                assertTrue(ordered.drop(filled).all { snapshot.primaryRaw(it.id).isBlank() })
+            }
+        }
         Unit
     }
 

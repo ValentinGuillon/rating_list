@@ -548,6 +548,9 @@ class TemplateCreationFocusTest {
         compose.onNodeWithTag("fieldSortable-review").clickWhenStable().assertTextEquals("No")
         compose.onNodeWithTag("templateConfirm").clickWhenStable()
         compose.onNodeWithText("Save template changes?").assertExists()
+        compose.onNodeWithTag("templateChangeList").performScrollToKey("comparison-active-review")
+        compose.onNodeWithTag("comparison-active-before-review-sortable").assertTextEquals("Sortable: Yes")
+        compose.onNodeWithTag("comparison-active-after-review-sortable").assertTextEquals("Sortable: No")
         compose.runOnIdle { assertEquals(0, saves) }
         compose.onNodeWithTag("cancelTemplateChanges").clickWhenStable()
         compose.onNodeWithTag("fieldSortable-review").assertTextEquals("No")
@@ -586,8 +589,9 @@ class TemplateCreationFocusTest {
         compose.onNodeWithText("Save template changes?").assertExists()
         compose.onNodeWithText("Restore collection?").assertDoesNotExist()
         compose.onNodeWithTag("restoreCollection-old-anime").assertDoesNotExist()
-        compose.onNodeWithText("Archived · 6 cards").assertExists()
         compose.onNodeWithText("Archived collections will remain archived.", substring = true).assertExists()
+        compose.onNodeWithTag("duplicateCollectionList").performScrollToKey("old-anime")
+        compose.onNodeWithText("Archived · 6 cards").assertExists()
         compose.runOnIdle { assertEquals(0, saves); assertEquals(0, restores) }
         compose.onNodeWithTag("cancelTemplateChanges").clickWhenStable()
         compose.onNodeWithTag("templateConfirm").clickWhenStable()
@@ -620,10 +624,11 @@ class TemplateCreationFocusTest {
         compose.onNodeWithTag("templateConfirm").clickWhenStable()
         compose.onNodeWithText("Save template changes?").assertExists()
         compose.onNodeWithText("Restore collection?").assertDoesNotExist()
+        compose.onNodeWithText("Archived collections will remain archived.", substring = true).assertExists()
+        compose.onNodeWithTag("duplicateCollectionList").performScrollToKey("active-anime")
         compose.onNodeWithText("8 cards").assertExists()
         compose.onNodeWithTag("duplicateCollectionList").performScrollToKey("archived-anime")
         compose.onNodeWithText("Archived · 3 cards").assertExists()
-        compose.onNodeWithText("Archived collections will remain archived.", substring = true).assertExists()
         compose.runOnIdle { assertEquals(0, saves); assertEquals(0, restores) }
         compose.onNodeWithTag("confirmTemplateChanges").clickWhenStable()
         compose.runOnIdle { assertEquals(1, saves); assertEquals("Anime", savedDraft?.name); assertEquals(0, restores) }
@@ -646,7 +651,9 @@ class TemplateCreationFocusTest {
         compose.onNodeWithText("Close").clickWhenStable()
         compose.onNodeWithTag("templateConfirm").clickWhenStable()
         compose.onNodeWithText("Save template changes?").assertExists()
-        compose.onNodeWithText("Fields to restore:").assertExists()
+        compose.onNodeWithTag("templateChangeList").performScrollToKey("comparison-active-release")
+        compose.onNodeWithTag("comparison-active-after-release-modified").assertExists()
+        compose.onNodeWithText("Restore", substring = false).assertExists()
         compose.runOnIdle { assertEquals(0, saves) }
         compose.onNodeWithTag("confirmTemplateChanges").clickWhenStable()
         compose.runOnIdle {
@@ -681,7 +688,9 @@ class TemplateCreationFocusTest {
         compose.onNodeWithTag("restoreMatchedField-release").clickWhenStable()
         compose.runOnIdle { assertEquals(0, saves) }
         compose.onNodeWithTag("templateConfirm").clickWhenStable()
-        compose.onNodeWithText("Fields to restore:").assertExists()
+        compose.onNodeWithTag("templateChangeList").performScrollToKey("comparison-active-release")
+        compose.onNodeWithTag("comparison-active-after-release-modified").assertExists()
+        compose.onNodeWithText("Restore", substring = false).assertExists()
         compose.onNodeWithTag("confirmTemplateChanges").clickWhenStable()
         compose.runOnIdle {
             assertEquals(listOf("name", "review", "release"), savedDraft!!.fields.map { it.id })
@@ -759,6 +768,102 @@ class TemplateCreationFocusTest {
         compose.runOnIdle {
             assertEquals(FieldType.NUMBER, requireNotNull(savedDraft).fields.first().type)
             assertEquals(true, requireNotNull(savedDraft).fields.first().sortable)
+        }
+    }
+
+    @Test fun summaryReportsAddArchiveAndRenameTogetherWithoutWritingUntilConfirmed() {
+        existingEditor()
+        val name = compose.onNodeWithTag("collectionName")
+        name.clickWhenStable().performTextReplacement("Cinema")
+        val added = addFieldAndWaitForFocus()
+        val addedId = added.fetchSemanticsNode().config[SemanticsProperties.TestTag].removePrefix("fieldName-")
+        added.performTextInput("Country")
+        val list = compose.onNodeWithTag("templateFields")
+        // Dismiss the platform IME before tapping the row header actions.
+        awaitStableTapTarget(list)
+        list.performTouchInput { click(Offset(2f, center.y)) }
+        list.performScrollToKey("review")
+        compose.onNodeWithTag("fieldRemove-review").clickWhenStable()
+        compose.onNodeWithText("Archive", substring = false).clickWhenStable()
+        compose.onNodeWithTag("templateConfirm").clickWhenStable()
+        val summary = compose.onNodeWithTag("templateChangeList")
+        summary.performScrollToKey("comparison-active-$addedId")
+        compose.onNodeWithText("2. Country — Text").assertExists()
+        compose.onNodeWithText("New field").assertExists()
+        compose.onNodeWithTag("comparison-active-before-$addedId-empty").assertExists()
+        summary.performScrollToKey("comparison-active-review")
+        compose.onNodeWithTag("comparison-active-before-review-removed").assertExists()
+        compose.onNodeWithTag("comparison-active-after-review-empty").assertExists()
+        compose.onNodeWithText("Archive", substring = false).assertExists()
+        compose.onNodeWithText("Cards using this field: 0").assertExists()
+        summary.performScrollToKey("comparison-collection-name")
+        compose.onNodeWithTag("comparison-collection-before").assertTextEquals("Films")
+        compose.onNodeWithTag("comparison-collection-after").assertTextEquals("Cinema")
+        compose.runOnIdle { assertEquals(0, saves) }
+        compose.onNodeWithTag("cancelTemplateChanges").clickWhenStable()
+        compose.runOnIdle { assertEquals(0, saves) }
+        compose.onNodeWithTag("templateConfirm").clickWhenStable()
+        compose.onNodeWithTag("confirmTemplateChanges").clickWhenStable()
+        compose.runOnIdle {
+            assertEquals(1, saves)
+            assertEquals("Cinema", savedDraft?.name)
+            assertEquals(com.valenting.ratinglist.domain.FieldRemoval.ARCHIVE, savedDraft?.removals?.get("review"))
+            assertEquals(listOf("Name", "Country"), savedDraft?.fields?.map { it.name })
+        }
+    }
+
+    @Test fun addedThenRemovedFieldDoesNotOpenSummaryOrWrite() {
+        existingEditor()
+        val added = addFieldAndWaitForFocus()
+        val id = added.fetchSemanticsNode().config[SemanticsProperties.TestTag].removePrefix("fieldName-")
+        added.performTextInput("Temporary")
+        val list = compose.onNodeWithTag("templateFields")
+        awaitStableTapTarget(list)
+        list.performTouchInput { click(Offset(2f, center.y)) }
+        list.performScrollToKey(id)
+        compose.onNodeWithTag("fieldRemove-$id").clickWhenStable()
+        compose.onNodeWithTag("templateConfirm").clickWhenStable()
+        compose.onNodeWithTag("templateChangeSummary").assertDoesNotExist()
+        compose.runOnIdle { assertEquals(0, saves); assertEquals(1, backs) }
+    }
+
+    @Test fun deliberateFieldMoveHighlightsOnlyTheMovedFieldInConfirmation() {
+        val data = CollectionSnapshot(CollectionEntity("films", "Films", "films"), listOf(
+            FieldEntity("name", "films", "Name", "name", FieldType.TEXT.name, 0, true, isPrimary = true),
+            FieldEntity("a", "films", "First", "first", FieldType.TEXT.name, 1, true),
+            FieldEntity("b", "films", "Second", "second", FieldType.TEXT.name, 2, true),
+            FieldEntity("c", "films", "Third", "third", FieldType.TEXT.name, 3, true)
+        ), emptyList(), emptyList(), emptyList())
+        openEditor(editing = data)
+        val fields = compose.onNodeWithTag("templateFields")
+        fields.performScrollToKey("c")
+        compose.onNodeWithTag("fieldMoveUp-c").clickWhenStable()
+        fields.performScrollToKey("c")
+        compose.onNodeWithTag("fieldMoveUp-c").clickWhenStable()
+        compose.onNodeWithTag("templateConfirm").clickWhenStable()
+        val summary = compose.onNodeWithTag("templateChangeList")
+        summary.performScrollToKey("comparison-active-a")
+        compose.onNodeWithTag("comparison-active-before-a-unchanged").assertExists()
+        compose.onNodeWithTag("comparison-active-after-a-unchanged").assertExists()
+        compose.onNodeWithTag("comparison-active-after-a-modified").assertDoesNotExist()
+        summary.performScrollToKey("comparison-active-b")
+        compose.onNodeWithTag("comparison-active-before-b-unchanged").assertExists()
+        compose.onNodeWithTag("comparison-active-after-b-unchanged").assertExists()
+        summary.performScrollToKey("comparison-active-split-before-c")
+        compose.onNodeWithTag("comparison-active-before-c-modified").assertExists()
+        compose.onNodeWithTag("comparison-active-after-c-empty").assertExists()
+        compose.onNodeWithText("New position: 2").assertExists()
+        summary.performScrollToKey("comparison-active-split-after-c")
+        compose.onNodeWithTag("comparison-active-before-c-empty").assertExists()
+        compose.onNodeWithTag("comparison-active-after-c-modified").assertExists()
+        compose.onNodeWithText("Previous position: 4").assertExists()
+        compose.onNodeWithTag("cancelTemplateChanges").clickWhenStable()
+        compose.runOnIdle { assertEquals(0, saves) }
+        compose.onNodeWithTag("templateConfirm").clickWhenStable()
+        compose.onNodeWithTag("confirmTemplateChanges").clickWhenStable()
+        compose.runOnIdle {
+            assertEquals(1, saves)
+            assertEquals(listOf("name", "c", "a", "b"), savedDraft?.fields?.map { it.id })
         }
     }
 

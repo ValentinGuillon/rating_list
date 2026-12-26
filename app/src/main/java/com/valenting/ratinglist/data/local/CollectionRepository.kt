@@ -116,6 +116,12 @@ class CollectionRepository(private val db: RatingListDatabase) {
             sortFieldId = sort.id, descending = retainedSortDirection(current, stored, sort), secondaryFieldId = secondary,
             sortStatus = current.sortStatus.takeIf { sort.id == current.sortFieldId && sort.type == FieldType.STATUS.name }))
         stored.filter { draft.removals[it.id] == FieldRemoval.DELETE }.forEach { dao.deleteField(it.id) }
+        // The confirmation summary uses the same original snapshot and calculation.
+        // Archiving does not remove values and cannot cause an empty card.
+        rules.cardsEmptiedByDeletion(draft).forEach { cardId ->
+            check(!dao.hasCardValues(cardId))
+            dao.deleteCard(cardId)
+        }
         finalFields.filter { it.id in originalById }.forEach { dao.updateField(it) }
         val added = finalFields.filter { it.id !in originalById }
         if (added.isNotEmpty()) dao.insertFields(added)
@@ -169,14 +175,17 @@ class CollectionRepository(private val db: RatingListDatabase) {
         val card = CardEntity(Rules.newId(), collectionId)
         dao.insertCard(card)
         applyValues(card, values)
+        require(dao.hasCardValues(card.id)) { "A card must contain at least one value" }
         card.id
     }
 
-    /** Missing map keys are unchanged; null explicitly clears a value. Archived fields are untouched. */
+    /** Missing keys are unchanged; null clears a value. Returns false if the card was deleted
+     * because no active or archived value remains. Archived values are otherwise untouched. */
     suspend fun updateCard(cardId: String, changes: Map<String, FieldValue?> = emptyMap()) = db.withTransaction {
         val card = requireNotNull(dao.card(cardId)) { "Unknown card" }
         activeCollection(card.collectionId)
         applyValues(card, changes)
+        if (dao.hasCardValues(cardId)) true else { dao.deleteCard(cardId); false }
     }
 
     suspend fun restoreArchivedCollection(id: String) = db.withTransaction {
@@ -222,8 +231,12 @@ class CollectionRepository(private val db: RatingListDatabase) {
         val fields = dao.fields(collectionId)
         val field = requireNotNull(fields.singleOrNull { it.id == fieldId }) { "Unknown field" }
         require(!field.isPrimary) { "Primary field cannot be deleted" }
+        val emptied = dao.values(collectionId).groupBy { it.cardId }.filterValues { rows ->
+            rows.all { it.fieldId == fieldId }
+        }.keys
         repairReferences(collection, fields, fieldId)
         dao.deleteField(fieldId)
+        emptied.forEach { dao.deleteCard(it) }
     }
 
     suspend fun deleteCard(id: String) = db.withTransaction {

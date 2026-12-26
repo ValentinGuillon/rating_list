@@ -32,6 +32,7 @@ import com.valenting.ratinglist.data.local.*
 import com.valenting.ratinglist.domain.*
 import com.valenting.ratinglist.ui.components.*
 import com.valenting.ratinglist.ui.theme.RatingListTokens
+import com.valenting.ratinglist.ui.screens.template.labelResource
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import java.time.Year
@@ -162,7 +163,8 @@ fun CardViewScreen(snapshot: CollectionSnapshot, card: CardEntity, onBack: () ->
 
 @Composable
 fun CardEditorScreen(snapshot: CollectionSnapshot, cardId: String?, onBack: () -> Unit,
-    onSave: suspend (Map<String, FieldValue?>) -> String, onSaved: (String) -> Unit) {
+    onSave: suspend (Map<String, FieldValue?>) -> String?, onSaved: (String?) -> Unit,
+    onDelete: suspend () -> Unit) {
     val fields = remember(snapshot) { snapshot.activeFields() }
     val primary = fields.single { it.isPrimary }
     val initial = remember(snapshot, cardId) { snapshot.cardDraft(cardId) }
@@ -172,6 +174,7 @@ fun CardEditorScreen(snapshot: CollectionSnapshot, cardId: String?, onBack: () -
     var requested by rememberSaveable { mutableStateOf(false) }
     var discardDialog by rememberSaveable { mutableStateOf(false) }
     var saveChangesDialog by rememberSaveable { mutableStateOf(false) }
+    var emptyCardDialog by rememberSaveable { mutableStateOf(false) }
     var selectorId by rememberSaveable { mutableStateOf<String?>(null) }
     var selectorMode by rememberSaveable { mutableStateOf("") }
     var pendingMonthYear by rememberSaveable { mutableStateOf<Int?>(null) }
@@ -200,11 +203,18 @@ fun CardEditorScreen(snapshot: CollectionSnapshot, cardId: String?, onBack: () -
     val invalidFields = fields.filterNot { field ->
         CardValueDraft.valid(FieldType.valueOf(field.type), draft[field.id].orEmpty(), choices[field.id].orEmpty().map { it.id }.toSet())
     }.map { it.id }.toSet()
-    val showFeedback = !busy && !leaving && !discardDialog && !saveChangesDialog
+    val archivedValues = remember(snapshot, cardId) {
+        val stored = snapshot.values.filter { it.cardId == cardId }.associateBy { it.fieldId }
+        snapshot.fields.filter { it.archived }.sortedBy { it.position }.mapNotNull { field ->
+            stored[field.id]?.let { field to it.rawValue(FieldType.valueOf(field.type)) }
+        }
+    }
+    val hasVisibleValues = draft.values.any { it.isNotBlank() }
+    val showFeedback = !busy && !leaving && !discardDialog && !saveChangesDialog && !emptyCardDialog
     val visibleInvalid = invalidFields.filter { it in checkedFields && focusedId != it }.toSet()
     val hasInvalid = invalidFields.isNotEmpty()
     val hasUncheckedError = invalidFields.any { it !in visibleInvalid }
-    val confirmEnabled = !busy && !leaving && (!hasInvalid || hasUncheckedError)
+    val confirmEnabled = !busy && !leaving && (cardId != null || hasVisibleValues) && (!hasInvalid || hasUncheckedError)
     fun dismissInput() { focus.clearFocus(); keyboard?.hide() }
     fun change(id: String, value: String) { draft = draft + (id to value) }
     fun exit() { leaving = true; dismissInput(); onBack() }
@@ -230,6 +240,12 @@ fun CardEditorScreen(snapshot: CollectionSnapshot, cardId: String?, onBack: () -
             if (cardId == null) { if (value == null) null else field.id to value }
             else if (value == before) null else field.id to value
         }.toMap()
+        if (!hasVisibleValues) {
+            if (cardId == null) return
+            if (!confirmed) { emptyCardDialog = true; dismissInput(); return }
+            // Keeping an archive-only card is allowed, but a truly empty card must be deleted.
+            if (archivedValues.isEmpty()) return
+        }
         if (cardId != null && changes.isEmpty()) { exit(); return }
         if (!confirmed && (cardId != null || newDuplicate)) {
             saveChangesDialog = true; dismissInput(); return
@@ -242,20 +258,31 @@ fun CardEditorScreen(snapshot: CollectionSnapshot, cardId: String?, onBack: () -
             finally { busy = false }
         }
     }
+    fun deleteEmptiedCard() {
+        if (busy || leaving || cardId == null) return
+        emptyCardDialog = false
+        busy = true; dismissInput()
+        scope.launch {
+            try { onDelete(); leaving = true; onSaved(null) }
+            catch (e: CancellationException) { throw e }
+            catch (_: Exception) { error = true }
+            finally { busy = false }
+        }
+    }
     fun select(id: String, mode: String) {
         dismissInput(); pendingMonthYear = null; pendingDateMonth = null; pendingPeriodStart = null
         periodEndpoint = if (mode == "multiFirst") mode else ""
         selectorMode = if (periodEndpoint.isNotEmpty()) "dateYear" else mode
         selectorId = id
     }
-    ClearFocusOnKeyboardDismiss(enabled = !busy && !leaving && selectorId == null && !discardDialog && !saveChangesDialog, focusSessionKey = focusedId)
-    BackHandler(enabled = !discardDialog && !saveChangesDialog) {
+    ClearFocusOnKeyboardDismiss(enabled = !busy && !leaving && selectorId == null && !discardDialog && !saveChangesDialog && !emptyCardDialog, focusSessionKey = focusedId)
+    BackHandler(enabled = !discardDialog && !saveChangesDialog && !emptyCardDialog) {
         if (!busy && !leaving) {
             if (ime.getBottom(density) > 0) dismissInput() else cancel()
         }
     }
     Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
-        .imePadding().clearTextFocusOnOutsideTap(regions, !busy && !leaving && selectorId == null && !saveChangesDialog)) {
+        .imePadding().clearTextFocusOnOutsideTap(regions, !busy && !leaving && selectorId == null && !saveChangesDialog && !emptyCardDialog)) {
         ScreenTopBar(onBack = ::cancel, backEnabled = !busy && !leaving)
         RatingListLazyColumn(Modifier.weight(1f).fillMaxWidth(), contentPadding = PaddingValues(22.dp, 16.dp),
             verticalArrangement = Arrangement.spacedBy(18.dp)) {
@@ -360,6 +387,9 @@ fun CardEditorScreen(snapshot: CollectionSnapshot, cardId: String?, onBack: () -
         }
         if (showFeedback && visibleInvalid.isNotEmpty()) Text(stringResource(R.string.card_value_invalid), modifier = Modifier.fillMaxWidth().padding(horizontal = 22.dp, vertical = 6.dp), color = colors.duplicate,
             style = MaterialTheme.typography.bodySmall)
+        if (showFeedback && cardId == null && !hasVisibleValues) Text(stringResource(R.string.card_requires_value),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 22.dp, vertical = 6.dp),
+            color = colors.muted, style = MaterialTheme.typography.bodySmall)
         ScreenBottomBar {
             // Cancel and Confirm own their focus dismissal, preventing validation flashes on exit.
             RatingListButton(stringResource(R.string.action_cancel), ::cancel,
@@ -509,6 +539,33 @@ fun CardEditorScreen(snapshot: CollectionSnapshot, cardId: String?, onBack: () -
             Text(stringResource(if (cardId == null) R.string.action_create_anyway else R.string.action_confirm))
         } }, dismissButton = { RatingListDialogButton(onClick = { saveChangesDialog = false },
             modifier = Modifier.testTag("cancelCardChanges")) { Text(stringResource(R.string.action_keep_editing)) } })
+    if (emptyCardDialog) AlertDialog(onDismissRequest = { emptyCardDialog = false },
+        title = { Text(stringResource(if (archivedValues.isEmpty()) R.string.empty_card_delete_title else R.string.empty_card_archived_title)) },
+        text = {
+            RatingListLazyColumn(Modifier.fillMaxWidth().heightIn(max = 300.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                item { Text(stringResource(if (archivedValues.isEmpty()) R.string.empty_card_delete_message else R.string.empty_card_archived_message)) }
+                items(archivedValues, key = { it.first.id }) { (field, raw) ->
+                    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Text(stringResource(R.string.duplicate_field_item, field.position + 1, field.name,
+                            stringResource(FieldType.valueOf(field.type).labelResource())), color = colors.archive,
+                            style = MaterialTheme.typography.titleSmall)
+                        Text(cardValueDisplay(field, raw, snapshot.ratingOptions, multiline = true), color = colors.text)
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            RatingListDialogButton(onClick = ::deleteEmptiedCard, modifier = Modifier.testTag("deleteEmptiedCard")) {
+                Text(stringResource(R.string.action_delete_card), color = colors.duplicate)
+            }
+            if (archivedValues.isNotEmpty()) RatingListDialogButton(onClick = {
+                emptyCardDialog = false; confirm(confirmed = true)
+            }, modifier = Modifier.testTag("keepArchivedCard")) { Text(stringResource(R.string.action_confirm)) }
+        },
+        dismissButton = { RatingListDialogButton(onClick = { emptyCardDialog = false }, modifier = Modifier.testTag("cancelEmptyCard")) {
+            Text(stringResource(R.string.action_keep_editing))
+        } })
     if (busy && !leaving) CardSavingDialog()
     if (error) CardSaveError { error = false }
 }

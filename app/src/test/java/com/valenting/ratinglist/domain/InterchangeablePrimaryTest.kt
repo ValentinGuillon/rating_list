@@ -100,7 +100,8 @@ class InterchangeablePrimaryTest {
                 FieldEntity("n", "c", "Number", "number", "NUMBER", 1, true)),
             listOf(CardEntity("filled", "c"), CardEntity("empty", "c"), CardEntity("other", "c")),
             listOf(FieldValueEntity("filled", "r", "c", ratingOptionId = "uuid-1"),
-                FieldValueEntity("other", "r", "c", ratingOptionId = "uuid-1")),
+                FieldValueEntity("other", "r", "c", ratingOptionId = "uuid-1"),
+                FieldValueEntity("empty", "n", "c", numberValue = "0")),
             listOf(RatingOptionEntity("uuid-1", "r", "Excellent", "excellent", 0)))
         assertEquals("uuid-1", snapshot.cardDraft("filled")["r"])
         assertEquals("", snapshot.cardDraft("empty")["r"])

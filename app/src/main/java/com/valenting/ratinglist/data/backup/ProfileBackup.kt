@@ -83,6 +83,7 @@ object ProfileBackupValidation {
         val sort = c.sortFieldId?.let { requireNotNull(fields[it]).also { f -> require(!f.archived && f.sortable) } }
         c.secondaryFieldId?.let { requireNotNull(fields[it]).also { f -> require(!f.archived && !f.isPrimary) } }
         c.sortStatus?.let { require(sort?.type == FieldType.STATUS.name); ItemStatus.valueOf(it) }
+        require(s.values.map { it.cardId }.toSet() == cards.keys) { "Every card must contain at least one value" }
         unique(s.values.map { it.cardId to it.fieldId })
         s.values.forEach { v ->
             val f = requireNotNull(fields[v.fieldId])

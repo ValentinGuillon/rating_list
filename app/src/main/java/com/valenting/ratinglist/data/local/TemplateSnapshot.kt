@@ -12,5 +12,5 @@ fun CollectionSnapshot.templateEditRules(): TemplateEditRules {
             if (f.type == FieldType.RATING.name) scale.map { it.label } else CollectionRules.defaultRatings,
             if (f.type == FieldType.RATING.name) RatingScaleEdit(scale) else null), f.archived,
             fieldValues.size, fieldValues.mapNotNull { it.ratingOptionId }.groupingBy { it }.eachCount())
-    })
+    }, values.groupBy { it.cardId }.mapValues { (_, rows) -> rows.map { it.fieldId }.toSet() })
 }

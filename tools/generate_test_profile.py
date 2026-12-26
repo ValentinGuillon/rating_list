@@ -1,0 +1,89 @@
+#!/usr/bin/env python3
+"""Regenerate the synthetic manual test profile for the CURRENT profile format.
+
+This is development tooling only. The output lives in instrumentation assets,
+never the production APK, and contains no personal data. IDs are deterministic.
+Run from any directory with Python 3; no third-party packages are needed.
+"""
+import json,uuid
+from pathlib import Path
+NS=uuid.UUID('60dfb207-1161-4727-a908-806055c23fd7')
+def uid(key):return str(uuid.uuid5(NS,key))
+collections=[]
+class Fixture:
+    def __init__(self,key,name,fields,*,archived=False,secondary=None,sort=None,descending=None,status=None):
+        self.key=key; self.fields={}; self.options={}
+        # field tuple: (key, label, type, sortable, archived, rating labels)
+        opts=[]
+        for pos,(fk,label,t,sortable,archive,ratings) in enumerate(fields):
+            id=uid(f'{key}/field/{fk}'); self.fields[fk]={'id':id,'name':label,'type':t,'position':pos,'sortable':sortable,'primary':pos==0,'archived':archive}
+            assert pos!=0 or sortable and not archive
+            assert bool(ratings)==(t=='RATING')
+            for i,r in enumerate(ratings):
+                o={'id':uid(f'{key}/field/{fk}/option/{i}'),'fieldId':id,'label':r,'position':i};opts.append(o);self.options[fk,r]=o['id']
+        primary=fields[0][0]; sort=sort or primary
+        self.data={'id':uid(f'{key}/collection'),'name':name,'archived':archived,'creationOrder':len(collections)+1,
+            'sortFieldId':self.fields[sort]['id'],'descending':self.fields[sort]['type'] in ['NUMBER','DATE','PERIOD'] if descending is None else descending,
+            'secondaryFieldId':self.fields[secondary]['id'] if secondary else None,'sortStatus':status,
+            'fields':list(self.fields.values()),'cards':[],'ratingOptions':opts,'values':[]}
+        collections.append(self.data)
+    def card(self,key,**kwargs):
+        assert any(val is not None and val != '' for val in kwargs.values()), 'Empty card fixture'
+        card={'id':uid(f'{self.key}/card/{key}')};self.data['cards'].append(card)
+        for fk,val in kwargs.items():
+            if val is None:continue
+            f=self.fields[fk];t=f['type'];v=dict(cardId=card['id'],fieldId=f['id'],text=None,number=None,firstYear=None,latestYear=None,ratingOptionId=None,status=None)
+            if t=='NUMBER': v['number']=val # already Java BigDecimal.stripTrailingZeros().toString() canonical
+            elif t=='STATUS':v['status']=val
+            elif t=='RATING':v['ratingOptionId']=self.options[fk,val]
+            else:v['text']=val
+            self.data['values'].append(v)
+
+def f(key,label,t,sortable=True,archive=False,ratings=()):return key,label,t,sortable,archive,ratings
+lab=Fixture('lab','Test lab',[
+ f('title','Title','TEXT'),f('alt','Title','TEXT'),f('notes','Notes','LONG_TEXT'),f('review','Review','LONG_TEXT'),
+ f('score','Score','NUMBER'),f('episodes','Episodes','NUMBER',False),f('release','Release','DATE'),f('dates','Other dates','DATE'),
+ f('run','Run','PERIOD'),f('periods','Other periods','PERIOD'),f('rating','Rating','RATING',ratings=('S','A','B','C')),
+ f('spare','Spare rating','RATING',ratings=('High','Medium','Low')),f('status','Status','STATUS'),f('progress','Progress','STATUS'),
+ f('old_release','Release','DATE',archive=True),f('old_notes','Old notes','LONG_TEXT',archive=True),f('old_text','Old notes','TEXT',archive=True)
+],secondary='notes')
+lab.card('full',title='Éclair',alt='Alternate title',notes='First line\nSecond line\nThird line',review='A detailed review with accents: été, Noël, résumé.',score='1234567890.0000000000000001',episodes='12',release='1998,2024-02-29',dates='2001-04,2026-12-25',run='1998:2001,2024-02-29:2025-03',periods='2020-12:2021-02',rating='S',status='COMPLETED',progress='ONGOING',old_release='1998',old_notes='Preserved first note\nStill here.',old_text='Archived text')
+lab.card('duplicate',title='éclair',alt='Different content, same primary',notes='Duplicate title; independent card.',score='1234567890.0000000000000002',episodes='24',release='2024',dates='2024-02',run='2024:2024-02',rating='A',status='ONGOING',progress='COMPLETED',old_release='2024-02',old_notes='Second preserved note')
+lab.card('alpha',title='Alpha',alt='Second text field',notes='A short note',review='Same score as another card.',score='-2.5',episodes='1',release='2000-01-01',dates='2000',run='2000:2000',periods='2024-03-01:2024-03-03',rating='C',status='CANCELED',progress='CANCELED',old_text='Keep this too')
+lab.card('zebra',title='Zebra',review='Some values are missing.',rating='B')
+lab.card('missing_title',alt='Unknown title',notes='No primary value, but other information exists.',score='-2.5',release='2026-01',run='2025-12:2026-01',rating='A',status='ONGOING',old_notes='Archived without a title')
+lab.card('empty',old_notes='Only archived data remains. Confirm keeping or deleting this card.')
+lab.card('zero',title='Beta',alt='Zero is not empty',notes='Zero versus a missing number',score='0',episodes='0',release='2024-02',dates='2024,2024-02,2024-02-29',run='2024-02:2024-02-29',rating='C',status='COMPLETED',progress='COMPLETED')
+lab.card('accent',title='Résumé',review='Accent-insensitive search: resume.',score='1E+3',release='2026-12-25',periods='2010:2011,2020-03:2020-04',rating='S',progress='ONGOING')
+lab.card('wrap',title='Long text and wrapping',notes='This intentionally long note should wrap without clipping. '*9+'\nA second paragraph.\n\nLast line.',review='This review contains a very long line and a line break. '*5+'\nEnd of review.',score='3.125',episodes='3',release='2010',status='ONGOING')
+
+number=Fixture('number','Test lab',[f('p','Number','NUMBER'),f('note','Description','TEXT'),f('rating','Extra rating','RATING',ratings=('High','Medium','Low'))],secondary='note')
+for i,(value,label,rate) in enumerate([('1234567890.0000000000000001','Precise decimal','High'),('1234567890.0000000000000002','Slightly higher decimal','Low'),('0','Zero','Medium'),('-5.25','Negative','High'),('0','Duplicate zero','Low'),(None,'Missing primary','Medium')]):number.card(str(i),p=value,note=label,rating=rate)
+number.card('empty',note='Only this field is filled; clear it to test card deletion.')
+notepad=Fixture('notepad','Notepad primary',[f('p','Note','LONG_TEXT'),f('note','Description','TEXT')],secondary='note')
+long='A long line intended to wrap when this Notepad is Primary. '*8+'\nSecond line\nLast line.'
+for i,(value,label) in enumerate([('One line','Single line'),('Two lines\nWith accents: café','Multiple lines'),('Two lines\nWith accents: café','Duplicate'),(long,'Long note'),(None,'Missing primary')]):notepad.card(str(i),p=value,note=label)
+notepad.card('empty',note='Only this field is filled; clear it to test card deletion.')
+date=Fixture('date','Date primary',[f('p','Dates','DATE'),f('note','Description','TEXT')],secondary='note')
+for i,(value,label) in enumerate([('2024','Year only'),('2024-02','Month and year'),('2024-02-29','Leap day'),('1999,2024-02-29,2026-12','Multiple dates'),('2024-02-29','Duplicate leap day'),(None,'Missing primary')]):date.card(str(i),p=value,note=label)
+date.card('empty',note='Only this field is filled; clear it to test card deletion.')
+period=Fixture('period','Period primary',[f('p','Periods','PERIOD'),f('note','Description','TEXT')],secondary='note')
+for i,(value,label) in enumerate([('1999:2002','Years'),('2024-02:2024-03','Months'),('2024-02-29:2024-03-01','Days'),('2000:2001,2025-12:2026-01','Multiple periods'),('2024-02:2024-03','Duplicate period'),(None,'Missing primary')]):period.card(str(i),p=value,note=label)
+period.card('empty',note='Only this field is filled; clear it to test card deletion.')
+rating=Fixture('rating','Rating primary',[f('p','Rating','RATING',ratings=('Excellent','Good','Fair','Poor')),f('note','Description','TEXT')],secondary='note')
+for i,(value,label) in enumerate([('Excellent','Highest'),('Good','Second'),('Poor','Lowest'),('Good','Duplicate'),(None,'Missing primary')]):rating.card(str(i),p=value,note=label)
+rating.card('empty',note='Only this field is filled; clear it to test card deletion.')
+status=Fixture('status','Status primary',[f('p','Status','STATUS'),f('note','Description','TEXT')],secondary='note')
+for i,(value,label) in enumerate([('COMPLETED','Finished'),('ONGOING','In progress'),('CANCELED','Cancelled'),('ONGOING','Duplicate'),(None,'Missing primary')]):status.card(str(i),p=value,note=label)
+status.card('empty',note='Only this field is filled; clear it to test card deletion.')
+archive=Fixture('archive','Test lab',[f('p','Title','TEXT'),f('note','Old notes','LONG_TEXT'),f('rate','Rating','RATING',ratings=('A','B'))],archived=True,secondary='note')
+archive.card('0',p='Archived card',note='This entire collection is archived.',rate='A');archive.card('1',p='Archived card',note='Independent duplicate.',rate='B');archive.card('2',note='Archived collection, missing primary.')
+Fixture('empty','Empty collection',[f('p','Title','TEXT')])
+for c in collections:
+    c['cards'].sort(key=lambda x:x['id']);c['values'].sort(key=lambda x:(x['cardId'],x['fieldId']));c['ratingOptions'].sort(key=lambda x:(x['fieldId'],x['position'],x['id']))
+profile={'format':'rating-list-profile','version':6,'preferences':{'language':'en','darkTheme':None},'collections':collections}
+p=Path(__file__).resolve().parents[1] / 'app/src/androidTest/assets/rating-list-test-profile.json'
+p.parent.mkdir(parents=True, exist_ok=True)
+p.write_text(json.dumps(profile,ensure_ascii=False,indent=2)+'\n', encoding='utf-8')
+print('collections',len(collections),'cards',sum(len(c['cards']) for c in collections),'fields',sum(len(c['fields']) for c in collections),'values',sum(len(c['values']) for c in collections),'bytes',p.stat().st_size)
+for c in collections: print(c['creationOrder'],c['name'],c['fields'][0]['type'],len(c['cards']),len(c['fields']),len(c['values']),c['archived'])

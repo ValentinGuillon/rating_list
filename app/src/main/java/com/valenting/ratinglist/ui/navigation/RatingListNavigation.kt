@@ -132,7 +132,7 @@ fun RatingListNavigation(repository: CollectionRepository, collections: List<Col
             val id = requireNotNull(entry.arguments?.getString("id"))
             NavigationPage { CardEditDestination(repository, id, null, onBack = { nav.popBackStack() }, onSaved = { cardId ->
                 refreshVersion++
-                if (nav.currentDestination?.route == Routes.CREATE_CARD) nav.navigate(Routes.card(id, cardId)) {
+                if (nav.currentDestination?.route == Routes.CREATE_CARD) nav.navigate(Routes.card(id, requireNotNull(cardId))) {
                     popUpTo(Routes.CREATE_CARD) { inclusive = true }
                     launchSingleTop = true
                 }
@@ -148,8 +148,9 @@ fun RatingListNavigation(repository: CollectionRepository, collections: List<Col
         composable(Routes.EDIT_CARD, arguments = listOf(navArgument("id") { type = NavType.StringType }, navArgument("cardId") { type = NavType.StringType })) { entry ->
             val id = requireNotNull(entry.arguments?.getString("id"))
             val cardId = requireNotNull(entry.arguments?.getString("cardId"))
-            NavigationPage { CardEditDestination(repository, id, cardId, onBack = { nav.popBackStack() }, onSaved = {
-                refreshVersion++; nav.popBackStack()
+            NavigationPage { CardEditDestination(repository, id, cardId, onBack = { nav.popBackStack() }, onSaved = { savedId ->
+                refreshVersion++
+                if (savedId == null) nav.popBackStack(Routes.collection(id), inclusive = false) else nav.popBackStack()
             }) }
         }
         composable(Routes.EDIT, arguments = listOf(navArgument("id") { type = NavType.StringType })) { entry ->
@@ -246,7 +247,7 @@ private fun CardViewDestination(repository: CollectionRepository, collectionId: 
 
 @Composable
 private fun CardEditDestination(repository: CollectionRepository, collectionId: String, cardId: String?,
-    onBack: () -> Unit, onSaved: (String) -> Unit) {
+    onBack: () -> Unit, onSaved: (String?) -> Unit) {
     val result by produceState<Result<CollectionSnapshot?>?>(null, repository, collectionId, cardId) {
         value = try { Result.success(repository.snapshot(collectionId)) }
         catch (e: CancellationException) { throw e }
@@ -256,8 +257,8 @@ private fun CardEditDestination(repository: CollectionRepository, collectionId: 
     if (snapshot != null && !snapshot.collection.archived && (cardId == null || snapshot.cards.any { it.id == cardId })) {
         CardEditorScreen(snapshot, cardId, onBack, onSave = { values ->
             if (cardId == null) repository.createCard(collectionId, values)
-            else { repository.updateCard(cardId, values); cardId }
-        }, onSaved = onSaved)
+            else if (repository.updateCard(cardId, values)) cardId else null
+        }, onSaved = onSaved, onDelete = { repository.deleteCard(requireNotNull(cardId)) })
     } else CardDestinationUnavailable(result, onBack)
 }
 

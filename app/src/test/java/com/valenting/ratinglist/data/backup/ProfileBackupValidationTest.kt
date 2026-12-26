@@ -136,4 +136,14 @@ class ProfileBackupValidationTest {
         rejected(profile.copy(collections = listOf(withDuplicates.copy(cards = withDuplicates.cards + anotherCard))))
         rejected(profile.copy(collections = listOf(withDuplicates.copy(fields = withDuplicates.fields + repeated))))
     }
+
+    @Test fun fullyEmptyCardsAreRejectedButArchivedOnlyValuesAreValid() {
+        val p = fixture()
+        rejected(modified { it.copy(values = emptyList()) })
+        val s = p.collections.single()
+        val archived = s.values.first { v -> s.fields.any { f -> f.id == v.fieldId && f.archived } }
+        ProfileBackupValidation.validate(p.copy(collections = listOf(s.copy(values = listOf(archived)))))
+        rejected(modified { it.copy(cards = it.cards + it.cards.single().copy(id = Rules.newId())) })
+    }
+
 }
