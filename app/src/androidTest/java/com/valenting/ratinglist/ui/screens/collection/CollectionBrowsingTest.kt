@@ -11,6 +11,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.valenting.ratinglist.data.local.*
 import com.valenting.ratinglist.data.preferences.AppLanguage
 import com.valenting.ratinglist.domain.FieldType
+import com.valenting.ratinglist.domain.TagValues
 import com.valenting.ratinglist.domain.defaultSortDescending
 import com.valenting.ratinglist.ui.localization.RatingListLanguage
 import com.valenting.ratinglist.ui.theme.RatingListTheme
@@ -70,7 +71,9 @@ class CollectionBrowsingTest {
                             sortRequests++
                             beforeSortSave()
                             savedSort = Triple(field, reverse, status)
-                            data = data.copy(collection = data.collection.copy(sortFieldId = field, descending = reverse, sortChoiceId = status))
+                            val tagSort = data.fields.single { it.id == field }.type == FieldType.TAGS.name
+                            data = data.copy(collection = data.collection.copy(sortFieldId = field, descending = reverse,
+                                sortChoiceId = status.takeUnless { tagSort }, sortTagKeys = status.takeIf { tagSort }))
                         }, onSorted = {})
                 }
             }
@@ -528,6 +531,50 @@ class CollectionBrowsingTest {
         openBrowser(withSortableNote().withPrimary("review"))
         assertCompleteNote("primaryPreview-ete")
         compose.onNodeWithTag("sortValueCount").assertDoesNotExist()
+    }
+
+    @Test fun tagFilterSelectsMultipleLabelsAndResetRestoresAllCards() {
+        val tags = FieldEntity("tags", "films", "Genres", "genres", "TAGS", 6, true)
+        val data = initial.copy(fields = initial.fields + tags, values = initial.values + listOf(
+            FieldValueEntity("ete", tags.id, "films", textValue = "Horror\nDrama\nComedy"),
+            FieldValueEntity("alpha", tags.id, "films", textValue = "Comedy\nhorror")))
+        openBrowser(data)
+        compose.onNodeWithTag("sortCards").performClick()
+        compose.onNodeWithTag("sortOptions").performScrollToNode(hasTestTag("sortTagPicker-tags"))
+        compose.onNodeWithTag("sortTagPicker-tags").performClick()
+        compose.onNodeWithTag("tagFilterOptions").performScrollToNode(hasTestTag("tagFilterOption-Horror"))
+        compose.onNodeWithTag("tagFilterOption-Horror").performClick()
+        compose.onNodeWithTag("tagFilterOptions").performScrollToNode(hasTestTag("tagFilterOption-Comedy"))
+        compose.onNodeWithTag("tagFilterOption-Comedy").performClick()
+        compose.onNodeWithTag("applyTagFilter").performClick()
+        compose.runOnIdle { assertEquals(Triple("tags", false, TagValues.filterToken(setOf("Horror", "Comedy"))), savedSort) }
+        compose.onNodeWithTag("preview-ete").assertExists()
+        compose.onNodeWithTag("preview-alpha").assertExists()
+        compose.onNodeWithTag("preview-none").assertDoesNotExist()
+        compose.onNodeWithTag("sortCards").performClick()
+        compose.onNodeWithTag("sortOptions").performScrollToNode(hasTestTag("sortTagPicker-tags"))
+        compose.onNodeWithTag("sortTagPicker-tags").performClick()
+        compose.onNodeWithTag("tagFilterAny").assertIsSelected()
+        compose.onNodeWithTag("tagFilterAll").performClick().assertIsSelected()
+        compose.onNodeWithTag("applyTagFilter").performClick()
+        compose.runOnIdle { assertEquals(Triple("tags", false, "\nALL\nComedy\nHorror"), savedSort) }
+        compose.onNodeWithTag("preview-ete").assertExists()
+        compose.onNodeWithTag("preview-alpha").assertDoesNotExist()
+        compose.onNodeWithTag("randomCard").performClick()
+        compose.runOnIdle { assertEquals("ete", opened) }
+        compose.onNodeWithTag("sortDirection").performClick()
+        compose.runOnIdle { assertEquals(Triple("tags", true, "\nALL\nComedy\nHorror"), savedSort) }
+        compose.onNodeWithTag("sortCards").performClick()
+        compose.onNodeWithTag("sortOptions").performScrollToNode(hasTestTag("sortTagPicker-tags"))
+        compose.onNodeWithTag("sortTagPicker-tags").performClick()
+        compose.onNodeWithTag("tagFilterAll").assertIsSelected()
+        compose.onNodeWithTag("tagFilterAny").performClick()
+        compose.onNodeWithTag("applyTagFilter").performClick()
+        compose.runOnIdle { assertEquals(Triple("tags", true, "\nANY\nComedy\nHorror"), savedSort) }
+        compose.onNodeWithTag("preview-alpha").assertExists()
+        compose.onNodeWithTag("resetBrowsing").performClick()
+        compose.onNodeWithTag("preview-none").assertExists()
+        compose.runOnIdle { assertEquals(Triple("title", false, null), savedSort) }
     }
 
 }

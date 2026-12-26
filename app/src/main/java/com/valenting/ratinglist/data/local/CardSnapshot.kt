@@ -11,6 +11,7 @@ fun FieldValueEntity.rawValue(type: FieldType): String = when (type) {
     FieldType.YEAR -> firstYear?.toString().orEmpty()
     FieldType.YEAR_PERIOD -> CardValueDraft.period(firstYear, latestYear)
     FieldType.CHOICE -> choiceOptionId.orEmpty()
+    FieldType.TAGS -> textValue.orEmpty()
 }
 
 fun CollectionSnapshot.cardDraft(cardId: String?, currentYear: Int = java.time.Year.now().value): Map<String, String> {
@@ -28,6 +29,26 @@ fun CollectionSnapshot.sortField(): FieldEntity = activeFields().let { active ->
 fun CollectionSnapshot.choiceFilter(sort: FieldEntity = sortField()): String? =
     if (sort.id == collection.sortFieldId && sort.type == FieldType.CHOICE.name)
         collection.sortChoiceId?.takeIf { id -> choiceOptions.any { it.fieldId == sort.id && it.id == id } } else null
+
+/** A vocabulary is a projection of saved values, including retained archived content. */
+fun CollectionSnapshot.tagVocabulary(fieldId: String): List<String> {
+    if (fields.none { it.id == fieldId && it.type == FieldType.TAGS.name }) return emptyList()
+    return TagValues.vocabulary(values.filter { it.fieldId == fieldId }
+        .flatMap { TagValues.decode(it.textValue.orEmpty()) })
+}
+
+fun CollectionSnapshot.tagFilter(sort: FieldEntity = sortField()): Set<String> =
+    if (sort.id == collection.sortFieldId && sort.type == FieldType.TAGS.name) {
+        val known = tagVocabulary(sort.id).map(TagValues::key).toSet()
+        TagValues.filterKeys(collection.sortTagKeys.takeIf(TagValues::isCurrentFilterToken)).intersect(known)
+    } else emptySet()
+
+fun CollectionSnapshot.tagFilterRequiresAll(sort: FieldEntity = sortField()): Boolean =
+    sort.id == collection.sortFieldId && sort.type == FieldType.TAGS.name &&
+        TagValues.filterRequiresAll(collection.sortTagKeys)
+
+fun CollectionSnapshot.sortFilterToken(sort: FieldEntity = sortField()): String? =
+    if (sort.type == FieldType.TAGS.name) TagValues.filterToken(tagFilter(sort), tagFilterRequiresAll(sort)) else choiceFilter(sort)
 
 fun CollectionSnapshot.primaryField(): FieldEntity = activeFields().single { it.isPrimary }
 
@@ -60,7 +81,7 @@ private fun CollectionSnapshot.browseEntries(sort: FieldEntity, primaryDisplay: 
         val value = stored[card.id]?.let { CardValueDraft.parse(type, it.rawValue(type)) }
         val raw = primaryStored[card.id]?.rawValue(primaryType).orEmpty()
         val primaryValue = if (sort.id == primary.id) value else CardValueDraft.parse(primaryType, raw)
-        val search = primaryDisplay?.invoke(raw) ?: if (primaryType == FieldType.CHOICE) labels[raw].orEmpty() else raw
+        val search = primaryDisplay?.invoke(raw) ?: if (primaryType == FieldType.CHOICE) labels[raw].orEmpty() else if (primaryType == FieldType.TAGS) TagValues.decode(raw).joinToString(", ") else raw
         BrowsableCard(card.id, search, value, primaryValue)
     }
 }
@@ -72,8 +93,10 @@ fun CollectionSnapshot.sortValueCount(sort: FieldEntity): Int =
 
 fun CollectionSnapshot.browseCards(query: String, sort: FieldEntity = sortField(),
     descending: Boolean = sortDescending(sort), choiceFilter: String? = choiceFilter(sort),
+    tagFilter: Set<String> = tagFilter(sort),
+    requireAllTags: Boolean = tagFilterRequiresAll(sort),
     primaryDisplay: ((String) -> String)? = null): List<CardEntity> {
     val byId = cards.associateBy { it.id }
     return CardBrowsing.ordered(browseEntries(sort, primaryDisplay), query, descending, choicePositions(), choiceFilter,
-        FieldType.valueOf(primaryField().type)).map { byId.getValue(it.id) }
+        FieldType.valueOf(primaryField().type), tagFilter, requireAllTags).map { byId.getValue(it.id) }
 }

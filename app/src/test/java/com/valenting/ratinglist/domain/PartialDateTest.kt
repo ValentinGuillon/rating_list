@@ -9,9 +9,12 @@ class PartialDateTest {
             assertEquals(raw, PartialDate.decode(raw).encode())
             assertTrue(CardValueDraft.valid(FieldType.DATE, raw))
         }
-        assertEquals(PartialDate(1998), PartialDate.decode("1998"))
-        assertEquals(PartialDate(2024, 4), PartialDate.decode("2024-04"))
-        assertEquals(PartialDate(2024, 2, 29), PartialDate.decode("2024-02-29"))
+        val expectedYear = PartialDate(1998)
+        val expectedMonth = PartialDate(2024, 4)
+        val expectedDay = PartialDate(2024, 2, 29)
+        assertEquals(expectedYear, PartialDate.decode("1998"))
+        assertEquals(expectedMonth, PartialDate.decode("2024-04"))
+        assertEquals(expectedDay, PartialDate.decode("2024-02-29"))
         for (raw in listOf("0", "2023-02-29", "1900-02-29", "2024-04-31", "2024-00", "2024-13", "2024-01-00", "2024-01-32", "2024-1", "0200", "10000", "2024-01-01-01")) {
             assertFalse(CardValueDraft.valid(FieldType.DATE, raw))
         }
@@ -28,7 +31,7 @@ class PartialDateTest {
         assertFalse(CardValueDraft.valid(FieldType.DATE, "2024-04,2024"))
         assertFalse(CardValueDraft.valid(FieldType.DATE, "2024-02-30"))
         assertNull(CardValueDraft.parse(FieldType.DATE, ""))
-        assertEquals(6, FieldType.selectable.size)
+        assertEquals(7, FieldType.selectable.size)
         assertTrue(FieldType.PERIOD in FieldType.selectable && FieldType.DATE in FieldType.selectable)
         assertFalse(FieldType.PERIODS in FieldType.selectable || FieldType.DATES in FieldType.selectable)
         assertFalse(FieldType.YEAR_PERIOD in FieldType.selectable)

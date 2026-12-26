@@ -1,18 +1,18 @@
-# Database — version 9
+# Database — version 10
 
-Room 2.8.5 with KSP 2.3.16. SQLite file: `rating_list.db`. Schema export is configured in `app/schemas/`; commit the generated schema 9 JSON after a successful Android build. Do not manually edit schema exports. The application is still in development: there are no registered migrations or destructive fallback. Reset the debug database explicitly when the current schema changes. The release application must not be cleared by a development command.
+Room 2.8.5 with KSP 2.3.16. SQLite file: `rating_list.db`. Schema export is configured in `app/schemas/`; commit the generated schema 10 JSON after a successful Android build. Do not manually edit schema exports. The application is still in development: there are no registered migrations or destructive fallback. Reset the debug database explicitly when the current schema changes. The release application must not be cleared by a development command.
 
 ## Current tables
 
 | Table | Contents and constraints |
 |---|---|
-| `collections` | UUID, name/key, archive flag, sort field/direction, secondary preview, creation order, optional `sortChoiceId` |
+| `collections` | UUID, name/key, archive flag, sort field/direction, secondary preview, creation order, optional `sortChoiceId` or `sortTagKeys` |
 | `fields` | UUID, collection ID, name/key, type, position, sortable/primary/archive flags |
 | `cards` | UUID, collection ID |
 | `choice_options` | UUID, field ID, label/key and order position; unique field/label key and field/ID |
 | `field_values` | Unique card/field pair, collection ID, nullable typed columns, composite foreign keys to card/field/choice option |
 
-All field values, including Primary, live in `field_values`. Exactly one active sortable Primary occupies position zero. Names may be duplicated, but choice labels within a field are unique after NFC normalization, trimming and locale-independent lowercasing. Stable IDs identify records. Choice labels are user content, never translated; `-` is reserved for absence. Choice options must have at least one actual label. Position zero is first in Default sort mode. A filter references one option ID belonging to the selected sortable Choice field.
+All field values, including Primary, live in `field_values`. Exactly one active sortable Primary occupies position zero. Names may be duplicated, but choice labels within a field are unique after NFC normalization, trimming and locale-independent lowercasing. Stable IDs identify records. Choice labels are user content, never translated; `-` is reserved for absence. Choice options must have at least one actual label. Position zero is first in Default sort mode. A Choice filter references one option ID belonging to the selected sortable Choice field. A Tags filter stores a canonical sorted newline-separated set of exact, trimmed NFC tag labels belonging to the selected sortable Tags field. The token starts with `\nANY\n` (OR) or `\nALL\n` (AND); these markers cannot collide with valid labels. A null token means no filter. The two filter payloads are mutually exclusive. Tags have no standalone table or template options.
 
 ## Typed values
 
@@ -23,22 +23,23 @@ All field values, including Primary, live in `field_values`. Exactly one active 
 | Date(s) | `textValue`, canonical distinct date list such as `2001,2004-04,2010-02-28` |
 | Period(s) | `textValue`, canonical distinct period list such as `2001:2004,2024-02-29:2025-03` |
 | Choice | `choiceOptionId`, one option UUID from the same field |
+| Tags | `textValue`, ordered canonical single-line labels separated by newline, preserving punctuation and Unicode |
 
 The historical integer year columns remain present but are null for all current selectable types. Status and Rating are no longer field types. A missing value has no row. A card must have at least one active or archived value. Date precision is explicit, valid calendar years are 1–9999, and period endpoint validation respects the earliest/latest possible dates without filling in missing components.
 
 ## Transactions and invariants
 
-Room enforces unique IDs, option label uniqueness and referential integrity; `CollectionRepository` validates active Primary, current field types, typed payloads, sort/secondary/filter references and nonempty cards. Template updates use a frozen snapshot and reject stale edits. All changes execute atomically. Archiving preserves data; permanent deletion cascades. Existing choice options keep their IDs through renaming and reordering, even if used. Temporary unique label keys permit swaps. Removing an option clears only its associated values before deletion; a card whose last stored value disappears is deleted in the same transaction. The confirmation summary and repository use the same predicted set of emptied cards. Archived values count toward survival. A selected option filter is retained only while its field and option remain valid. Field sorting fallback preserves Default/Reverse mode. New options get stable UUIDs. No personal data is seeded.
+Room enforces unique IDs, option label uniqueness and referential integrity; `CollectionRepository` validates active Primary, current field types, typed payloads, sort/secondary/filter references and nonempty cards. Template updates use a frozen snapshot and reject stale edits. All changes execute atomically. Archiving preserves data; permanent deletion cascades. Existing choice options keep their IDs through renaming and reordering, even if used. Temporary unique label keys permit swaps. Removing an option clears only its associated values before deletion; a card whose last stored value disappears is deleted in the same transaction. The confirmation summary and repository use the same predicted set of emptied cards. Archived values count toward survival. A selected option filter is retained only while its field and option remain valid. Field sorting fallback preserves Default/Reverse mode. New options get stable UUIDs. A Tags value preserves insertion/reorder order, trims and NFC-normalizes labels, rejects blank or identical canonical labels, and preserves case-sensitive identity. Suggestions are derived from values, not separate records. When the last usage of a tag disappears, that key is pruned from the saved filter within the same transaction, preserving Any/All mode if any keys remain. An empty tag list is absence. Archived values retain their labels and count toward card survival. No personal data is seeded.
 
-## Portable profile format 7
+## Portable profile format 8
 
-UTF-8 JSON, maximum 32 MiB. Root: `format` = `rating-list-profile`, `version` = 7, `preferences` = `{ "language": "en" | "fr", "darkTheme": true | false | null }`, `collections` = array. Collection keys: `id`, `name`, `archived`, `creationOrder`, `sortFieldId`, `descending`, `secondaryFieldId`, `sortChoiceId`, `fields`, `cards`, `choiceOptions`, `values`.
+UTF-8 JSON, maximum 32 MiB. Root: `format` = `rating-list-profile`, `version` = 8, `preferences` = `{ "language": "en" | "fr", "darkTheme": true | false | null }`, `collections` = array. Collection keys: `id`, `name`, `archived`, `creationOrder`, `sortFieldId`, `descending`, `secondaryFieldId`, `sortChoiceId`, `sortTagKeys`, `fields`, `cards`, `choiceOptions`, `values`.
 
 - Fields: `id`, `name`, `type`, `position`, `sortable`, `primary`, `archived`.
 - Cards: `id`.
 - Choice options: `id`, `fieldId`, `label`, `position`.
 - Values: `cardId`, `fieldId`, `text`, `number`, `firstYear`, `latestYear`, `choiceOptionId`. Inapplicable payloads are null.
 
-All documented keys are present including nulls. Name keys are recomputed. Import accepts the current version only and rejects unsupported versions before replacement. Complete validation checks IDs, relationships, option positions and labels, payloads, nonempty cards, archives, sort/secondary/filter references and collection order. Replacement is explicitly confirmed and atomic; old values are deleted before old collections, then new collections, fields, options, cards and values are inserted in foreign-key order. The optional preferences restore follows the database transaction. An empty profile is valid, but an empty card is not.
+All documented keys are present including nulls. Name keys are recomputed. Import accepts the current version only and rejects unsupported versions before replacement. Complete validation checks IDs, relationships, option positions and labels, payloads (including canonical tag lists and exact case-sensitive identity), nonempty cards, archives, sort/secondary/filter references and collection order. Replacement is explicitly confirmed and atomic; old values are deleted before old collections, then new collections, fields, options, cards and values are inserted in foreign-key order. The optional preferences restore follows the database transaction. An empty profile is valid, but an empty card is not.
 
 The fixture in `TESTING.md` is the current synthetic test profile, not production seed data. Tests cover current-profile round trips, rejected invalid data, choice editing, constraints, archive preservation, deletion and a real on-disk database reopen. Earlier schema/backup versions are documented historically in `CHANGELOG.md`; they are not supported by this development build.

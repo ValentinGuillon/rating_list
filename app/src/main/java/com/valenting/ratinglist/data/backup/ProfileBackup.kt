@@ -6,6 +6,7 @@ import com.valenting.ratinglist.domain.CollectionRules as Rules
 import com.valenting.ratinglist.domain.FieldType
 import com.valenting.ratinglist.domain.PartialDate
 import com.valenting.ratinglist.domain.PartialPeriod
+import com.valenting.ratinglist.domain.TagValues
 import java.math.BigDecimal
 import java.util.UUID
 
@@ -108,12 +109,24 @@ object ProfileBackupValidation {
                     val first = Rules.year(requireNotNull(v.firstYear)); val latest = Rules.year(requireNotNull(v.latestYear))
                     require(latest >= first); empty.copy(firstYear = first, latestYear = latest)
                 }
+                FieldType.TAGS -> {
+                    val raw = requireNotNull(v.textValue)
+                    require(TagValues.decode(raw).isNotEmpty())
+                    empty.copy(textValue = raw)
+                }
                 FieldType.CHOICE -> {
                     val option = requireNotNull(options[v.choiceOptionId]); require(option.fieldId == f.id)
                     empty.copy(choiceOptionId = option.id)
                 }
             }
             require(expected == v) { "Invalid typed value" }
+        }
+        val tagsByField = s.values.filter { fields.getValue(it.fieldId).type == FieldType.TAGS.name }
+            .groupBy { it.fieldId }.mapValues { (_, rows) -> rows.flatMap { TagValues.decode(requireNotNull(it.textValue)) } }
+        if (c.sortTagKeys != null) {
+            require(c.sortFieldId != null && fields[c.sortFieldId]?.type == FieldType.TAGS.name)
+            val known = tagsByField[c.sortFieldId].orEmpty().map(TagValues::key).toSet()
+            require(known.containsAll(TagValues.filterKeys(c.sortTagKeys))) { "Unknown tag filter" }
         }
     }
 }

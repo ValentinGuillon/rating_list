@@ -32,7 +32,7 @@ class ProfileBackupTest {
     }
     @After fun close() { db.close() }
 
-    @Test fun roundTripRestoresAllContentAndSettingsMetadata() = runBlocking {
+    @Test fun roundTripRestoresAllContentAndSettingsMetadata() = runBlocking<Unit> {
         val collection = repo.createCollection("Cinéma", listOf(primary) + FieldType.selectable.map { FieldDraft(it.name, it) }, secondaryFieldIndex = FieldType.selectable.size)
         val s = repo.snapshot(collection)!!
         val options = s.choiceOptions
@@ -49,6 +49,7 @@ class ProfileBackupTest {
             FieldType.PERIOD -> FieldValue.Periods(PartialPeriod.decodeList("2001:2004,2024-02-29:2025-03"))
             FieldType.PERIODS -> FieldValue.Periods(PartialPeriod.decodeList("2001:2004,2024-02-29:2025-03"))
             FieldType.CHOICE -> FieldValue.Choice(options.first().id)
+            FieldType.TAGS -> FieldValue.Tags(listOf("Drama", "Café, Paris"))
         } }
         repo.createNamedCard(collection, "Épisode", values)
         repo.setFieldArchived(collection, s.fields.single { it.type == "LONG_TEXT" }.id, true)
@@ -71,10 +72,9 @@ class ProfileBackupTest {
             assertEquals(a.values.toSet(), b.values.toSet()); assertEquals(a.choiceOptions, b.choiceOptions)
         }
         assertEquals(listOf("Cinéma", "Archives"), repo.collections.first().map { it.name })
-        Unit
     }
 
-    @Test fun previousDevelopmentBackupVersionsAreRejectedWithoutChangingData() = runBlocking {
+    @Test fun previousDevelopmentBackupVersionsAreRejectedWithoutChangingData() = runBlocking<Unit> {
         val id = repo.createCollection("Keep", listOf(primary))
         repo.createNamedCard(id, "Keep me")
         val original = repo.exportProfile(preferences)
@@ -84,10 +84,9 @@ class ProfileBackupTest {
             assertTrue(runCatching { ProfileBackupCodec.decode(json.toString().toByteArray()) }.exceptionOrNull() is UnsupportedProfileVersion)
         }
         assertEquals(original, repo.exportProfile(preferences))
-        Unit
     }
 
-    @Test fun corruptUnsupportedOrInvalidProfilesNeverReplaceExistingData() = runBlocking {
+    @Test fun corruptUnsupportedOrInvalidProfilesNeverReplaceExistingData() = runBlocking<Unit> {
         val id = repo.createCollection("Keep", listOf(primary))
         repo.createNamedCard(id, "Keep me")
         val original = repo.exportProfile(preferences)
@@ -99,10 +98,9 @@ class ProfileBackupTest {
         val invalid = original.copy(collections = original.collections + original.collections)
         assertTrue(runCatching { repo.replaceProfile(invalid) }.isFailure)
         assertEquals(original, repo.exportProfile(preferences))
-        Unit
     }
 
-    @Test fun validEmptyProfileCanReplaceAfterExplicitRepositoryCall() = runBlocking {
+    @Test fun validEmptyProfileCanReplaceAfterExplicitRepositoryCall() = runBlocking<Unit> {
         val id = repo.createCollection("Old", listOf(primary, FieldDraft("Rating", FieldType.CHOICE)))
         val s = repo.snapshot(id)!!
         val o = s.choiceOptions.first()
@@ -110,7 +108,6 @@ class ProfileBackupTest {
         repo.replaceProfile(ProfileBackup(AppPreferences(), emptyList()))
         assertTrue(repo.collections.first().isEmpty())
         assertNull(repo.snapshot(id))
-        Unit
     }
     @Test fun currentRoundTripPreservesDuplicateNames() = runBlocking {
         val id = repo.createCollection("Same", listOf(primary, FieldDraft("Review", FieldType.TEXT), FieldDraft("Other", FieldType.TEXT)))
@@ -132,7 +129,7 @@ class ProfileBackupTest {
             repo.exportProfile(preferences).collections.map { it.copy(values = it.values.sortedBy { v -> v.fieldId }) })
     }
 
-    @Test fun currentFormatRoundTripsEveryTypedPrimaryIncludingEmptyPrimaryAndDuplicateCards() = runBlocking {
+    @Test fun currentFormatRoundTripsEveryTypedPrimaryIncludingEmptyPrimaryAndDuplicateCards() = runBlocking<Unit> {
         for (type in FieldType.selectable) {
             val id = repo.createCollection(type.name, listOf(FieldDraft("Primary", type, isPrimary = true), FieldDraft("Other", FieldType.TEXT)))
             val snapshot = repo.snapshot(id)!!
@@ -144,6 +141,7 @@ class ProfileBackupTest {
                 FieldType.DATE -> "2024-02-29"
                 FieldType.PERIOD -> "2024-02-29:2025-03"
                 FieldType.CHOICE -> snapshot.choiceOptions.first().id
+                FieldType.TAGS -> "Drama\nCafé, Paris"
                 else -> error("Unexpected type")
             }
             val value = CardValueDraft.parse(type, raw)
@@ -164,10 +162,9 @@ class ProfileBackupTest {
         assertEquals(profile, decoded)
         repo.replaceProfile(decoded)
         assertEquals(profile, repo.exportProfile(preferences))
-        Unit
     }
 
-    @Test fun malformedCurrentPayloadsAreRejectedBeforeReplacement() = runBlocking {
+    @Test fun malformedCurrentPayloadsAreRejectedBeforeReplacement() = runBlocking<Unit> {
         val id = repo.createCollection("Current", listOf(primary, FieldDraft("Choice", FieldType.CHOICE)))
         val before = repo.snapshot(id)!!
         repo.createCard(id, mapOf(before.primaryField().id to FieldValue.Text("Été"),
@@ -185,15 +182,14 @@ class ProfileBackupTest {
         rejects { it.getJSONArray("choiceOptions").getJSONObject(0).put("label", "-") }
         rejects { it.put("sortChoiceId", before.choiceOptions.first().id) }
         assertEquals(profile, repo.exportProfile(preferences))
-        Unit
     }
 
-    @Test fun manualTestProfileImportsAndCoversEveryCurrentPrimaryType() = runBlocking {
+    @Test fun manualTestProfileImportsAndCoversEveryCurrentPrimaryType() = runBlocking<Unit> {
         // This is the exact JSON provided for manual testing, not production seed data.
         val profile = InstrumentationRegistry.getInstrumentation().context.assets
             .open("rating-list-test-profile.json").use(ProfileBackupCodec::read)
-        assertEquals(9, profile.collections.size)
-        assertEquals(53, profile.cardCount)
+        assertEquals(10, profile.collections.size)
+        assertEquals(60, profile.cardCount)
         assertEquals(1, profile.archivedCount)
         assertEquals(3, profile.collections.count { it.collection.name == "Test lab" })
         val lab = profile.collections.single { it.collection.creationOrder == 1L }
@@ -229,7 +225,18 @@ class ProfileBackupTest {
                 assertTrue(ordered.drop(filled).all { snapshot.primaryRaw(it.id).isBlank() })
             }
         }
-        Unit
+        val tags = restored.collections.single { it.collection.name == "Tags primary" }
+        val selected = setOf("Com", "com")
+        val field = tags.primaryField()
+        for (requireAll in listOf(false, true)) {
+            repo.updateSorting(tags.collection.id, field.id, false, TagValues.filterToken(selected, requireAll))
+            val filtered = repo.snapshot(tags.collection.id)!!
+            assertEquals(selected, filtered.tagFilter())
+            assertEquals(requireAll, filtered.tagFilterRequiresAll())
+            assertEquals(if (requireAll) 1 else 3, filtered.browseCards("").size)
+            val exported = repo.exportProfile(profile.preferences)
+            assertEquals(exported, ProfileBackupCodec.decode(ProfileBackupCodec.encode(exported)))
+        }
     }
 
 }

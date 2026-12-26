@@ -24,7 +24,7 @@ class Fixture:
         primary=fields[0][0]; sort=sort or primary
         self.data={'id':uid(f'{key}/collection'),'name':name,'archived':archived,'creationOrder':len(collections)+1,
             'sortFieldId':self.fields[sort]['id'],'descending':self.fields[sort]['type'] in ['NUMBER','DATE','PERIOD'] if descending is None else descending,
-            'secondaryFieldId':self.fields[secondary]['id'] if secondary else None,'sortChoiceId':self.options[sort,choice_filter] if choice_filter is not None else None,
+            'secondaryFieldId':self.fields[secondary]['id'] if secondary else None,'sortChoiceId':self.options[sort,choice_filter] if choice_filter is not None else None,'sortTagKeys':None,
             'fields':list(self.fields.values()),'cards':[],'choiceOptions':opts,'values':[]}
         collections.append(self.data)
     def card(self,key,**kwargs):
@@ -35,6 +35,7 @@ class Fixture:
             f=self.fields[fk];t=f['type'];v=dict(cardId=card['id'],fieldId=f['id'],text=None,number=None,firstYear=None,latestYear=None,choiceOptionId=None)
             if t=='NUMBER': v['number']=val # already Java BigDecimal.stripTrailingZeros().toString() canonical
             elif t=='CHOICE':v['choiceOptionId']=self.options[fk,val]
+            elif t=='TAGS':v['text']='\n'.join(val)
             else:v['text']=val
             self.data['values'].append(v)
 
@@ -44,16 +45,17 @@ lab=Fixture('lab','Test lab',[
  f('score','Score','NUMBER'),f('episodes','Episodes','NUMBER',False),f('release','Release','DATE'),f('dates','Other dates','DATE'),
  f('run','Run','PERIOD'),f('periods','Other periods','PERIOD'),f('rating','Rating','CHOICE',ratings=('S','A','B','C')),
  f('spare','Spare rating','CHOICE',ratings=('High','Medium','Low')),f('status','Status','CHOICE',ratings=('Canceled','Completed','Ongoing')),f('progress','Progress','CHOICE',ratings=('Canceled','Completed','Ongoing')),
+ f('genres','Genres','TAGS'),f('actors','Actors','TAGS'),
  f('old_release','Release','DATE',archive=True),f('old_notes','Old notes','LONG_TEXT',archive=True),f('old_text','Old notes','TEXT',archive=True)
 ],secondary='notes')
-lab.card('full',title='Éclair',alt='Alternate title',notes='First line\nSecond line\nThird line',review='A detailed review with accents: été, Noël, résumé.',score='1234567890.0000000000000001',episodes='12',release='1998,2024-02-29',dates='2001-04,2026-12-25',run='1998:2001,2024-02-29:2025-03',periods='2020-12:2021-02',rating='S',status='Completed',progress='Ongoing',old_release='1998',old_notes='Preserved first note\nStill here.',old_text='Archived text')
-lab.card('duplicate',title='éclair',alt='Different content, same primary',notes='Duplicate title; independent card.',score='1234567890.0000000000000002',episodes='24',release='2024',dates='2024-02',run='2024:2024-02',rating='A',status='Ongoing',progress='Completed',old_release='2024-02',old_notes='Second preserved note')
-lab.card('alpha',title='Alpha',alt='Second text field',notes='A short note',review='Same score as another card.',score='-2.5',episodes='1',release='2000-01-01',dates='2000',run='2000:2000',periods='2024-03-01:2024-03-03',rating='C',status='Canceled',progress='Canceled',old_text='Keep this too')
-lab.card('zebra',title='Zebra',review='Some values are missing.',rating='B')
+lab.card('full',genres=['Drama','Science fiction'],actors=['Alex','Morgan'],title='Éclair',alt='Alternate title',notes='First line\nSecond line\nThird line',review='A detailed review with accents: été, Noël, résumé.',score='1234567890.0000000000000001',episodes='12',release='1998,2024-02-29',dates='2001-04,2026-12-25',run='1998:2001,2024-02-29:2025-03',periods='2020-12:2021-02',rating='S',status='Completed',progress='Ongoing',old_release='1998',old_notes='Preserved first note\nStill here.',old_text='Archived text')
+lab.card('duplicate',genres=['Horror','Drama'],actors=['Morgan','Sam'],title='éclair',alt='Different content, same primary',notes='Duplicate title; independent card.',score='1234567890.0000000000000002',episodes='24',release='2024',dates='2024-02',run='2024:2024-02',rating='A',status='Ongoing',progress='Completed',old_release='2024-02',old_notes='Second preserved note')
+lab.card('alpha',genres=['Comedy','Horror'],actors=['Alex'],title='Alpha',alt='Second text field',notes='A short note',review='Same score as another card.',score='-2.5',episodes='1',release='2000-01-01',dates='2000',run='2000:2000',periods='2024-03-01:2024-03-03',rating='C',status='Canceled',progress='Canceled',old_text='Keep this too')
+lab.card('zebra',genres=['Comedy'],title='Zebra',review='Some values are missing.',rating='B')
 lab.card('missing_title',alt='Unknown title',notes='No primary value, but other information exists.',score='-2.5',release='2026-01',run='2025-12:2026-01',rating='A',status='Ongoing',old_notes='Archived without a title')
 lab.card('empty',old_notes='Only archived data remains. Confirm keeping or deleting this card.')
 lab.card('zero',title='Beta',alt='Zero is not empty',notes='Zero versus a missing number',score='0',episodes='0',release='2024-02',dates='2024,2024-02,2024-02-29',run='2024-02:2024-02-29',rating='C',status='Completed',progress='Completed')
-lab.card('accent',title='Résumé',review='Accent-insensitive search: resume.',score='1E+3',release='2026-12-25',periods='2010:2011,2020-03:2020-04',rating='S',progress='Ongoing')
+lab.card('accent',genres=['Café, Paris','Science fiction'],actors=['Élodie'],title='Résumé',review='Accent-insensitive search: resume.',score='1E+3',release='2026-12-25',periods='2010:2011,2020-03:2020-04',rating='S',progress='Ongoing')
 lab.card('wrap',title='Long text and wrapping',notes='This intentionally long note should wrap without clipping. '*9+'\nA second paragraph.\n\nLast line.',review='This review contains a very long line and a line break. '*5+'\nEnd of review.',score='3.125',episodes='3',release='2010',status='Ongoing')
 
 number=Fixture('number','Test lab',[f('p','Number','NUMBER'),f('note','Description','TEXT'),f('rating','Extra rating','CHOICE',ratings=('High','Medium','Low'))],secondary='note')
@@ -77,12 +79,20 @@ status=Fixture('status','Choice primary - Status',[f('p','Status','CHOICE',ratin
 for i,(value,label) in enumerate([('Completed','Finished'),('Ongoing','In progress'),('Canceled','Cancelled'),('Ongoing','Duplicate'),(None,'Missing primary')]):status.card(str(i),p=value,note=label,watched='Yes' if i==0 else None)
 status.card('empty',note='Only this field is filled; clear it to test card deletion.')
 status.card('choice-only',p='Ongoing')
+tags=Fixture('tags','Tags primary',[f('p','Genres','TAGS'),f('note','Description','TEXT'),f('other','Actors','TAGS'),f('old_tags','Former tags','TAGS',archive=True)],secondary='note')
+tags.card('0',p=['Horror','Drama'],note='First tag Horror; two values',other=['Alex','Morgan'],old_tags=['Archived label'])
+tags.card('1',p=['Drama','Horror'],note='Same tag set in reverse order',other=['Morgan'])
+tags.card('2',p=['Comedy','Science fiction','Com','com'],note='Both case variants; matches All (Com and com)',other=['Élodie'])
+tags.card('3',p=['Café, Paris','One; two','A tag with a very long label that should wrap without losing text','com'],note='Punctuation and wrapping')
+tags.card('4',p=['Unique'],note='Remove this card to remove Unique from suggestions')
+tags.card('5',note='Missing primary, other field filled',other=['Alex'])
+tags.card('6',p=['Horror','Com'],old_tags=['Archived label'])
 archive=Fixture('archive','Test lab',[f('p','Title','TEXT'),f('note','Old notes','LONG_TEXT'),f('rate','Rating','CHOICE',ratings=('A','B'))],archived=True,secondary='note')
 archive.card('0',p='Archived card',note='This entire collection is archived.',rate='A');archive.card('1',p='Archived card',note='Independent duplicate.',rate='B');archive.card('2',note='Archived collection, missing primary.')
 Fixture('empty','Empty collection',[f('p','Title','TEXT')])
 for c in collections:
     c['cards'].sort(key=lambda x:x['id']);c['values'].sort(key=lambda x:(x['cardId'],x['fieldId']));c['choiceOptions'].sort(key=lambda x:(x['fieldId'],x['position'],x['id']))
-profile={'format':'rating-list-profile','version':7,'preferences':{'language':'en','darkTheme':None},'collections':collections}
+profile={'format':'rating-list-profile','version':8,'preferences':{'language':'en','darkTheme':None},'collections':collections}
 p=Path(__file__).resolve().parents[1] / 'app/src/androidTest/assets/rating-list-test-profile.json'
 p.parent.mkdir(parents=True, exist_ok=True)
 p.write_text(json.dumps(profile,ensure_ascii=False,indent=2)+'\n', encoding='utf-8')

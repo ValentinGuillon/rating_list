@@ -12,7 +12,7 @@ import org.junit.runner.RunWith
 /** Development builds use the current schema only; exercise a real on-disk reopen. */
 @RunWith(AndroidJUnit4::class)
 class CollectionSchemaTest {
-    @Test fun currentSchemaReopensWithChoicesAndArchives() = runBlocking {
+    @Test fun currentSchemaReopensWithChoicesAndArchives() = runBlocking<Unit> {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val file = "schema-test-${CollectionRules.newId()}.db"
         fun open() = Room.databaseBuilder(context, RatingListDatabase::class.java, file).build()
@@ -35,13 +35,41 @@ class CollectionSchemaTest {
                 assertEquals(saved, repo.snapshot(saved.collection.id))
                 val sqlite = db.openHelper.readableDatabase
                 sqlite.query("PRAGMA foreign_key_check").use { assertFalse(it.moveToFirst()) }
-                sqlite.query("PRAGMA user_version").use { assertTrue(it.moveToFirst()); assertEquals(9, it.getInt(0)) }
+                sqlite.query("PRAGMA user_version").use { assertTrue(it.moveToFirst()); assertEquals(10, it.getInt(0)) }
                 repo.deleteCollection(saved.collection.id)
                 assertTrue(db.collectionDao().values(saved.collection.id).isEmpty())
                 assertTrue(db.collectionDao().options(saved.collection.id).isEmpty())
                 assertTrue(db.collectionDao().cards(saved.collection.id).isEmpty())
             } finally { db.close() }
         } finally { context.deleteDatabase(file) }
-        Unit
     }
+    @Test fun currentSchemaReopensWithOrderedTagsAndPersistedFilter() = runBlocking<Unit> {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val file = "tags-schema-test-${CollectionRules.newId()}.db"
+        fun open() = Room.databaseBuilder(context, RatingListDatabase::class.java, file).build()
+        try {
+            val first = open()
+            val saved = try {
+                val repo = CollectionRepository(first)
+                val id = repo.createCollection("Tags", listOf(FieldDraft("Genres", FieldType.TAGS, isPrimary = true), FieldDraft("Notes", FieldType.TEXT)))
+                val s = repo.snapshot(id)!!
+                val field = s.primaryField()
+                repo.createCard(id, mapOf(field.id to FieldValue.Tags(listOf("Horror", "Comedy"))))
+                repo.createCard(id, mapOf(field.id to FieldValue.Tags(listOf("Drama"))))
+                repo.updateSorting(id, field.id, true, TagValues.filterToken(setOf("Horror", "Comedy"), true))
+                repo.snapshot(id)!!
+            } finally { first.close() }
+            val db = open()
+            try {
+                val repo = CollectionRepository(db)
+                val actual = repo.snapshot(saved.collection.id)!!
+                assertEquals(saved, actual)
+                assertEquals(setOf("Horror", "Comedy"), actual.tagFilter())
+                assertTrue(actual.tagFilterRequiresAll())
+                assertEquals("Horror\nComedy", actual.primaryRaw(actual.browseCards("").single().id))
+                db.openHelper.readableDatabase.query("PRAGMA foreign_key_check").use { assertFalse(it.moveToFirst()) }
+            } finally { db.close() }
+        } finally { context.deleteDatabase(file) }
+    }
+
 }

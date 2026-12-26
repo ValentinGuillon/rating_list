@@ -34,6 +34,7 @@ object CardValueDraft {
                 FieldValue.YearPeriod(first, latest)
             }
             FieldType.CHOICE -> FieldValue.Choice(raw)
+            FieldType.TAGS -> FieldValue.Tags(TagValues.decode(raw))
         }
     }
 
@@ -68,5 +69,6 @@ fun primaryEqualityKey(value: FieldValue?): Any? = when (value) {
     is FieldValue.Dates -> value.values.distinct().sorted().takeIf { it.isNotEmpty() }?.let { FieldValue.Dates(it) }
     is FieldValue.Period -> FieldValue.Periods(listOf(value.value))
     is FieldValue.Periods -> value.values.distinct().sorted().takeIf { it.isNotEmpty() }?.let { FieldValue.Periods(it) }
+    is FieldValue.Tags -> value.values.map(TagValues::key).toSet().takeIf { it.isNotEmpty() }
     else -> value
 }

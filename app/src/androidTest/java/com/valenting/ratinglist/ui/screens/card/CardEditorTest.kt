@@ -168,11 +168,16 @@ class CardEditorTest {
     @Test fun untouchedPeriodStaysEmpty() {
         val withPeriod = snapshot.copy(fields = snapshot.fields + FieldEntity("period", "films", "Period", "period", "PERIOD", 2, true))
         open(data = withPeriod)
-        compose.onNodeWithTag("cardInput-title").performTextInput("New film")
-        compose.onNodeWithTag("confirmCard").performClick()
+        val title = compose.onNodeWithTag("cardInput-title")
+        title.assertIsFocused().performTextInput("New film")
+        title.assertEditedTitle("New film")
+        // The real IME animation can move Confirm immediately after text input.
+        // Wait for stable geometry before the single tap, as in the other editor tests.
+        compose.onNodeWithTag("confirmCard").assertIsEnabled().clickWhenStable()
         compose.runOnIdle {
             assertEquals(1, saves)
             assertNull(savedValues["period"])
+            assertEquals(mapOf("title" to FieldValue.Text("New film")), savedValues)
         }
     }
 
@@ -344,6 +349,69 @@ class CardEditorTest {
         compose.onNodeWithText("Only archived values remain").assertExists()
         compose.onNodeWithTag("deleteEmptiedCard").clickWhenStable()
         compose.runOnIdle { assertEquals(1, deletes); assertEquals(1, deletedNavigation); assertEquals(0, saves) }
+    }
+
+    @Test fun tagEditorSuggestsCaseInsensitivelyButCreatesExactLabelsAndReordersDraft() {
+        val data = CollectionSnapshot(CollectionEntity("films", "Films", "films", sortFieldId = "tags"),
+            listOf(FieldEntity("tags", "films", "Genres", "genres", "TAGS", 0, true, true)),
+            listOf(CardEntity("existing", "films")), listOf(FieldValueEntity("existing", "tags", "films", textValue = "Horror\nDrama")), emptyList())
+        open(data = data)
+        compose.onNodeWithTag("confirmCard").assertIsNotEnabled()
+        compose.onNodeWithTag("addTag-tags").performClick()
+        compose.onNodeWithTag("tagInput").performTextReplacement("horror")
+        compose.onNodeWithTag("tagSuggestion-Horror").performClick()
+        compose.onNodeWithTag("tagEdit-tags-0").assertTextEquals("Horror")
+        compose.onNodeWithTag("addTag-tags").clickWhenStable()
+        compose.onNodeWithTag("tagInput").performTextReplacement("Horror")
+        compose.onNodeWithTag("confirmTag").assertIsNotEnabled()
+        compose.onNodeWithTag("tagInput").performTextReplacement("horror")
+        compose.onNodeWithTag("confirmTag").assertIsEnabled().performClick()
+        compose.onNodeWithTag("tagEdit-tags-1").assertTextEquals("horror")
+        compose.onNodeWithTag("tagUp-tags-1").clickWhenStable()
+        compose.onNodeWithTag("tagEdit-tags-0").assertTextEquals("horror")
+        compose.onNodeWithTag("tagEdit-tags-1").assertTextEquals("Horror")
+        compose.onNodeWithTag("confirmCard").clickWhenStable()
+        compose.runOnIdle { assertEquals(FieldValue.Tags(listOf("horror", "Horror")), savedValues["tags"]) }
+    }
+
+    @Test fun editingExistingTagReplacesOnlyItsOwnEntryAndPreservesOrder() {
+        val data = CollectionSnapshot(CollectionEntity("films", "Films", "films", sortFieldId = "tags"),
+            listOf(FieldEntity("tags", "films", "Genres", "genres", "TAGS", 0, true, true)),
+            listOf(CardEntity("existing", "films")),
+            listOf(FieldValueEntity("existing", "tags", "films", textValue = "Horror\nDrama")), emptyList())
+        open(cardId = "existing", data = data)
+        compose.onNodeWithTag("tagEdit-tags-0").clickWhenStable()
+        val input = compose.onNodeWithTag("tagInput")
+        input.assertEditedTitle("Horror")
+        input.performTextReplacement("Drama")
+        compose.onNodeWithTag("confirmTag").assertIsNotEnabled()
+        input.performTextReplacement("horror")
+        compose.onNodeWithTag("confirmTag").assertIsEnabled().clickWhenStable()
+        compose.onNodeWithTag("tagEdit-tags-0").assertTextEquals("horror")
+        compose.onNodeWithTag("tagEdit-tags-1").assertTextEquals("Drama")
+        compose.onNodeWithTag("tagEdit-tags-2").assertDoesNotExist()
+        compose.onNodeWithTag("confirmCard").clickWhenStable()
+        compose.onNodeWithTag("confirmCardChanges").clickWhenStable()
+        compose.runOnIdle {
+            assertEquals(1, saves)
+            assertEquals(mapOf("tags" to FieldValue.Tags(listOf("horror", "Drama"))), savedValues)
+        }
+    }
+
+    @Test fun removingLastTagRespectsEmptyCardConfirmationAndCancel() {
+        val data = CollectionSnapshot(CollectionEntity("films", "Films", "films", sortFieldId = "tags"),
+            listOf(FieldEntity("tags", "films", "Genres", "genres", "TAGS", 0, true, true)),
+            listOf(CardEntity("existing", "films")), listOf(FieldValueEntity("existing", "tags", "films", textValue = "Horror")), emptyList())
+        open(cardId = "existing", data = data)
+        compose.onNodeWithTag("tagRemove-tags-0").performClick()
+        compose.onNodeWithTag("cancelRemoveTag").performClick()
+        compose.onNodeWithTag("tagEdit-tags-0").assertExists()
+        compose.onNodeWithTag("tagRemove-tags-0").performClick()
+        compose.onNodeWithTag("confirmRemoveTag").performClick()
+        compose.onNodeWithTag("tagEdit-tags-0").assertDoesNotExist()
+        compose.onNodeWithTag("confirmCard").performClick()
+        compose.onNodeWithTag("deleteEmptiedCard").assertExists().performClick()
+        compose.runOnIdle { assertEquals(1, deletes); assertEquals(0, saves) }
     }
 
 }

@@ -230,4 +230,23 @@
     <string name="template_summary_moved">Moved relative to other fields</string>
     <string name="template_summary_property">%1$s: %2$s</string>
     <string name="template_summary_choice_reordered">Choice order changed</string>
+    <string name="type_tags">Tags</string>
+    <string name="action_add_tag">+ Tag</string>
+    <string name="tag_add">Add</string>
+    <string name="tag_label">Tag</string>
+    <string name="tag_duplicate">This tag is already selected.</string>
+    <string name="tag_suggestions">Existing tags</string>
+    <string name="tag_move_up">Move tag up</string>
+    <string name="tag_move_down">Move tag down</string>
+    <string name="tag_remove">Remove tag</string>
+    <string name="tag_remove_message">Remove “%1$s” from this card?</string>
+    <string name="tag_filter_title">Filter by tags</string>
+    <string name="tag_filter_instructions">Show cards containing any selected tag. Select none to show all cards.</string>
+    <string name="tag_filter_any_short">Any</string>
+    <string name="tag_filter_all_short">All</string>
+    <string name="tag_filter_all_instructions">Show cards containing all selected tags. Select none to show all cards.</string>
+    <plurals name="tag_filter_count">
+        <item quantity="one">%d tag</item>
+        <item quantity="other">%d tags</item>
+    </plurals>
 </resources>
