@@ -37,7 +37,12 @@ data class StoredTemplateField(val field: CreationField, val archived: Boolean, 
 data class ResolvedTemplateField(val draftId: String, val field: CreationField, val stored: StoredTemplateField?, val recovering: Boolean)
 
 /** A pure resolver used by UI and the transactional repository. Existing records are never implicitly replaced. */
-class TemplateEditRules(val storedFields: List<StoredTemplateField>) {
+class TemplateEditRules(val storedFields: List<StoredTemplateField>,
+    private val valuedFieldsByCard: Map<String, Set<String>> = emptyMap()) {
+    fun cardsEmptiedByDeletion(draft: TemplateCreationDraft): Set<String> {
+        val deleted = draft.removals.filterValues { it == FieldRemoval.DELETE }.keys
+        return valuedFieldsByCard.filterValues { ids -> ids.isNotEmpty() && deleted.containsAll(ids) }.keys
+    }
     private val byId = storedFields.associateBy { it.field.id }
     fun initial(name: String, secondary: String?) = TemplateCreationDraft(name,
         storedFields.filterNot { it.archived }.map { it.field }.sortedByDescending { it.primary }, secondary)

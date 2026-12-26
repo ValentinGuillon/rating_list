@@ -82,6 +82,14 @@ fun TemplateCreationScreen(
         else requireNotNull(editRules).initial(editing.collection.name, editing.collection.secondaryFieldId)
     }
     var draft by rememberSaveable(stateSaver = DraftSaver) { mutableStateOf(initial) }
+    var moveTrace by rememberSaveable { mutableStateOf(arrayListOf<String>()) }
+    fun stageDraft(next: TemplateCreationDraft, movedId: String? = null) {
+        if (editRules != null) {
+            val trace = recordFieldMove(moveTrace, draft.fields.map { it.id }, next.fields.map { it.id }, movedId)
+            if (trace != moveTrace) moveTrace = ArrayList(trace)
+        }
+        draft = next
+    }
     var discardDialog by rememberSaveable { mutableStateOf(false) }
     var archivePromptId by rememberSaveable { mutableStateOf<String?>(null) }
     var ignoredArchives by rememberSaveable { mutableStateOf(arrayListOf<String>()) }
@@ -123,7 +131,6 @@ fun TemplateCreationScreen(
     val collectionArchives = matchingCollections.filter { it.archived && editing == null && !ignored(COLLECTION_NAME_ID) }
     val archivedDuplicate = collectionArchives.isNotEmpty()
     val resolvedFields = editRules?.resolve(draft).orEmpty().associateBy { it.draftId }
-    val restoredFields = resolvedFields.values.filter { it.recovering }
     val availableArchives = editRules?.archiveCandidates(draft).orEmpty()
     val fieldArchives = draft.fields.associate { f -> f.id to
         if (ignored(f.id)) emptyList() else editRules?.matchingArchives(draft, f.id).orEmpty() }
@@ -134,6 +141,10 @@ fun TemplateCreationScreen(
     }
     val duplicateGroups = draft.newDuplicateGroups(initial.takeIf { editing != null })
     val draftValid = editRules?.isValid(draft) ?: draft.isValid()
+    val changes = remember(editRules, initial, draft, draftValid, moveTrace) {
+        if (editRules != null && draftValid) editRules.changes(initial, draft, moveTrace) else emptyList()
+    }
+    val hasChanges = if (editRules != null && draftValid) changes.isNotEmpty() else draft != initial
     val fieldDialogOpen = archivesOpen || removalId != null || deleteFieldId != null || saveChangesDialog || duplicateDialog || duplicateCollectionDialog
     val missingFields = draft.fields.filter { nameKeyOrNull(it.name) == null }
     val collectionMissing = collectionKey == null
@@ -219,7 +230,7 @@ fun TemplateCreationScreen(
         val offset = listState.layoutInfo.visibleItemsInfo.firstOrNull { it.key == id }?.offset
         val newIndex = next.fields.indexOfFirst { it.id == id }
         clearTextFocus()
-        draft = next
+        stageDraft(next, id)
         if (offset != null && newIndex >= 1) {
             // The collection name and both field selectors occupy the first three items.
             // A positive scroll offset moves the item upwards.
@@ -234,7 +245,7 @@ fun TemplateCreationScreen(
     }
     fun requestBack() {
         if (busy || leaving) return
-        if (draft != initial) {
+        if (hasChanges) {
             // Suppress validation before blurring; keep it suppressed while the
             // discard question is open. Keep editing restores normal feedback.
             discardDialog = true
@@ -261,7 +272,7 @@ fun TemplateCreationScreen(
     }
     fun finishConfirmation() {
         if (editing != null) {
-            if (draft == initial) leaveEditor()
+            if (!hasChanges) leaveEditor()
             else { saveChangesDialog = true; clearTextFocus() }
         } else if (hasCollectionDuplicate) { duplicateCollectionDialog = true; clearTextFocus() }
         else save()
@@ -278,8 +289,8 @@ fun TemplateCreationScreen(
     }
     fun removeField(id: String, action: FieldRemoval) {
         val rules = editRules ?: return
-        draft = if (draft.fields.any { it.id == id }) rules.remove(draft, id, action)
-            else if (action == FieldRemoval.DELETE) rules.deleteArchived(draft, id) else draft
+        stageDraft(if (draft.fields.any { it.id == id }) rules.remove(draft, id, action)
+            else if (action == FieldRemoval.DELETE) rules.deleteArchived(draft, id) else draft)
         feedback = feedback.forget(id)
     }
     BackHandler(enabled = !discardDialog && !restoreDialog && !fieldDialogOpen) {
@@ -334,7 +345,7 @@ fun TemplateCreationScreen(
                         Text(stringResource(R.string.primary_field), style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f).testTag("primarySelectorLabel"))
                         DraftSelector(label = labels.first { it.first == draft.fields.single { f -> f.primary }.id }.second,
                             choices = labels, enabled = controlsEnabled,
-                            onSelect = { draft = draft.selectPrimary(it) }, modifier = Modifier.weight(1f).testTag("primarySelection"),
+                            onSelect = { stageDraft(draft.selectPrimary(it), it) }, modifier = Modifier.weight(1f).testTag("primarySelection"),
                             optionTagPrefix = "primaryOption")
                     }
                 }
@@ -373,7 +384,7 @@ fun TemplateCreationScreen(
                         onMove = { delta -> moveField(field.id, delta) },
                         onRemove = {
                             if (editRules != null && editRules.stored(field.id) != null) removalId = field.id
-                            else { feedback = feedback.forget(field.id); draft = draft.remove(field.id) }
+                            else { feedback = feedback.forget(field.id); stageDraft(draft.remove(field.id)) }
                             clearTextFocus()
                         })
                 }
@@ -393,7 +404,7 @@ fun TemplateCreationScreen(
                         val next = draft.add()
                         pendingFocusId = next.fields.last().id
                         focusReadyId = null
-                        draft = next
+                        stageDraft(next)
                         // Apply the target index in the same remeasure as the new row.
                         // The collection name and both field selectors occupy three items.
                         listState.requestScrollToItem(next.fields.lastIndex + 3)
@@ -446,7 +457,7 @@ fun TemplateCreationScreen(
                             stringResource(item.field.type.labelResource())), style = MaterialTheme.typography.titleSmall)
                         Text(stringResource(R.string.field_value_count, item.valueCount))
                         RatingListButton(stringResource(R.string.action_restore), onClick = {
-                            draft = requireNotNull(editRules).restoreInto(draft, prompt, item.field.id)
+                            stageDraft(requireNotNull(editRules).restoreInto(draft, prompt, item.field.id))
                             feedback = feedback.forget(prompt)
                             archivePromptId = null
                         }, modifier = Modifier.fillMaxWidth().testTag("restoreMatchedField-${item.field.id}"))
@@ -470,7 +481,7 @@ fun TemplateCreationScreen(
                     if (!f.primary) RatingListButton(stringResource(R.string.action_remove_field), onClick = {
                         duplicateDialog = false
                         if (editRules?.stored(f.id) != null) removalId = f.id
-                        else { draft = draft.remove(f.id); feedback = feedback.forget(f.id) }
+                        else { stageDraft(draft.remove(f.id)); feedback = feedback.forget(f.id) }
                     }, modifier = Modifier.fillMaxWidth().testTag("removeDuplicate-${f.id}"))
                 }
             }
@@ -486,16 +497,12 @@ fun TemplateCreationScreen(
         dismissButton = { RatingListDialogButton(onClick = { duplicateCollectionDialog = false }) { Text(stringResource(R.string.action_keep_editing)) } })
     if (saveChangesDialog) AlertDialog(onDismissRequest = { saveChangesDialog = false },
         title = { Text(stringResource(R.string.confirm_template_changes_title)) },
-        text = { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(stringResource(R.string.confirm_template_changes_message))
-            if (hasCollectionDuplicate) DuplicateCollectionNotice(duplicateCollections)
-            if (restoredFields.isNotEmpty()) {
-                Text(stringResource(R.string.restore_fields_message))
-                RatingListLazyColumn(Modifier.heightIn(max = 200.dp)) {
-                    itemsIndexed(restoredFields, key = { _, row -> row.draftId }) { _, row -> Text(row.field.name) }
-                }
+        text = {
+            val comparison = remember(editRules, initial, draft, changes) {
+                requireNotNull(editRules).comparison(initial, draft, changes)
             }
-        } }, confirmButton = {
+            TemplateChangeSummary(comparison, duplicateCollections)
+        }, confirmButton = {
             RatingListDialogButton(onClick = { saveChangesDialog = false; save() }, modifier = Modifier.testTag("confirmTemplateChanges")) {
                 Text(stringResource(R.string.action_confirm))
             }
@@ -532,7 +539,7 @@ fun TemplateCreationScreen(
                             Text(stringResource(archived.field.type.labelResource()), style = MaterialTheme.typography.bodySmall)
                             Text(stringResource(R.string.field_value_count, archived.valueCount))
                             RatingListButton(stringResource(R.string.action_restore), {
-                                draft = requireNotNull(editRules).restore(draft, archived.field.id)
+                                stageDraft(requireNotNull(editRules).restore(draft, archived.field.id))
                             }, Modifier.fillMaxWidth())
                             RatingListButton(stringResource(R.string.action_delete_permanently), {
                                 deleteFieldId = archived.field.id

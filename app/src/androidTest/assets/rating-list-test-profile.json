@@ -1,0 +1,2310 @@
+{
+  "format": "rating-list-profile",
+  "version": 6,
+  "preferences": {
+    "language": "en",
+    "darkTheme": null
+  },
+  "collections": [
+    {
+      "id": "fe827e8e-ea80-53a3-898a-205e4a5a6ad3",
+      "name": "Test lab",
+      "archived": false,
+      "creationOrder": 1,
+      "sortFieldId": "82fd74d9-00bb-5615-9c6c-529ca3f944e4",
+      "descending": false,
+      "secondaryFieldId": "60025f6e-d3c4-56d2-8333-72286e21eed5",
+      "sortStatus": null,
+      "fields": [
+        {
+          "id": "82fd74d9-00bb-5615-9c6c-529ca3f944e4",
+          "name": "Title",
+          "type": "TEXT",
+          "position": 0,
+          "sortable": true,
+          "primary": true,
+          "archived": false
+        },
+        {
+          "id": "f88f5563-999b-59d5-a0c6-ff0c795073ff",
+          "name": "Title",
+          "type": "TEXT",
+          "position": 1,
+          "sortable": true,
+          "primary": false,
+          "archived": false
+        },
+        {
+          "id": "60025f6e-d3c4-56d2-8333-72286e21eed5",
+          "name": "Notes",
+          "type": "LONG_TEXT",
+          "position": 2,
+          "sortable": true,
+          "primary": false,
+          "archived": false
+        },
+        {
+          "id": "cbd839a6-b389-5e3e-a1cf-d7c3954aeb90",
+          "name": "Review",
+          "type": "LONG_TEXT",
+          "position": 3,
+          "sortable": true,
+          "primary": false,
+          "archived": false
+        },
+        {
+          "id": "1bcace6a-e594-59bc-931a-d30c897ea3d7",
+          "name": "Score",
+          "type": "NUMBER",
+          "position": 4,
+          "sortable": true,
+          "primary": false,
+          "archived": false
+        },
+        {
+          "id": "deafe12c-6998-5eae-9e6a-f72025edd543",
+          "name": "Episodes",
+          "type": "NUMBER",
+          "position": 5,
+          "sortable": false,
+          "primary": false,
+          "archived": false
+        },
+        {
+          "id": "2fb735ce-889e-59af-ac73-dec100de9823",
+          "name": "Release",
+          "type": "DATE",
+          "position": 6,
+          "sortable": true,
+          "primary": false,
+          "archived": false
+        },
+        {
+          "id": "fa6d6429-26cc-5e45-b3ae-8f271fab8a45",
+          "name": "Other dates",
+          "type": "DATE",
+          "position": 7,
+          "sortable": true,
+          "primary": false,
+          "archived": false
+        },
+        {
+          "id": "55dcc79e-b726-542b-ad81-f294dd4953ff",
+          "name": "Run",
+          "type": "PERIOD",
+          "position": 8,
+          "sortable": true,
+          "primary": false,
+          "archived": false
+        },
+        {
+          "id": "8b9d64e9-098a-55c1-9527-d5ca48f4f794",
+          "name": "Other periods",
+          "type": "PERIOD",
+          "position": 9,
+          "sortable": true,
+          "primary": false,
+          "archived": false
+        },
+        {
+          "id": "9fd3d4ba-4e6b-5819-a2a8-b08a26e871fa",
+          "name": "Rating",
+          "type": "RATING",
+          "position": 10,
+          "sortable": true,
+          "primary": false,
+          "archived": false
+        },
+        {
+          "id": "960f366f-7ece-5563-a52a-934de8423e33",
+          "name": "Spare rating",
+          "type": "RATING",
+          "position": 11,
+          "sortable": true,
+          "primary": false,
+          "archived": false
+        },
+        {
+          "id": "5e445f55-3de6-5027-9401-c69844a3968f",
+          "name": "Status",
+          "type": "STATUS",
+          "position": 12,
+          "sortable": true,
+          "primary": false,
+          "archived": false
+        },
+        {
+          "id": "858b85bb-262b-532a-acbc-2cf5cd14a069",
+          "name": "Progress",
+          "type": "STATUS",
+          "position": 13,
+          "sortable": true,
+          "primary": false,
+          "archived": false
+        },
+        {
+          "id": "a085792f-8aea-531e-a39c-4447744b71d4",
+          "name": "Release",
+          "type": "DATE",
+          "position": 14,
+          "sortable": true,
+          "primary": false,
+          "archived": true
+        },
+        {
+          "id": "2a59ac0a-8d05-5c17-ae6b-6d578f0c2d40",
+          "name": "Old notes",
+          "type": "LONG_TEXT",
+          "position": 15,
+          "sortable": true,
+          "primary": false,
+          "archived": true
+        },
+        {
+          "id": "12b56d26-02bf-5068-a2f8-15605e979f34",
+          "name": "Old notes",
+          "type": "TEXT",
+          "position": 16,
+          "sortable": true,
+          "primary": false,
+          "archived": true
+        }
+      ],
+      "cards": [
+        {
+          "id": "1f37f61f-a75c-5794-98f9-25703db141ff"
+        },
+        {
+          "id": "20a456dd-0ddf-593b-aa94-9b195a9d24ef"
+        },
+        {
+          "id": "2566e07e-6400-5a9a-b495-f596aa6dfa49"
+        },
+        {
+          "id": "2da72999-37ce-52c4-b36e-e25154000b49"
+        },
+        {
+          "id": "343872de-a389-5f7b-809f-1d00cd349b12"
+        },
+        {
+          "id": "889028fd-80bf-573f-ae7b-e7d8466b0ffc"
+        },
+        {
+          "id": "a2f2a077-e522-5bd4-807e-149fdc724654"
+        },
+        {
+          "id": "b5bca19b-dd31-578c-a6bf-caa58cb02a5a"
+        },
+        {
+          "id": "f1ce39c9-acbd-58bd-a879-988f8f275ccd"
+        }
+      ],
+      "ratingOptions": [
+        {
+          "id": "86f8108c-caf4-5494-90ab-c5c91e2524dc",
+          "fieldId": "960f366f-7ece-5563-a52a-934de8423e33",
+          "label": "High",
+          "position": 0
+        },
+        {
+          "id": "769d9dba-090f-5fc2-a0cc-54befcbc1972",
+          "fieldId": "960f366f-7ece-5563-a52a-934de8423e33",
+          "label": "Medium",
+          "position": 1
+        },
+        {
+          "id": "b6bc802a-e244-531e-be37-1e00ce8e71eb",
+          "fieldId": "960f366f-7ece-5563-a52a-934de8423e33",
+          "label": "Low",
+          "position": 2
+        },
+        {
+          "id": "639aa475-6bf5-5c89-a1e7-50f753e09725",
+          "fieldId": "9fd3d4ba-4e6b-5819-a2a8-b08a26e871fa",
+          "label": "S",
+          "position": 0
+        },
+        {
+          "id": "46c6a770-e1b2-5f46-9311-0232bc175d1b",
+          "fieldId": "9fd3d4ba-4e6b-5819-a2a8-b08a26e871fa",
+          "label": "A",
+          "position": 1
+        },
+        {
+          "id": "0898cff2-7739-516e-940e-9b8e8fe22c54",
+          "fieldId": "9fd3d4ba-4e6b-5819-a2a8-b08a26e871fa",
+          "label": "B",
+          "position": 2
+        },
+        {
+          "id": "76c9c7e3-6f51-5890-a4a6-5c9533f969b7",
+          "fieldId": "9fd3d4ba-4e6b-5819-a2a8-b08a26e871fa",
+          "label": "C",
+          "position": 3
+        }
+      ],
+      "values": [
+        {
+          "cardId": "1f37f61f-a75c-5794-98f9-25703db141ff",
+          "fieldId": "1bcace6a-e594-59bc-931a-d30c897ea3d7",
+          "text": null,
+          "number": "3.125",
+          "firstYear": null,
+          "latestYear": null,
+          "ratingOptionId": null,
+          "status": null
+        },
+        {
+          "cardId": "1f37f61f-a75c-5794-98f9-25703db141ff",
+          "fieldId": "2fb735ce-889e-59af-ac73-dec100de9823",
+          "text": "2010",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "ratingOptionId": null,
+          "status": null
+        },
+        {
+          "cardId": "1f37f61f-a75c-5794-98f9-25703db141ff",
+          "fieldId": "5e445f55-3de6-5027-9401-c69844a3968f",
+          "text": null,
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "ratingOptionId": null,
+          "status": "ONGOING"
+        },
+        {
+          "cardId": "1f37f61f-a75c-5794-98f9-25703db141ff",
+          "fieldId": "60025f6e-d3c4-56d2-8333-72286e21eed5",
+          "text": "This intentionally long note should wrap without clipping. This intentionally long note should wrap without clipping. This intentionally long note should wrap without clipping. This intentionally long note should wrap without clipping. This intentionally long note should wrap without clipping. This intentionally long note should wrap without clipping. This intentionally long note should wrap without clipping. This intentionally long note should wrap without clipping. This intentionally long note should wrap without clipping. \nA second paragraph.\n\nLast line.",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "ratingOptionId": null,
+          "status": null
+        },
+        {
+          "cardId": "1f37f61f-a75c-5794-98f9-25703db141ff",
+          "fieldId": "82fd74d9-00bb-5615-9c6c-529ca3f944e4",
+          "text": "Long text and wrapping",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "ratingOptionId": null,
+          "status": null
+        },
+        {
+          "cardId": "1f37f61f-a75c-5794-98f9-25703db141ff",
+          "fieldId": "cbd839a6-b389-5e3e-a1cf-d7c3954aeb90",
+          "text": "This review contains a very long line and a line break. This review contains a very long line and a line break. This review contains a very long line and a line break. This review contains a very long line and a line break. This review contains a very long line and a line break. \nEnd of review.",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "ratingOptionId": null,
+          "status": null
+        },
+        {
+          "cardId": "1f37f61f-a75c-5794-98f9-25703db141ff",
+          "fieldId": "deafe12c-6998-5eae-9e6a-f72025edd543",
+          "text": null,
+          "number": "3",
+          "firstYear": null,
+          "latestYear": null,
+          "ratingOptionId": null,
+          "status": null
+        },
+        {
+          "cardId": "20a456dd-0ddf-593b-aa94-9b195a9d24ef",
+          "fieldId": "12b56d26-02bf-5068-a2f8-15605e979f34",
+          "text": "Keep this too",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "ratingOptionId": null,
+          "status": null
+        },
+        {
+          "cardId": "20a456dd-0ddf-593b-aa94-9b195a9d24ef",
+          "fieldId": "1bcace6a-e594-59bc-931a-d30c897ea3d7",
+          "text": null,
+          "number": "-2.5",
+          "firstYear": null,
+          "latestYear": null,
+          "ratingOptionId": null,
+          "status": null
+        },
+        {
+          "cardId": "20a456dd-0ddf-593b-aa94-9b195a9d24ef",
+          "fieldId": "2fb735ce-889e-59af-ac73-dec100de9823",
+          "text": "2000-01-01",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "ratingOptionId": null,
+          "status": null
+        },
+        {
+          "cardId": "20a456dd-0ddf-593b-aa94-9b195a9d24ef",
+          "fieldId": "55dcc79e-b726-542b-ad81-f294dd4953ff",
+          "text": "2000:2000",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "ratingOptionId": null,
+          "status": null
+        },
+        {
+          "cardId": "20a456dd-0ddf-593b-aa94-9b195a9d24ef",
+          "fieldId": "5e445f55-3de6-5027-9401-c69844a3968f",
+          "text": null,
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "ratingOptionId": null,
+          "status": "CANCELED"
+        },
+        {
+          "cardId": "20a456dd-0ddf-593b-aa94-9b195a9d24ef",
+          "fieldId": "60025f6e-d3c4-56d2-8333-72286e21eed5",
+          "text": "A short note",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "ratingOptionId": null,
+          "status": null
+        },
+        {
+          "cardId": "20a456dd-0ddf-593b-aa94-9b195a9d24ef",
+          "fieldId": "82fd74d9-00bb-5615-9c6c-529ca3f944e4",
+          "text": "Alpha",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "ratingOptionId": null,
+          "status": null
+        },
+        {
+          "cardId": "20a456dd-0ddf-593b-aa94-9b195a9d24ef",
+          "fieldId": "858b85bb-262b-532a-acbc-2cf5cd14a069",
+          "text": null,
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "ratingOptionId": null,
+          "status": "CANCELED"
+        },
+        {
+          "cardId": "20a456dd-0ddf-593b-aa94-9b195a9d24ef",
+          "fieldId": "8b9d64e9-098a-55c1-9527-d5ca48f4f794",
+          "text": "2024-03-01:2024-03-03",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "ratingOptionId": null,
+          "status": null
+        },
+        {
+          "cardId": "20a456dd-0ddf-593b-aa94-9b195a9d24ef",
+          "fieldId": "9fd3d4ba-4e6b-5819-a2a8-b08a26e871fa",
+          "text": null,
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "ratingOptionId": "76c9c7e3-6f51-5890-a4a6-5c9533f969b7",
+          "status": null
+        },
+        {
+          "cardId": "20a456dd-0ddf-593b-aa94-9b195a9d24ef",
+          "fieldId": "cbd839a6-b389-5e3e-a1cf-d7c3954aeb90",
+          "text": "Same score as another card.",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "ratingOptionId": null,
+          "status": null
+        },
+        {
+          "cardId": "20a456dd-0ddf-593b-aa94-9b195a9d24ef",
+          "fieldId": "deafe12c-6998-5eae-9e6a-f72025edd543",
+          "text": null,
+          "number": "1",
+          "firstYear": null,
+          "latestYear": null,
+          "ratingOptionId": null,
+          "status": null
+        },
+        {
+          "cardId": "20a456dd-0ddf-593b-aa94-9b195a9d24ef",
+          "fieldId": "f88f5563-999b-59d5-a0c6-ff0c795073ff",
+          "text": "Second text field",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "ratingOptionId": null,
+          "status": null
+        },
+        {
+          "cardId": "20a456dd-0ddf-593b-aa94-9b195a9d24ef",
+          "fieldId": "fa6d6429-26cc-5e45-b3ae-8f271fab8a45",
+          "text": "2000",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "ratingOptionId": null,
+          "status": null
+        },
+        {
+          "cardId": "2566e07e-6400-5a9a-b495-f596aa6dfa49",
+          "fieldId": "1bcace6a-e594-59bc-931a-d30c897ea3d7",
+          "text": null,
+          "number": "1E+3",
+          "firstYear": null,
+          "latestYear": null,
+          "ratingOptionId": null,
+          "status": null
+        },
+        {
+          "cardId": "2566e07e-6400-5a9a-b495-f596aa6dfa49",
+          "fieldId": "2fb735ce-889e-59af-ac73-dec100de9823",
+          "text": "2026-12-25",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "ratingOptionId": null,
+          "status": null
+        },
+        {
+          "cardId": "2566e07e-6400-5a9a-b495-f596aa6dfa49",
+          "fieldId": "82fd74d9-00bb-5615-9c6c-529ca3f944e4",
+          "text": "Résumé",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "ratingOptionId": null,
+          "status": null
+        },
+        {
+          "cardId": "2566e07e-6400-5a9a-b495-f596aa6dfa49",
+          "fieldId": "858b85bb-262b-532a-acbc-2cf5cd14a069",
+          "text": null,
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "ratingOptionId": null,
+          "status": "ONGOING"
+        },
+        {
+          "cardId": "2566e07e-6400-5a9a-b495-f596aa6dfa49",
+          "fieldId": "8b9d64e9-098a-55c1-9527-d5ca48f4f794",
+          "text": "2010:2011,2020-03:2020-04",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "ratingOptionId": null,
+          "status": null
+        },
+        {
+          "cardId": "2566e07e-6400-5a9a-b495-f596aa6dfa49",
+          "fieldId": "9fd3d4ba-4e6b-5819-a2a8-b08a26e871fa",
+          "text": null,
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "ratingOptionId": "639aa475-6bf5-5c89-a1e7-50f753e09725",
+          "status": null
+        },
+        {
+          "cardId": "2566e07e-6400-5a9a-b495-f596aa6dfa49",
+          "fieldId": "cbd839a6-b389-5e3e-a1cf-d7c3954aeb90",
+          "text": "Accent-insensitive search: resume.",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "ratingOptionId": null,
+          "status": null
+        },
+        {
+          "cardId": "2da72999-37ce-52c4-b36e-e25154000b49",
+          "fieldId": "1bcace6a-e594-59bc-931a-d30c897ea3d7",
+          "text": null,
+          "number": "1234567890.0000000000000002",
+          "firstYear": null,
+          "latestYear": null,
+          "ratingOptionId": null,
+          "status": null
+        },
+        {
+          "cardId": "2da72999-37ce-52c4-b36e-e25154000b49",
+          "fieldId": "2a59ac0a-8d05-5c17-ae6b-6d578f0c2d40",
+          "text": "Second preserved note",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "ratingOptionId": null,
+          "status": null
+        },
+        {
+          "cardId": "2da72999-37ce-52c4-b36e-e25154000b49",
+          "fieldId": "2fb735ce-889e-59af-ac73-dec100de9823",
+          "text": "2024",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "ratingOptionId": null,
+          "status": null
+        },
+        {
+          "cardId": "2da72999-37ce-52c4-b36e-e25154000b49",
+          "fieldId": "55dcc79e-b726-542b-ad81-f294dd4953ff",
+          "text": "2024:2024-02",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "ratingOptionId": null,
+          "status": null
+        },
+        {
+          "cardId": "2da72999-37ce-52c4-b36e-e25154000b49",
+          "fieldId": "5e445f55-3de6-5027-9401-c69844a3968f",
+          "text": null,
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "ratingOptionId": null,
+          "status": "ONGOING"
+        },
+        {
+          "cardId": "2da72999-37ce-52c4-b36e-e25154000b49",
+          "fieldId": "60025f6e-d3c4-56d2-8333-72286e21eed5",
+          "text": "Duplicate title; independent card.",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "ratingOptionId": null,
+          "status": null
+        },
+        {
+          "cardId": "2da72999-37ce-52c4-b36e-e25154000b49",
+          "fieldId": "82fd74d9-00bb-5615-9c6c-529ca3f944e4",
+          "text": "éclair",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "ratingOptionId": null,
+          "status": null
+        },
+        {
+          "cardId": "2da72999-37ce-52c4-b36e-e25154000b49",
+          "fieldId": "858b85bb-262b-532a-acbc-2cf5cd14a069",
+          "text": null,
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "ratingOptionId": null,
+          "status": "COMPLETED"
+        },
+        {
+          "cardId": "2da72999-37ce-52c4-b36e-e25154000b49",
+          "fieldId": "9fd3d4ba-4e6b-5819-a2a8-b08a26e871fa",
+          "text": null,
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "ratingOptionId": "46c6a770-e1b2-5f46-9311-0232bc175d1b",
+          "status": null
+        },
+        {
+          "cardId": "2da72999-37ce-52c4-b36e-e25154000b49",
+          "fieldId": "a085792f-8aea-531e-a39c-4447744b71d4",
+          "text": "2024-02",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "ratingOptionId": null,
+          "status": null
+        },
+        {
+          "cardId": "2da72999-37ce-52c4-b36e-e25154000b49",
+          "fieldId": "deafe12c-6998-5eae-9e6a-f72025edd543",
+          "text": null,
+          "number": "24",
+          "firstYear": null,
+          "latestYear": null,
+          "ratingOptionId": null,
+          "status": null
+        },
+        {
+          "cardId": "2da72999-37ce-52c4-b36e-e25154000b49",
+          "fieldId": "f88f5563-999b-59d5-a0c6-ff0c795073ff",
+          "text": "Different content, same primary",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "ratingOptionId": null,
+          "status": null
+        },
+        {
+          "cardId": "2da72999-37ce-52c4-b36e-e25154000b49",
+          "fieldId": "fa6d6429-26cc-5e45-b3ae-8f271fab8a45",
+          "text": "2024-02",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "ratingOptionId": null,
+          "status": null
+        },
+        {
+          "cardId": "343872de-a389-5f7b-809f-1d00cd349b12",
+          "fieldId": "2a59ac0a-8d05-5c17-ae6b-6d578f0c2d40",
+          "text": "Only archived data remains. Confirm keeping or deleting this card.",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "ratingOptionId": null,
+          "status": null
+        },
+        {
+          "cardId": "889028fd-80bf-573f-ae7b-e7d8466b0ffc",
+          "fieldId": "1bcace6a-e594-59bc-931a-d30c897ea3d7",
+          "text": null,
+          "number": "-2.5",
+          "firstYear": null,
+          "latestYear": null,
+          "ratingOptionId": null,
+          "status": null
+        },
+        {
+          "cardId": "889028fd-80bf-573f-ae7b-e7d8466b0ffc",
+          "fieldId": "2a59ac0a-8d05-5c17-ae6b-6d578f0c2d40",
+          "text": "Archived without a title",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "ratingOptionId": null,
+          "status": null
+        },
+        {
+          "cardId": "889028fd-80bf-573f-ae7b-e7d8466b0ffc",
+          "fieldId": "2fb735ce-889e-59af-ac73-dec100de9823",
+          "text": "2026-01",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "ratingOptionId": null,
+          "status": null
+        },
+        {
+          "cardId": "889028fd-80bf-573f-ae7b-e7d8466b0ffc",
+          "fieldId": "55dcc79e-b726-542b-ad81-f294dd4953ff",
+          "text": "2025-12:2026-01",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "ratingOptionId": null,
+          "status": null
+        },
+        {
+          "cardId": "889028fd-80bf-573f-ae7b-e7d8466b0ffc",
+          "fieldId": "5e445f55-3de6-5027-9401-c69844a3968f",
+          "text": null,
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "ratingOptionId": null,
+          "status": "ONGOING"
+        },
+        {
+          "cardId": "889028fd-80bf-573f-ae7b-e7d8466b0ffc",
+          "fieldId": "60025f6e-d3c4-56d2-8333-72286e21eed5",
+          "text": "No primary value, but other information exists.",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "ratingOptionId": null,
+          "status": null
+        },
+        {
+          "cardId": "889028fd-80bf-573f-ae7b-e7d8466b0ffc",
+          "fieldId": "9fd3d4ba-4e6b-5819-a2a8-b08a26e871fa",
+          "text": null,
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "ratingOptionId": "46c6a770-e1b2-5f46-9311-0232bc175d1b",
+          "status": null
+        },
+        {
+          "cardId": "889028fd-80bf-573f-ae7b-e7d8466b0ffc",
+          "fieldId": "f88f5563-999b-59d5-a0c6-ff0c795073ff",
+          "text": "Unknown title",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "ratingOptionId": null,
+          "status": null
+        },
+        {
+          "cardId": "a2f2a077-e522-5bd4-807e-149fdc724654",
+          "fieldId": "1bcace6a-e594-59bc-931a-d30c897ea3d7",
+          "text": null,
+          "number": "0",
+          "firstYear": null,
+          "latestYear": null,
+          "ratingOptionId": null,
+          "status": null
+        },
+        {
+          "cardId": "a2f2a077-e522-5bd4-807e-149fdc724654",
+          "fieldId": "2fb735ce-889e-59af-ac73-dec100de9823",
+          "text": "2024-02",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "ratingOptionId": null,
+          "status": null
+        },
+        {
+          "cardId": "a2f2a077-e522-5bd4-807e-149fdc724654",
+          "fieldId": "55dcc79e-b726-542b-ad81-f294dd4953ff",
+          "text": "2024-02:2024-02-29",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "ratingOptionId": null,
+          "status": null
+        },
+        {
+          "cardId": "a2f2a077-e522-5bd4-807e-149fdc724654",
+          "fieldId": "5e445f55-3de6-5027-9401-c69844a3968f",
+          "text": null,
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "ratingOptionId": null,
+          "status": "COMPLETED"
+        },
+        {
+          "cardId": "a2f2a077-e522-5bd4-807e-149fdc724654",
+          "fieldId": "60025f6e-d3c4-56d2-8333-72286e21eed5",
+          "text": "Zero versus a missing number",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "ratingOptionId": null,
+          "status": null
+        },
+        {
+          "cardId": "a2f2a077-e522-5bd4-807e-149fdc724654",
+          "fieldId": "82fd74d9-00bb-5615-9c6c-529ca3f944e4",
+          "text": "Beta",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "ratingOptionId": null,
+          "status": null
+        },
+        {
+          "cardId": "a2f2a077-e522-5bd4-807e-149fdc724654",
+          "fieldId": "858b85bb-262b-532a-acbc-2cf5cd14a069",
+          "text": null,
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "ratingOptionId": null,
+          "status": "COMPLETED"
+        },
+        {
+          "cardId": "a2f2a077-e522-5bd4-807e-149fdc724654",
+          "fieldId": "9fd3d4ba-4e6b-5819-a2a8-b08a26e871fa",
+          "text": null,
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "ratingOptionId": "76c9c7e3-6f51-5890-a4a6-5c9533f969b7",
+          "status": null
+        },
+        {
+          "cardId": "a2f2a077-e522-5bd4-807e-149fdc724654",
+          "fieldId": "deafe12c-6998-5eae-9e6a-f72025edd543",
+          "text": null,
+          "number": "0",
+          "firstYear": null,
+          "latestYear": null,
+          "ratingOptionId": null,
+          "status": null
+        },
+        {
+          "cardId": "a2f2a077-e522-5bd4-807e-149fdc724654",
+          "fieldId": "f88f5563-999b-59d5-a0c6-ff0c795073ff",
+          "text": "Zero is not empty",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "ratingOptionId": null,
+          "status": null
+        },
+        {
+          "cardId": "a2f2a077-e522-5bd4-807e-149fdc724654",
+          "fieldId": "fa6d6429-26cc-5e45-b3ae-8f271fab8a45",
+          "text": "2024,2024-02,2024-02-29",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "ratingOptionId": null,
+          "status": null
+        },
+        {
+          "cardId": "b5bca19b-dd31-578c-a6bf-caa58cb02a5a",
+          "fieldId": "12b56d26-02bf-5068-a2f8-15605e979f34",
+          "text": "Archived text",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "ratingOptionId": null,
+          "status": null
+        },
+        {
+          "cardId": "b5bca19b-dd31-578c-a6bf-caa58cb02a5a",
+          "fieldId": "1bcace6a-e594-59bc-931a-d30c897ea3d7",
+          "text": null,
+          "number": "1234567890.0000000000000001",
+          "firstYear": null,
+          "latestYear": null,
+          "ratingOptionId": null,
+          "status": null
+        },
+        {
+          "cardId": "b5bca19b-dd31-578c-a6bf-caa58cb02a5a",
+          "fieldId": "2a59ac0a-8d05-5c17-ae6b-6d578f0c2d40",
+          "text": "Preserved first note\nStill here.",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "ratingOptionId": null,
+          "status": null
+        },
+        {
+          "cardId": "b5bca19b-dd31-578c-a6bf-caa58cb02a5a",
+          "fieldId": "2fb735ce-889e-59af-ac73-dec100de9823",
+          "text": "1998,2024-02-29",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "ratingOptionId": null,
+          "status": null
+        },
+        {
+          "cardId": "b5bca19b-dd31-578c-a6bf-caa58cb02a5a",
+          "fieldId": "55dcc79e-b726-542b-ad81-f294dd4953ff",
+          "text": "1998:2001,2024-02-29:2025-03",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "ratingOptionId": null,
+          "status": null
+        },
+        {
+          "cardId": "b5bca19b-dd31-578c-a6bf-caa58cb02a5a",
+          "fieldId": "5e445f55-3de6-5027-9401-c69844a3968f",
+          "text": null,
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "ratingOptionId": null,
+          "status": "COMPLETED"
+        },
+        {
+          "cardId": "b5bca19b-dd31-578c-a6bf-caa58cb02a5a",
+          "fieldId": "60025f6e-d3c4-56d2-8333-72286e21eed5",
+          "text": "First line\nSecond line\nThird line",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "ratingOptionId": null,
+          "status": null
+        },
+        {
+          "cardId": "b5bca19b-dd31-578c-a6bf-caa58cb02a5a",
+          "fieldId": "82fd74d9-00bb-5615-9c6c-529ca3f944e4",
+          "text": "Éclair",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "ratingOptionId": null,
+          "status": null
+        },
+        {
+          "cardId": "b5bca19b-dd31-578c-a6bf-caa58cb02a5a",
+          "fieldId": "858b85bb-262b-532a-acbc-2cf5cd14a069",
+          "text": null,
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "ratingOptionId": null,
+          "status": "ONGOING"
+        },
+        {
+          "cardId": "b5bca19b-dd31-578c-a6bf-caa58cb02a5a",
+          "fieldId": "8b9d64e9-098a-55c1-9527-d5ca48f4f794",
+          "text": "2020-12:2021-02",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "ratingOptionId": null,
+          "status": null
+        },
+        {
+          "cardId": "b5bca19b-dd31-578c-a6bf-caa58cb02a5a",
+          "fieldId": "9fd3d4ba-4e6b-5819-a2a8-b08a26e871fa",
+          "text": null,
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "ratingOptionId": "639aa475-6bf5-5c89-a1e7-50f753e09725",
+          "status": null
+        },
+        {
+          "cardId": "b5bca19b-dd31-578c-a6bf-caa58cb02a5a",
+          "fieldId": "a085792f-8aea-531e-a39c-4447744b71d4",
+          "text": "1998",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "ratingOptionId": null,
+          "status": null
+        },
+        {
+          "cardId": "b5bca19b-dd31-578c-a6bf-caa58cb02a5a",
+          "fieldId": "cbd839a6-b389-5e3e-a1cf-d7c3954aeb90",
+          "text": "A detailed review with accents: été, Noël, résumé.",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "ratingOptionId": null,
+          "status": null
+        },
+        {
+          "cardId": "b5bca19b-dd31-578c-a6bf-caa58cb02a5a",
+          "fieldId": "deafe12c-6998-5eae-9e6a-f72025edd543",
+          "text": null,
+          "number": "12",
+          "firstYear": null,
+          "latestYear": null,
+          "ratingOptionId": null,
+          "status": null
+        },
+        {
+          "cardId": "b5bca19b-dd31-578c-a6bf-caa58cb02a5a",
+          "fieldId": "f88f5563-999b-59d5-a0c6-ff0c795073ff",
+          "text": "Alternate title",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "ratingOptionId": null,
+          "status": null
+        },
+        {
+          "cardId": "b5bca19b-dd31-578c-a6bf-caa58cb02a5a",
+          "fieldId": "fa6d6429-26cc-5e45-b3ae-8f271fab8a45",
+          "text": "2001-04,2026-12-25",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "ratingOptionId": null,
+          "status": null
+        },
+        {
+          "cardId": "f1ce39c9-acbd-58bd-a879-988f8f275ccd",
+          "fieldId": "82fd74d9-00bb-5615-9c6c-529ca3f944e4",
+          "text": "Zebra",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "ratingOptionId": null,
+          "status": null
+        },
+        {
+          "cardId": "f1ce39c9-acbd-58bd-a879-988f8f275ccd",
+          "fieldId": "9fd3d4ba-4e6b-5819-a2a8-b08a26e871fa",
+          "text": null,
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "ratingOptionId": "0898cff2-7739-516e-940e-9b8e8fe22c54",
+          "status": null
+        },
+        {
+          "cardId": "f1ce39c9-acbd-58bd-a879-988f8f275ccd",
+          "fieldId": "cbd839a6-b389-5e3e-a1cf-d7c3954aeb90",
+          "text": "Some values are missing.",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "ratingOptionId": null,
+          "status": null
+        }
+      ]
+    },
+    {
+      "id": "31af0def-da04-5610-9469-a9739f287cd4",
+      "name": "Test lab",
+      "archived": false,
+      "creationOrder": 2,
+      "sortFieldId": "f828e36b-47cd-5e07-98bd-e3b4d5a7d1a2",
+      "descending": true,
+      "secondaryFieldId": "5fb94390-2490-5169-8b29-0b36d9947f55",
+      "sortStatus": null,
+      "fields": [
+        {
+          "id": "f828e36b-47cd-5e07-98bd-e3b4d5a7d1a2",
+          "name": "Number",
+          "type": "NUMBER",
+          "position": 0,
+          "sortable": true,
+          "primary": true,
+          "archived": false
+        },
+        {
+          "id": "5fb94390-2490-5169-8b29-0b36d9947f55",
+          "name": "Description",
+          "type": "TEXT",
+          "position": 1,
+          "sortable": true,
+          "primary": false,
+          "archived": false
+        },
+        {
+          "id": "ca2f8a19-52ed-5fce-a619-312a80a63ff4",
+          "name": "Extra rating",
+          "type": "RATING",
+          "position": 2,
+          "sortable": true,
+          "primary": false,
+          "archived": false
+        }
+      ],
+      "cards": [
+        {
+          "id": "295667ea-2834-5157-8a44-31377fcac1e5"
+        },
+        {
+          "id": "46c351fa-b566-5251-99b6-052a21c6fd4d"
+        },
+        {
+          "id": "7f4e2b9a-f390-50b6-a811-bf5d7c71e61b"
+        },
+        {
+          "id": "9f180dda-fe02-56d6-8c03-46c059b48e48"
+        },
+        {
+          "id": "a62acc26-3564-5277-a166-a44df99b6e09"
+        },
+        {
+          "id": "aa729d35-77df-5d08-a048-e028733ab649"
+        },
+        {
+          "id": "c5b223e7-0107-561c-bb1b-8df481480258"
+        }
+      ],
+      "ratingOptions": [
+        {
+          "id": "59e7d1ad-1dc9-550e-88de-05f49d0bac6d",
+          "fieldId": "ca2f8a19-52ed-5fce-a619-312a80a63ff4",
+          "label": "High",
+          "position": 0
+        },
+        {
+          "id": "8d986b3b-c968-5ba2-912f-62c19a99b7d9",
+          "fieldId": "ca2f8a19-52ed-5fce-a619-312a80a63ff4",
+          "label": "Medium",
+          "position": 1
+        },
+        {
+          "id": "6db29463-f724-5e7b-9e09-78c704086826",
+          "fieldId": "ca2f8a19-52ed-5fce-a619-312a80a63ff4",
+          "label": "Low",
+          "position": 2
+        }
+      ],
+      "values": [
+        {
+          "cardId": "295667ea-2834-5157-8a44-31377fcac1e5",
+          "fieldId": "5fb94390-2490-5169-8b29-0b36d9947f55",
+          "text": "Negative",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "ratingOptionId": null,
+          "status": null
+        },
+        {
+          "cardId": "295667ea-2834-5157-8a44-31377fcac1e5",
+          "fieldId": "ca2f8a19-52ed-5fce-a619-312a80a63ff4",
+          "text": null,
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "ratingOptionId": "59e7d1ad-1dc9-550e-88de-05f49d0bac6d",
+          "status": null
+        },
+        {
+          "cardId": "295667ea-2834-5157-8a44-31377fcac1e5",
+          "fieldId": "f828e36b-47cd-5e07-98bd-e3b4d5a7d1a2",
+          "text": null,
+          "number": "-5.25",
+          "firstYear": null,
+          "latestYear": null,
+          "ratingOptionId": null,
+          "status": null
+        },
+        {
+          "cardId": "46c351fa-b566-5251-99b6-052a21c6fd4d",
+          "fieldId": "5fb94390-2490-5169-8b29-0b36d9947f55",
+          "text": "Missing primary",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "ratingOptionId": null,
+          "status": null
+        },
+        {
+          "cardId": "46c351fa-b566-5251-99b6-052a21c6fd4d",
+          "fieldId": "ca2f8a19-52ed-5fce-a619-312a80a63ff4",
+          "text": null,
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "ratingOptionId": "8d986b3b-c968-5ba2-912f-62c19a99b7d9",
+          "status": null
+        },
+        {
+          "cardId": "7f4e2b9a-f390-50b6-a811-bf5d7c71e61b",
+          "fieldId": "5fb94390-2490-5169-8b29-0b36d9947f55",
+          "text": "Only this field is filled; clear it to test card deletion.",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "ratingOptionId": null,
+          "status": null
+        },
+        {
+          "cardId": "9f180dda-fe02-56d6-8c03-46c059b48e48",
+          "fieldId": "5fb94390-2490-5169-8b29-0b36d9947f55",
+          "text": "Duplicate zero",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "ratingOptionId": null,
+          "status": null
+        },
+        {
+          "cardId": "9f180dda-fe02-56d6-8c03-46c059b48e48",
+          "fieldId": "ca2f8a19-52ed-5fce-a619-312a80a63ff4",
+          "text": null,
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "ratingOptionId": "6db29463-f724-5e7b-9e09-78c704086826",
+          "status": null
+        },
+        {
+          "cardId": "9f180dda-fe02-56d6-8c03-46c059b48e48",
+          "fieldId": "f828e36b-47cd-5e07-98bd-e3b4d5a7d1a2",
+          "text": null,
+          "number": "0",
+          "firstYear": null,
+          "latestYear": null,
+          "ratingOptionId": null,
+          "status": null
+        },
+        {
+          "cardId": "a62acc26-3564-5277-a166-a44df99b6e09",
+          "fieldId": "5fb94390-2490-5169-8b29-0b36d9947f55",
+          "text": "Precise decimal",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "ratingOptionId": null,
+          "status": null
+        },
+        {
+          "cardId": "a62acc26-3564-5277-a166-a44df99b6e09",
+          "fieldId": "ca2f8a19-52ed-5fce-a619-312a80a63ff4",
+          "text": null,
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "ratingOptionId": "59e7d1ad-1dc9-550e-88de-05f49d0bac6d",
+          "status": null
+        },
+        {
+          "cardId": "a62acc26-3564-5277-a166-a44df99b6e09",
+          "fieldId": "f828e36b-47cd-5e07-98bd-e3b4d5a7d1a2",
+          "text": null,
+          "number": "1234567890.0000000000000001",
+          "firstYear": null,
+          "latestYear": null,
+          "ratingOptionId": null,
+          "status": null
+        },
+        {
+          "cardId": "aa729d35-77df-5d08-a048-e028733ab649",
+          "fieldId": "5fb94390-2490-5169-8b29-0b36d9947f55",
+          "text": "Zero",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "ratingOptionId": null,
+          "status": null
+        },
+        {
+          "cardId": "aa729d35-77df-5d08-a048-e028733ab649",
+          "fieldId": "ca2f8a19-52ed-5fce-a619-312a80a63ff4",
+          "text": null,
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "ratingOptionId": "8d986b3b-c968-5ba2-912f-62c19a99b7d9",
+          "status": null
+        },
+        {
+          "cardId": "aa729d35-77df-5d08-a048-e028733ab649",
+          "fieldId": "f828e36b-47cd-5e07-98bd-e3b4d5a7d1a2",
+          "text": null,
+          "number": "0",
+          "firstYear": null,
+          "latestYear": null,
+          "ratingOptionId": null,
+          "status": null
+        },
+        {
+          "cardId": "c5b223e7-0107-561c-bb1b-8df481480258",
+          "fieldId": "5fb94390-2490-5169-8b29-0b36d9947f55",
+          "text": "Slightly higher decimal",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "ratingOptionId": null,
+          "status": null
+        },
+        {
+          "cardId": "c5b223e7-0107-561c-bb1b-8df481480258",
+          "fieldId": "ca2f8a19-52ed-5fce-a619-312a80a63ff4",
+          "text": null,
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "ratingOptionId": "6db29463-f724-5e7b-9e09-78c704086826",
+          "status": null
+        },
+        {
+          "cardId": "c5b223e7-0107-561c-bb1b-8df481480258",
+          "fieldId": "f828e36b-47cd-5e07-98bd-e3b4d5a7d1a2",
+          "text": null,
+          "number": "1234567890.0000000000000002",
+          "firstYear": null,
+          "latestYear": null,
+          "ratingOptionId": null,
+          "status": null
+        }
+      ]
+    },
+    {
+      "id": "4c7b38ce-c449-54cc-8f33-b44affe5fc76",
+      "name": "Notepad primary",
+      "archived": false,
+      "creationOrder": 3,
+      "sortFieldId": "1f667e4f-91be-5c69-9570-da4ba289682b",
+      "descending": false,
+      "secondaryFieldId": "0a020198-a203-522e-a209-49ed420b3650",
+      "sortStatus": null,
+      "fields": [
+        {
+          "id": "1f667e4f-91be-5c69-9570-da4ba289682b",
+          "name": "Note",
+          "type": "LONG_TEXT",
+          "position": 0,
+          "sortable": true,
+          "primary": true,
+          "archived": false
+        },
+        {
+          "id": "0a020198-a203-522e-a209-49ed420b3650",
+          "name": "Description",
+          "type": "TEXT",
+          "position": 1,
+          "sortable": true,
+          "primary": false,
+          "archived": false
+        }
+      ],
+      "cards": [
+        {
+          "id": "005b4557-8ae9-5f37-a3ce-9f1d90358848"
+        },
+        {
+          "id": "077dabb0-509b-5a7e-a0b8-8044bea60ccf"
+        },
+        {
+          "id": "1af324ea-485f-514c-839f-69442a2b5f89"
+        },
+        {
+          "id": "1de02613-19fc-5df4-aea0-b9844fc3d735"
+        },
+        {
+          "id": "57d118b1-ec7b-55a2-b85a-4168b5310d68"
+        },
+        {
+          "id": "64768eb8-b96f-589a-a0d8-982e81650011"
+        }
+      ],
+      "ratingOptions": [],
+      "values": [
+        {
+          "cardId": "005b4557-8ae9-5f37-a3ce-9f1d90358848",
+          "fieldId": "0a020198-a203-522e-a209-49ed420b3650",
+          "text": "Single line",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "ratingOptionId": null,
+          "status": null
+        },
+        {
+          "cardId": "005b4557-8ae9-5f37-a3ce-9f1d90358848",
+          "fieldId": "1f667e4f-91be-5c69-9570-da4ba289682b",
+          "text": "One line",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "ratingOptionId": null,
+          "status": null
+        },
+        {
+          "cardId": "077dabb0-509b-5a7e-a0b8-8044bea60ccf",
+          "fieldId": "0a020198-a203-522e-a209-49ed420b3650",
+          "text": "Only this field is filled; clear it to test card deletion.",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "ratingOptionId": null,
+          "status": null
+        },
+        {
+          "cardId": "1af324ea-485f-514c-839f-69442a2b5f89",
+          "fieldId": "0a020198-a203-522e-a209-49ed420b3650",
+          "text": "Multiple lines",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "ratingOptionId": null,
+          "status": null
+        },
+        {
+          "cardId": "1af324ea-485f-514c-839f-69442a2b5f89",
+          "fieldId": "1f667e4f-91be-5c69-9570-da4ba289682b",
+          "text": "Two lines\nWith accents: café",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "ratingOptionId": null,
+          "status": null
+        },
+        {
+          "cardId": "1de02613-19fc-5df4-aea0-b9844fc3d735",
+          "fieldId": "0a020198-a203-522e-a209-49ed420b3650",
+          "text": "Missing primary",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "ratingOptionId": null,
+          "status": null
+        },
+        {
+          "cardId": "57d118b1-ec7b-55a2-b85a-4168b5310d68",
+          "fieldId": "0a020198-a203-522e-a209-49ed420b3650",
+          "text": "Duplicate",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "ratingOptionId": null,
+          "status": null
+        },
+        {
+          "cardId": "57d118b1-ec7b-55a2-b85a-4168b5310d68",
+          "fieldId": "1f667e4f-91be-5c69-9570-da4ba289682b",
+          "text": "Two lines\nWith accents: café",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "ratingOptionId": null,
+          "status": null
+        },
+        {
+          "cardId": "64768eb8-b96f-589a-a0d8-982e81650011",
+          "fieldId": "0a020198-a203-522e-a209-49ed420b3650",
+          "text": "Long note",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "ratingOptionId": null,
+          "status": null
+        },
+        {
+          "cardId": "64768eb8-b96f-589a-a0d8-982e81650011",
+          "fieldId": "1f667e4f-91be-5c69-9570-da4ba289682b",
+          "text": "A long line intended to wrap when this Notepad is Primary. A long line intended to wrap when this Notepad is Primary. A long line intended to wrap when this Notepad is Primary. A long line intended to wrap when this Notepad is Primary. A long line intended to wrap when this Notepad is Primary. A long line intended to wrap when this Notepad is Primary. A long line intended to wrap when this Notepad is Primary. A long line intended to wrap when this Notepad is Primary. \nSecond line\nLast line.",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "ratingOptionId": null,
+          "status": null
+        }
+      ]
+    },
+    {
+      "id": "46f10efe-beaf-5cbe-bc32-e7026f578d41",
+      "name": "Date primary",
+      "archived": false,
+      "creationOrder": 4,
+      "sortFieldId": "329690b8-3667-534d-ab16-df5859db0b7a",
+      "descending": true,
+      "secondaryFieldId": "baba01a8-86ca-5d72-b102-a32936184277",
+      "sortStatus": null,
+      "fields": [
+        {
+          "id": "329690b8-3667-534d-ab16-df5859db0b7a",
+          "name": "Dates",
+          "type": "DATE",
+          "position": 0,
+          "sortable": true,
+          "primary": true,
+          "archived": false
+        },
+        {
+          "id": "baba01a8-86ca-5d72-b102-a32936184277",
+          "name": "Description",
+          "type": "TEXT",
+          "position": 1,
+          "sortable": true,
+          "primary": false,
+          "archived": false
+        }
+      ],
+      "cards": [
+        {
+          "id": "17fb35cb-7e01-554c-97f7-d39d1978fb9a"
+        },
+        {
+          "id": "9377b0da-349a-5f46-8c8c-066be1e79895"
+        },
+        {
+          "id": "9bc2b73b-63db-5803-bdfa-98489a2f26cb"
+        },
+        {
+          "id": "9c23180b-6d9d-5dee-a9a8-b54e82467f89"
+        },
+        {
+          "id": "9e07f0a2-85ce-5452-b945-211dcc0d8208"
+        },
+        {
+          "id": "e4bd4f6d-30cd-5f99-85b0-d784af1d11e3"
+        },
+        {
+          "id": "feac50e5-f579-5ff6-a58f-638e613685d4"
+        }
+      ],
+      "ratingOptions": [],
+      "values": [
+        {
+          "cardId": "17fb35cb-7e01-554c-97f7-d39d1978fb9a",
+          "fieldId": "baba01a8-86ca-5d72-b102-a32936184277",
+          "text": "Only this field is filled; clear it to test card deletion.",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "ratingOptionId": null,
+          "status": null
+        },
+        {
+          "cardId": "9377b0da-349a-5f46-8c8c-066be1e79895",
+          "fieldId": "329690b8-3667-534d-ab16-df5859db0b7a",
+          "text": "2024-02",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "ratingOptionId": null,
+          "status": null
+        },
+        {
+          "cardId": "9377b0da-349a-5f46-8c8c-066be1e79895",
+          "fieldId": "baba01a8-86ca-5d72-b102-a32936184277",
+          "text": "Month and year",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "ratingOptionId": null,
+          "status": null
+        },
+        {
+          "cardId": "9bc2b73b-63db-5803-bdfa-98489a2f26cb",
+          "fieldId": "329690b8-3667-534d-ab16-df5859db0b7a",
+          "text": "2024-02-29",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "ratingOptionId": null,
+          "status": null
+        },
+        {
+          "cardId": "9bc2b73b-63db-5803-bdfa-98489a2f26cb",
+          "fieldId": "baba01a8-86ca-5d72-b102-a32936184277",
+          "text": "Duplicate leap day",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "ratingOptionId": null,
+          "status": null
+        },
+        {
+          "cardId": "9c23180b-6d9d-5dee-a9a8-b54e82467f89",
+          "fieldId": "baba01a8-86ca-5d72-b102-a32936184277",
+          "text": "Missing primary",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "ratingOptionId": null,
+          "status": null
+        },
+        {
+          "cardId": "9e07f0a2-85ce-5452-b945-211dcc0d8208",
+          "fieldId": "329690b8-3667-534d-ab16-df5859db0b7a",
+          "text": "1999,2024-02-29,2026-12",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "ratingOptionId": null,
+          "status": null
+        },
+        {
+          "cardId": "9e07f0a2-85ce-5452-b945-211dcc0d8208",
+          "fieldId": "baba01a8-86ca-5d72-b102-a32936184277",
+          "text": "Multiple dates",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "ratingOptionId": null,
+          "status": null
+        },
+        {
+          "cardId": "e4bd4f6d-30cd-5f99-85b0-d784af1d11e3",
+          "fieldId": "329690b8-3667-534d-ab16-df5859db0b7a",
+          "text": "2024",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "ratingOptionId": null,
+          "status": null
+        },
+        {
+          "cardId": "e4bd4f6d-30cd-5f99-85b0-d784af1d11e3",
+          "fieldId": "baba01a8-86ca-5d72-b102-a32936184277",
+          "text": "Year only",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "ratingOptionId": null,
+          "status": null
+        },
+        {
+          "cardId": "feac50e5-f579-5ff6-a58f-638e613685d4",
+          "fieldId": "329690b8-3667-534d-ab16-df5859db0b7a",
+          "text": "2024-02-29",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "ratingOptionId": null,
+          "status": null
+        },
+        {
+          "cardId": "feac50e5-f579-5ff6-a58f-638e613685d4",
+          "fieldId": "baba01a8-86ca-5d72-b102-a32936184277",
+          "text": "Leap day",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "ratingOptionId": null,
+          "status": null
+        }
+      ]
+    },
+    {
+      "id": "bfae9260-c627-5879-92bb-3d9d7bbe71f9",
+      "name": "Period primary",
+      "archived": false,
+      "creationOrder": 5,
+      "sortFieldId": "78921706-f07c-5640-8ad1-28195e1e6eed",
+      "descending": true,
+      "secondaryFieldId": "a4718ce1-d5d2-59a4-9b87-f737a74a181f",
+      "sortStatus": null,
+      "fields": [
+        {
+          "id": "78921706-f07c-5640-8ad1-28195e1e6eed",
+          "name": "Periods",
+          "type": "PERIOD",
+          "position": 0,
+          "sortable": true,
+          "primary": true,
+          "archived": false
+        },
+        {
+          "id": "a4718ce1-d5d2-59a4-9b87-f737a74a181f",
+          "name": "Description",
+          "type": "TEXT",
+          "position": 1,
+          "sortable": true,
+          "primary": false,
+          "archived": false
+        }
+      ],
+      "cards": [
+        {
+          "id": "483a7a3c-3074-56c1-a114-9c093c40c782"
+        },
+        {
+          "id": "933e7e1c-0605-58dc-a53a-2f1062f719d4"
+        },
+        {
+          "id": "986d53c3-ae4c-5b5b-b04a-4c3f84b6e6c1"
+        },
+        {
+          "id": "b1d33164-ba9b-525a-ad43-e7c5c9387300"
+        },
+        {
+          "id": "c68e4f24-1092-5672-85e5-8ab647f5e7da"
+        },
+        {
+          "id": "ee94ae0f-8673-5fd2-9689-ab4a3de98b6e"
+        },
+        {
+          "id": "ef915e42-621e-5e53-b148-630a724da54d"
+        }
+      ],
+      "ratingOptions": [],
+      "values": [
+        {
+          "cardId": "483a7a3c-3074-56c1-a114-9c093c40c782",
+          "fieldId": "78921706-f07c-5640-8ad1-28195e1e6eed",
+          "text": "1999:2002",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "ratingOptionId": null,
+          "status": null
+        },
+        {
+          "cardId": "483a7a3c-3074-56c1-a114-9c093c40c782",
+          "fieldId": "a4718ce1-d5d2-59a4-9b87-f737a74a181f",
+          "text": "Years",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "ratingOptionId": null,
+          "status": null
+        },
+        {
+          "cardId": "933e7e1c-0605-58dc-a53a-2f1062f719d4",
+          "fieldId": "78921706-f07c-5640-8ad1-28195e1e6eed",
+          "text": "2024-02:2024-03",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "ratingOptionId": null,
+          "status": null
+        },
+        {
+          "cardId": "933e7e1c-0605-58dc-a53a-2f1062f719d4",
+          "fieldId": "a4718ce1-d5d2-59a4-9b87-f737a74a181f",
+          "text": "Months",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "ratingOptionId": null,
+          "status": null
+        },
+        {
+          "cardId": "986d53c3-ae4c-5b5b-b04a-4c3f84b6e6c1",
+          "fieldId": "78921706-f07c-5640-8ad1-28195e1e6eed",
+          "text": "2024-02:2024-03",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "ratingOptionId": null,
+          "status": null
+        },
+        {
+          "cardId": "986d53c3-ae4c-5b5b-b04a-4c3f84b6e6c1",
+          "fieldId": "a4718ce1-d5d2-59a4-9b87-f737a74a181f",
+          "text": "Duplicate period",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "ratingOptionId": null,
+          "status": null
+        },
+        {
+          "cardId": "b1d33164-ba9b-525a-ad43-e7c5c9387300",
+          "fieldId": "78921706-f07c-5640-8ad1-28195e1e6eed",
+          "text": "2024-02-29:2024-03-01",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "ratingOptionId": null,
+          "status": null
+        },
+        {
+          "cardId": "b1d33164-ba9b-525a-ad43-e7c5c9387300",
+          "fieldId": "a4718ce1-d5d2-59a4-9b87-f737a74a181f",
+          "text": "Days",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "ratingOptionId": null,
+          "status": null
+        },
+        {
+          "cardId": "c68e4f24-1092-5672-85e5-8ab647f5e7da",
+          "fieldId": "a4718ce1-d5d2-59a4-9b87-f737a74a181f",
+          "text": "Missing primary",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "ratingOptionId": null,
+          "status": null
+        },
+        {
+          "cardId": "ee94ae0f-8673-5fd2-9689-ab4a3de98b6e",
+          "fieldId": "78921706-f07c-5640-8ad1-28195e1e6eed",
+          "text": "2000:2001,2025-12:2026-01",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "ratingOptionId": null,
+          "status": null
+        },
+        {
+          "cardId": "ee94ae0f-8673-5fd2-9689-ab4a3de98b6e",
+          "fieldId": "a4718ce1-d5d2-59a4-9b87-f737a74a181f",
+          "text": "Multiple periods",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "ratingOptionId": null,
+          "status": null
+        },
+        {
+          "cardId": "ef915e42-621e-5e53-b148-630a724da54d",
+          "fieldId": "a4718ce1-d5d2-59a4-9b87-f737a74a181f",
+          "text": "Only this field is filled; clear it to test card deletion.",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "ratingOptionId": null,
+          "status": null
+        }
+      ]
+    },
+    {
+      "id": "1ecb50e2-7266-553c-a9ef-e0248cfe568b",
+      "name": "Rating primary",
+      "archived": false,
+      "creationOrder": 6,
+      "sortFieldId": "b0dba53b-6a36-5840-9893-532086824e2d",
+      "descending": false,
+      "secondaryFieldId": "5da44ab2-5b71-587c-9704-9f9b58bf722e",
+      "sortStatus": null,
+      "fields": [
+        {
+          "id": "b0dba53b-6a36-5840-9893-532086824e2d",
+          "name": "Rating",
+          "type": "RATING",
+          "position": 0,
+          "sortable": true,
+          "primary": true,
+          "archived": false
+        },
+        {
+          "id": "5da44ab2-5b71-587c-9704-9f9b58bf722e",
+          "name": "Description",
+          "type": "TEXT",
+          "position": 1,
+          "sortable": true,
+          "primary": false,
+          "archived": false
+        }
+      ],
+      "cards": [
+        {
+          "id": "6b9c641a-c340-561b-9e6c-cfaa71101910"
+        },
+        {
+          "id": "7a187548-4988-5d9d-ba20-1edb52536c0b"
+        },
+        {
+          "id": "91ba5971-8c52-5f59-979c-e070002a0db3"
+        },
+        {
+          "id": "bebf34bf-7465-5549-8be3-207db0dbdbd0"
+        },
+        {
+          "id": "bfdf934f-e084-58a6-a69d-3583d4a46c4f"
+        },
+        {
+          "id": "c2f06619-9e58-5896-82d6-fe2f87948c6b"
+        }
+      ],
+      "ratingOptions": [
+        {
+          "id": "8ee061d1-91cf-51f4-b9c7-84ac148ddc66",
+          "fieldId": "b0dba53b-6a36-5840-9893-532086824e2d",
+          "label": "Excellent",
+          "position": 0
+        },
+        {
+          "id": "debd64b9-ef14-5387-8f8a-dec82bcf22df",
+          "fieldId": "b0dba53b-6a36-5840-9893-532086824e2d",
+          "label": "Good",
+          "position": 1
+        },
+        {
+          "id": "965831e9-cf25-5483-a63e-421f42eca2ab",
+          "fieldId": "b0dba53b-6a36-5840-9893-532086824e2d",
+          "label": "Fair",
+          "position": 2
+        },
+        {
+          "id": "0fc7c32e-d298-5626-af4d-10f373e3af80",
+          "fieldId": "b0dba53b-6a36-5840-9893-532086824e2d",
+          "label": "Poor",
+          "position": 3
+        }
+      ],
+      "values": [
+        {
+          "cardId": "6b9c641a-c340-561b-9e6c-cfaa71101910",
+          "fieldId": "5da44ab2-5b71-587c-9704-9f9b58bf722e",
+          "text": "Lowest",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "ratingOptionId": null,
+          "status": null
+        },
+        {
+          "cardId": "6b9c641a-c340-561b-9e6c-cfaa71101910",
+          "fieldId": "b0dba53b-6a36-5840-9893-532086824e2d",
+          "text": null,
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "ratingOptionId": "0fc7c32e-d298-5626-af4d-10f373e3af80",
+          "status": null
+        },
+        {
+          "cardId": "7a187548-4988-5d9d-ba20-1edb52536c0b",
+          "fieldId": "5da44ab2-5b71-587c-9704-9f9b58bf722e",
+          "text": "Second",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "ratingOptionId": null,
+          "status": null
+        },
+        {
+          "cardId": "7a187548-4988-5d9d-ba20-1edb52536c0b",
+          "fieldId": "b0dba53b-6a36-5840-9893-532086824e2d",
+          "text": null,
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "ratingOptionId": "debd64b9-ef14-5387-8f8a-dec82bcf22df",
+          "status": null
+        },
+        {
+          "cardId": "91ba5971-8c52-5f59-979c-e070002a0db3",
+          "fieldId": "5da44ab2-5b71-587c-9704-9f9b58bf722e",
+          "text": "Missing primary",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "ratingOptionId": null,
+          "status": null
+        },
+        {
+          "cardId": "bebf34bf-7465-5549-8be3-207db0dbdbd0",
+          "fieldId": "5da44ab2-5b71-587c-9704-9f9b58bf722e",
+          "text": "Only this field is filled; clear it to test card deletion.",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "ratingOptionId": null,
+          "status": null
+        },
+        {
+          "cardId": "bfdf934f-e084-58a6-a69d-3583d4a46c4f",
+          "fieldId": "5da44ab2-5b71-587c-9704-9f9b58bf722e",
+          "text": "Highest",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "ratingOptionId": null,
+          "status": null
+        },
+        {
+          "cardId": "bfdf934f-e084-58a6-a69d-3583d4a46c4f",
+          "fieldId": "b0dba53b-6a36-5840-9893-532086824e2d",
+          "text": null,
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "ratingOptionId": "8ee061d1-91cf-51f4-b9c7-84ac148ddc66",
+          "status": null
+        },
+        {
+          "cardId": "c2f06619-9e58-5896-82d6-fe2f87948c6b",
+          "fieldId": "5da44ab2-5b71-587c-9704-9f9b58bf722e",
+          "text": "Duplicate",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "ratingOptionId": null,
+          "status": null
+        },
+        {
+          "cardId": "c2f06619-9e58-5896-82d6-fe2f87948c6b",
+          "fieldId": "b0dba53b-6a36-5840-9893-532086824e2d",
+          "text": null,
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "ratingOptionId": "debd64b9-ef14-5387-8f8a-dec82bcf22df",
+          "status": null
+        }
+      ]
+    },
+    {
+      "id": "c3eeed68-c68f-5549-8c45-91a23724fcbb",
+      "name": "Status primary",
+      "archived": false,
+      "creationOrder": 7,
+      "sortFieldId": "59d2e21f-412a-58fa-9855-9c0f5e9d6418",
+      "descending": false,
+      "secondaryFieldId": "176e7d82-1cc5-5a84-b0f7-b9d4fccc9b42",
+      "sortStatus": null,
+      "fields": [
+        {
+          "id": "59d2e21f-412a-58fa-9855-9c0f5e9d6418",
+          "name": "Status",
+          "type": "STATUS",
+          "position": 0,
+          "sortable": true,
+          "primary": true,
+          "archived": false
+        },
+        {
+          "id": "176e7d82-1cc5-5a84-b0f7-b9d4fccc9b42",
+          "name": "Description",
+          "type": "TEXT",
+          "position": 1,
+          "sortable": true,
+          "primary": false,
+          "archived": false
+        }
+      ],
+      "cards": [
+        {
+          "id": "133ef381-1db8-5f3c-bf55-c761550ebdef"
+        },
+        {
+          "id": "1b3cf387-a26d-5748-b9cd-f335b200f351"
+        },
+        {
+          "id": "96da01a5-9f49-5f5e-b04c-d9faa68dd48e"
+        },
+        {
+          "id": "aedd3cca-ef4a-5e5d-a97e-cd174c23b01b"
+        },
+        {
+          "id": "b5f8b169-a690-5c95-8104-2a46239a7eb1"
+        },
+        {
+          "id": "c46156f7-4acd-5f21-89ab-2b587b4b6c06"
+        }
+      ],
+      "ratingOptions": [],
+      "values": [
+        {
+          "cardId": "133ef381-1db8-5f3c-bf55-c761550ebdef",
+          "fieldId": "176e7d82-1cc5-5a84-b0f7-b9d4fccc9b42",
+          "text": "Only this field is filled; clear it to test card deletion.",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "ratingOptionId": null,
+          "status": null
+        },
+        {
+          "cardId": "1b3cf387-a26d-5748-b9cd-f335b200f351",
+          "fieldId": "176e7d82-1cc5-5a84-b0f7-b9d4fccc9b42",
+          "text": "Missing primary",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "ratingOptionId": null,
+          "status": null
+        },
+        {
+          "cardId": "96da01a5-9f49-5f5e-b04c-d9faa68dd48e",
+          "fieldId": "176e7d82-1cc5-5a84-b0f7-b9d4fccc9b42",
+          "text": "Duplicate",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "ratingOptionId": null,
+          "status": null
+        },
+        {
+          "cardId": "96da01a5-9f49-5f5e-b04c-d9faa68dd48e",
+          "fieldId": "59d2e21f-412a-58fa-9855-9c0f5e9d6418",
+          "text": null,
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "ratingOptionId": null,
+          "status": "ONGOING"
+        },
+        {
+          "cardId": "aedd3cca-ef4a-5e5d-a97e-cd174c23b01b",
+          "fieldId": "176e7d82-1cc5-5a84-b0f7-b9d4fccc9b42",
+          "text": "In progress",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "ratingOptionId": null,
+          "status": null
+        },
+        {
+          "cardId": "aedd3cca-ef4a-5e5d-a97e-cd174c23b01b",
+          "fieldId": "59d2e21f-412a-58fa-9855-9c0f5e9d6418",
+          "text": null,
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "ratingOptionId": null,
+          "status": "ONGOING"
+        },
+        {
+          "cardId": "b5f8b169-a690-5c95-8104-2a46239a7eb1",
+          "fieldId": "176e7d82-1cc5-5a84-b0f7-b9d4fccc9b42",
+          "text": "Cancelled",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "ratingOptionId": null,
+          "status": null
+        },
+        {
+          "cardId": "b5f8b169-a690-5c95-8104-2a46239a7eb1",
+          "fieldId": "59d2e21f-412a-58fa-9855-9c0f5e9d6418",
+          "text": null,
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "ratingOptionId": null,
+          "status": "CANCELED"
+        },
+        {
+          "cardId": "c46156f7-4acd-5f21-89ab-2b587b4b6c06",
+          "fieldId": "176e7d82-1cc5-5a84-b0f7-b9d4fccc9b42",
+          "text": "Finished",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "ratingOptionId": null,
+          "status": null
+        },
+        {
+          "cardId": "c46156f7-4acd-5f21-89ab-2b587b4b6c06",
+          "fieldId": "59d2e21f-412a-58fa-9855-9c0f5e9d6418",
+          "text": null,
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "ratingOptionId": null,
+          "status": "COMPLETED"
+        }
+      ]
+    },
+    {
+      "id": "a09cf4dc-6cb4-552e-a77b-7e9f439d60a6",
+      "name": "Test lab",
+      "archived": true,
+      "creationOrder": 8,
+      "sortFieldId": "6b34d1be-e9c4-5eb5-8477-2afa93cdac58",
+      "descending": false,
+      "secondaryFieldId": "82a2d83e-b770-5c34-8593-2c752c1f6dc4",
+      "sortStatus": null,
+      "fields": [
+        {
+          "id": "6b34d1be-e9c4-5eb5-8477-2afa93cdac58",
+          "name": "Title",
+          "type": "TEXT",
+          "position": 0,
+          "sortable": true,
+          "primary": true,
+          "archived": false
+        },
+        {
+          "id": "82a2d83e-b770-5c34-8593-2c752c1f6dc4",
+          "name": "Old notes",
+          "type": "LONG_TEXT",
+          "position": 1,
+          "sortable": true,
+          "primary": false,
+          "archived": false
+        },
+        {
+          "id": "e9d913e9-5862-5221-a586-04c6bea3761d",
+          "name": "Rating",
+          "type": "RATING",
+          "position": 2,
+          "sortable": true,
+          "primary": false,
+          "archived": false
+        }
+      ],
+      "cards": [
+        {
+          "id": "060bdbde-6236-592b-bc2c-e30a8ed94f00"
+        },
+        {
+          "id": "07be61ba-f98b-587b-aefc-f04a02e45367"
+        },
+        {
+          "id": "3f5b97d0-0643-59e9-8b47-630adc58970a"
+        }
+      ],
+      "ratingOptions": [
+        {
+          "id": "017beaed-2902-5eee-b843-287c57f07345",
+          "fieldId": "e9d913e9-5862-5221-a586-04c6bea3761d",
+          "label": "A",
+          "position": 0
+        },
+        {
+          "id": "b9dec382-e03a-592d-a2a7-e2a15623e2c0",
+          "fieldId": "e9d913e9-5862-5221-a586-04c6bea3761d",
+          "label": "B",
+          "position": 1
+        }
+      ],
+      "values": [
+        {
+          "cardId": "060bdbde-6236-592b-bc2c-e30a8ed94f00",
+          "fieldId": "6b34d1be-e9c4-5eb5-8477-2afa93cdac58",
+          "text": "Archived card",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "ratingOptionId": null,
+          "status": null
+        },
+        {
+          "cardId": "060bdbde-6236-592b-bc2c-e30a8ed94f00",
+          "fieldId": "82a2d83e-b770-5c34-8593-2c752c1f6dc4",
+          "text": "This entire collection is archived.",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "ratingOptionId": null,
+          "status": null
+        },
+        {
+          "cardId": "060bdbde-6236-592b-bc2c-e30a8ed94f00",
+          "fieldId": "e9d913e9-5862-5221-a586-04c6bea3761d",
+          "text": null,
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "ratingOptionId": "017beaed-2902-5eee-b843-287c57f07345",
+          "status": null
+        },
+        {
+          "cardId": "07be61ba-f98b-587b-aefc-f04a02e45367",
+          "fieldId": "82a2d83e-b770-5c34-8593-2c752c1f6dc4",
+          "text": "Archived collection, missing primary.",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "ratingOptionId": null,
+          "status": null
+        },
+        {
+          "cardId": "3f5b97d0-0643-59e9-8b47-630adc58970a",
+          "fieldId": "6b34d1be-e9c4-5eb5-8477-2afa93cdac58",
+          "text": "Archived card",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "ratingOptionId": null,
+          "status": null
+        },
+        {
+          "cardId": "3f5b97d0-0643-59e9-8b47-630adc58970a",
+          "fieldId": "82a2d83e-b770-5c34-8593-2c752c1f6dc4",
+          "text": "Independent duplicate.",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "ratingOptionId": null,
+          "status": null
+        },
+        {
+          "cardId": "3f5b97d0-0643-59e9-8b47-630adc58970a",
+          "fieldId": "e9d913e9-5862-5221-a586-04c6bea3761d",
+          "text": null,
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "ratingOptionId": "b9dec382-e03a-592d-a2a7-e2a15623e2c0",
+          "status": null
+        }
+      ]
+    },
+    {
+      "id": "28e7a466-0fa3-5aa4-9e52-8b8765b87689",
+      "name": "Empty collection",
+      "archived": false,
+      "creationOrder": 9,
+      "sortFieldId": "0b57be46-b0cb-567d-8b4a-77e27d3d6ace",
+      "descending": false,
+      "secondaryFieldId": null,
+      "sortStatus": null,
+      "fields": [
+        {
+          "id": "0b57be46-b0cb-567d-8b4a-77e27d3d6ace",
+          "name": "Title",
+          "type": "TEXT",
+          "position": 0,
+          "sortable": true,
+          "primary": true,
+          "archived": false
+        }
+      ],
+      "cards": [],
+      "ratingOptions": [],
+      "values": []
+    }
+  ]
+}

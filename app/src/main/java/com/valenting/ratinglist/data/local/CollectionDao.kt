@@ -51,6 +51,8 @@ interface CollectionDao {
     @Upsert suspend fun upsertValue(value: FieldValueEntity)
     @Query("DELETE FROM field_values WHERE cardId = :cardId AND fieldId = :fieldId")
     suspend fun clearValue(cardId: String, fieldId: String)
+    @Query("SELECT EXISTS(SELECT 1 FROM field_values WHERE cardId = :cardId)")
+    suspend fun hasCardValues(cardId: String): Boolean
     @Query("DELETE FROM cards WHERE id = :id") suspend fun deleteCard(id: String)
     @Query("DELETE FROM fields WHERE id = :id") suspend fun deleteField(id: String)
     @Query("DELETE FROM collections WHERE id = :id") suspend fun deleteCollection(id: String)

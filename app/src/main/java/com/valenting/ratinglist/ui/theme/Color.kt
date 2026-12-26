@@ -23,6 +23,7 @@ data class RatingListColors(
     val onDestructive: Color,
     val archive: Color,
     val dialogAction: Color,
+    val addition: Color,
 )
 
 internal val LightRatingListColors = RatingListColors(
@@ -43,6 +44,7 @@ internal val LightRatingListColors = RatingListColors(
     onDestructive = Color(0xFFFFF0C2),
     archive = Color(0xFF1D5A9C),
     dialogAction = Color(0xFF3D2B13),
+    addition = Color(0xFF285B29),
 )
 
 internal val DarkRatingListColors = RatingListColors(
@@ -63,4 +65,5 @@ internal val DarkRatingListColors = RatingListColors(
     onDestructive = Color(0xFF382700),
     archive = Color(0xFF8FCBFF),
     dialogAction = Color(0xFFFFCB05),
+    addition = Color(0xFFA9E6A3),
 )

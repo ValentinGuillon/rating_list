@@ -455,12 +455,11 @@ class CollectionRepositoryTest {
     }
 
     @Test fun allSortsIncludeEmptyValuesLast() = runBlocking {
-        val id = repo.createCollection("Sort", listOf(name, FieldDraft("Other", FieldType.TEXT)))
+        val id = repo.createCollection("Sort", listOf(name, FieldDraft("Other", FieldType.TEXT), FieldDraft("Note", FieldType.TEXT)))
         val fields = repo.snapshot(id)!!.fields
         val a = repo.createNamedCard(id, "Alpha", mapOf(fields[1].id to FieldValue.Text("X")))
         val z = repo.createNamedCard(id, "Zulu")
-        // Empty cards are now valid through the public repository API.
-        val empty = repo.createCard(id)
+        val empty = repo.createCard(id, mapOf(fields[2].id to FieldValue.Text("Missing primary and sort value")))
         val snapshot = repo.snapshot(id)!!
         assertEquals(listOf(a, z, empty), snapshot.browseCards("", fields[0], false).map { it.id })
         assertEquals(listOf(z, a, empty), snapshot.browseCards("", fields[0], true).map { it.id })
@@ -470,7 +469,7 @@ class CollectionRepositoryTest {
         assertEquals(2, snapshot.sortValueCount(fields[0]))
     }
 
-    @Test fun everySelectableTypeCanStoreAndClearPrimaryValuesAndCreateCompletelyEmptyCards() = runBlocking {
+    @Test fun everySelectableTypeCanStoreAndClearPrimaryValuesWithoutEmptyCards() = runBlocking {
         for (type in FieldType.selectable) {
             val id = repo.createCollection(type.name, listOf(FieldDraft("Primary", type, isPrimary = true),
                 FieldDraft("Other", FieldType.TEXT)))
@@ -488,12 +487,14 @@ class CollectionRepositoryTest {
                 else -> error("Unexpected selectable type")
             }
             assertEquals(type.defaultSortDescending(), start.collection.descending)
-            val empty = repo.createCard(id)
+            assertTrue(runCatching { repo.createCard(id) }.isFailure)
+            val empty = repo.createCard(id, mapOf(other.id to FieldValue.Text("Missing primary")))
             val filled = repo.createCard(id, mapOf(primary.id to value, other.id to FieldValue.Text("retained")))
             val duplicate = repo.createCard(id, mapOf(primary.id to value))
             val snapshot = repo.snapshot(id)!!
             assertEquals(3, snapshot.cards.size)
-            assertTrue(snapshot.cardDraft(empty).values.all { it.isEmpty() })
+            assertEquals("", snapshot.primaryRaw(empty))
+            assertEquals("Missing primary", snapshot.cardDraft(empty)[other.id])
             assertEquals(primaryEqualityKey(value), primaryEqualityKey(CardValueDraft.parse(type, snapshot.primaryRaw(filled))))
             assertEquals(1, snapshot.primaryDuplicateCount(filled, value))
             assertEquals(0, snapshot.primaryDuplicateCount(empty, null))
@@ -522,7 +523,7 @@ class CollectionRepositoryTest {
         val number = start.fields[1]; val rating = start.fields[2]; val notes = start.fields[3]
         val card = repo.createCard(id, mapOf(old.id to FieldValue.Text("Film"), number.id to FieldValue.Number(BigDecimal.TEN),
             rating.id to FieldValue.Rating(start.ratingOptions.first().id), notes.id to FieldValue.Text("Line 1\nLine 2")))
-        repo.createCard(id)
+        repo.createCard(id, mapOf(notes.id to FieldValue.Text("Only archived content")))
         repo.setFieldArchived(id, notes.id, true)
         repo.updateSorting(id, old.id, true) // Text Reverse must become Number Reverse.
         val before = repo.snapshot(id)!!
@@ -581,6 +582,63 @@ class CollectionRepositoryTest {
         assertEquals(status.id, saved.sortField().id)
         assertTrue(saved.collection.descending)
         assertEquals(ItemStatus.COMPLETED, saved.statusFilter())
+    }
+
+
+    @Test fun createRejectsEmptyValuesAndClearingLastValueDeletesCardAtomically() = runBlocking {
+        val id = repo.createCollection("Nonempty", listOf(name, FieldDraft("Number", FieldType.NUMBER), FieldDraft("Date", FieldType.DATE)))
+        val s = repo.snapshot(id)!!
+        val p = s.primaryField().id
+        val n = s.fields[1].id
+        val d = s.fields[2].id
+        for (values in listOf(emptyMap(), mapOf(p to null), mapOf(p to FieldValue.Text("  ")), mapOf(d to FieldValue.Dates(emptyList())))) {
+            assertTrue(runCatching { repo.createCard(id, values) }.isFailure)
+            assertEquals(s, repo.snapshot(id))
+        }
+        val card = repo.createCard(id, mapOf(n to FieldValue.Number(BigDecimal.ZERO)))
+        assertTrue(repo.updateCard(card, mapOf(p to FieldValue.Text("Film"))))
+        assertTrue(repo.updateCard(card, mapOf(p to null)))
+        assertFalse(repo.updateCard(card, mapOf(n to null)))
+        assertTrue(repo.snapshot(id)!!.cards.isEmpty())
+        assertTrue(repo.snapshot(id)!!.values.isEmpty())
+    }
+
+    @Test fun clearingActiveValuesKeepsArchivedOnlyCardsUntilExplicitDeletion() = runBlocking {
+        val id = repo.createCollection("Archive", listOf(name, FieldDraft("Hidden", FieldType.LONG_TEXT)))
+        val s = repo.snapshot(id)!!
+        val p = s.primaryField().id
+        val h = s.fields.last().id
+        val card = repo.createCard(id, mapOf(p to FieldValue.Text("Visible"), h to FieldValue.Text("Hidden value")))
+        repo.setFieldArchived(id, h, true)
+        assertTrue(repo.updateCard(card, mapOf(p to null)))
+        val kept = repo.snapshot(id)!!
+        assertEquals(listOf(card), kept.cards.map { it.id })
+        assertEquals("Hidden value", kept.values.single().textValue)
+        assertTrue(kept.cardDraft(card).values.all { it.isEmpty() })
+        repo.deleteCard(card)
+        assertTrue(repo.snapshot(id)!!.cards.isEmpty())
+        assertTrue(repo.snapshot(id)!!.values.isEmpty())
+    }
+
+    @Test fun deletingLastValuedFieldsDeletesOnlyCardsListedBySummary() = runBlocking {
+        val id = repo.createCollection("Removal", listOf(name, FieldDraft("One", FieldType.TEXT), FieldDraft("Two", FieldType.TEXT)))
+        val start = repo.snapshot(id)!!
+        val p = start.primaryField().id; val a = start.fields[1].id; val b = start.fields[2].id
+        val onlyA = repo.createCard(id, mapOf(a to FieldValue.Text("A")))
+        val both = repo.createCard(id, mapOf(a to FieldValue.Text("A"), b to FieldValue.Text("B")))
+        val protected = repo.createCard(id, mapOf(p to FieldValue.Text("Keep"), a to FieldValue.Text("A")))
+        val onlyB = repo.createCard(id, mapOf(b to FieldValue.Text("B")))
+        repo.setFieldArchived(id, b, true)
+        val s = repo.snapshot(id)!!
+        val rules = s.templateEditRules()
+        val initial = rules.initial(s.collection.name, null)
+        val draft = rules.remove(initial, a, FieldRemoval.DELETE)
+        assertEquals(setOf(onlyA), rules.cardsEmptiedByDeletion(draft))
+        repo.updateTemplate(s, draft)
+        assertEquals(setOf(both, protected, onlyB), repo.snapshot(id)!!.cards.map { it.id }.toSet())
+        repo.deleteField(id, b)
+        assertEquals(listOf(protected), repo.snapshot(id)!!.cards.map { it.id })
+        assertEquals("Keep", repo.snapshot(id)!!.values.single().textValue)
     }
 
 }

@@ -1,11 +1,29 @@
 # Changelog
 
+## Field-system redesign 4 — template modification summary
+
+- R8: separate permanent deletions of previously archived fields into a compact full-width red section above the active comparison, with individual usage counts, a shared loss warning and a divider. Ordinary archive/restore transitions remain inline.
+
+- R7: remove the redundant Archive changes section. Archive and restore transitions remain in the main comparison; permanently deleted previously archived fields appear once as unnumbered red Before rows, preserving usage and deletion warnings.
+- R6: preserve both actual comparison orders; split deliberately moved fields into separate blue old/new rows with blank counterparts and counterpart-position details. Align remaining fields by stable ID without guessing ambiguous movement attribution.
+- R5: pair the same field by stable ID in both comparison columns. Leave missing counterparts blank and preserve actual position numbers; keep duplicate names independent.
+- R4: replace grouped net-change entries and the separate order table with one aligned Before/After comparison of the complete active template. Inline role, Sortable and rating changes; show affected archive records and retain explicit deletion warnings. Stable-ID highlighting leaves merely displaced fields neutral.
+
+- R3: display retained-field order before and after in aligned, equal-width columns; wrap long labels and keep deliberate-move highlighting.
+
+- R2: forbid fully empty cards, confirm deletion when clearing the last value, preserve archive-only cards by explicit choice, report cards emptied by permanent field deletion, and highlight only attributable net field moves. Refresh the synthetic fixture without empty cards.
+
+- Show a scrollable net-change summary in the existing final template confirmation: green additions, red archives/deletions and blue modifications/restorations, with explicit localized labels and affected-card counts. Compare stable IDs and saved labels, not editor action history.
+- Include collection/field renames, Primary/Secondary, sortable changes, retained-field order and unused Rating-scale additions, deletions, renames and reordering. Preserve duplicate warnings and explicit archive recovery. Unchanged/reverted drafts close without writing.
+- Add synthetic manual test profile (9 collections, 51 cards), reproducible generator, current-format import/round-trip instrumentation and domain/UI regressions. No production seed data, schema or backup-format changes.
+- Treat the project as unreleased development: historical database/backup compatibility is no longer required for future redesigns. Existing migration code is unchanged in this increment.
+
 ## Field-system redesign 3 — interchangeable Primary fields
 
 - Add the Primary selector above Secondary; select any current field type, move it first, lock sorting and clear Secondary when promoting it. Previous Primary fields retain their data and become ordinary editable fields.
 - Allow empty Primary and completely empty cards. Store all card values uniformly, preserve stable IDs and use typed duplicate detection, localized visible-value search and typed default sorting.
 - Migrate Room 7 to 8, including archived collections, and write portable profile v6 while reading v1–v5. Rebuild dependent tables without disabling foreign keys or using destructive fallback.
-- Add domain, repository, migration, backup and Compose regressions. Local standalone domain and SQLite migration checks passed; Android compile, generated schema 8 and instrumentation remain pending device verification.
+- Add domain, repository, migration, backup and Compose regressions. Local standalone domain and SQLite migration checks passed; Redesign 3 was subsequently accepted by the user after device testing and merged in PR #4.
 
 ## Field-system redesign — duplicate names and archive recovery
 
