@@ -19,9 +19,9 @@ All field values, including Primary, live in `field_values`. Exactly one active 
 | Type | Stored representation |
 |---|---|
 | Text / Notepad | `textValue`; single-line for Text |
-| Number | `numberValue`, canonical exact decimal string |
-| Date(s) | `textValue`, canonical distinct date list such as `2001,2004-04,2010-02-28` |
-| Period(s) | `textValue`, canonical distinct period list such as `2001:2004,2024-02-29:2025-03` |
+| Number(s) | `numberValue`, ordered comma-separated canonical exact decimal or integer fraction tokens, e.g. `3,-2.5,0,2/4,1/3` |
+| Date(s) | `textValue`, ordered canonical date list such as `2010-02-28,2001,2010-02-28` |
+| Period(s) | `textValue`, ordered canonical period list such as `2024-02-29:2025-03,2001:2004,2024-02-29:2025-03` |
 | Choice | `choiceOptionId`, one option UUID from the same field |
 | Tags | `textValue`, ordered canonical single-line labels separated by newline, preserving punctuation and Unicode |
 
@@ -31,9 +31,11 @@ The historical integer year columns remain present but are null for all current 
 
 Room enforces unique IDs, option label uniqueness and referential integrity; `CollectionRepository` validates active Primary, current field types, typed payloads, sort/secondary/filter references and nonempty cards. Template updates use a frozen snapshot and reject stale edits. All changes execute atomically. Archiving preserves data; permanent deletion cascades. Existing choice options keep their IDs through renaming and reordering, even if used. Temporary unique label keys permit swaps. Removing an option clears only its associated values before deletion; a card whose last stored value disappears is deleted in the same transaction. The confirmation summary and repository use the same predicted set of emptied cards. Archived values count toward survival. A selected option filter is retained only while its field and option remain valid. Field sorting fallback preserves Default/Reverse mode. New options get stable UUIDs. A Tags value preserves insertion/reorder order, trims and NFC-normalizes labels, rejects blank or identical canonical labels, and preserves case-sensitive identity. Suggestions are derived from values, not separate records. When the last usage of a tag disappears, that key is pruned from the saved filter within the same transaction, preserving Any/All mode if any keys remain. An empty tag list is absence. Archived values retain their labels and count toward card survival. No personal data is seeded.
 
-## Portable profile format 8
+Number(s), Date(s) and Period(s) preserve list order and multiplicity. Canonical encoding validates every member, not the list's order. Empty editor rows never reach storage; absent fields have no value row. Number draft rows use newlines, so a decimal comma is not mistaken for a list separator. Existing canonical scalar numbers are valid one-member lists; schema 10 remains unchanged. Primary duplicate comparison uses a normalized multiset for these three types, including repeated counts but not order; editing equality retains order. Fractions use signed integer numerators and positive nonzero integer denominators. Unreduced numerator/denominator pairs retain their display representation, while duplicate keys and sorting use exact rational arithmetic; sign and leading-zero normalization do not simplify a fraction.
 
-UTF-8 JSON, maximum 32 MiB. Root: `format` = `rating-list-profile`, `version` = 8, `preferences` = `{ "language": "en" | "fr", "darkTheme": true | false | null }`, `collections` = array. Collection keys: `id`, `name`, `archived`, `creationOrder`, `sortFieldId`, `descending`, `secondaryFieldId`, `sortChoiceId`, `sortTagKeys`, `fields`, `cards`, `choiceOptions`, `values`.
+## Portable profile format 10
+
+UTF-8 JSON, maximum 32 MiB. Root: `format` = `rating-list-profile`, `version` = 10, `preferences` = `{ "language": "en" | "fr", "darkTheme": true | false | null }`, `collections` = array. Collection keys: `id`, `name`, `archived`, `creationOrder`, `sortFieldId`, `descending`, `secondaryFieldId`, `sortChoiceId`, `sortTagKeys`, `fields`, `cards`, `choiceOptions`, `values`.
 
 - Fields: `id`, `name`, `type`, `position`, `sortable`, `primary`, `archived`.
 - Cards: `id`.

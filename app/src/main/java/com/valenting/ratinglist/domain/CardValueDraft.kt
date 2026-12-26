@@ -1,7 +1,5 @@
 package com.valenting.ratinglist.domain
 
-import java.math.BigDecimal
-
 /** Raw editable strings can hold incomplete input. Only parsed values reach Room. */
 object CardValueDraft {
     fun parse(type: FieldType, raw: String): FieldValue? {
@@ -9,11 +7,8 @@ object CardValueDraft {
         return when (type) {
             FieldType.TEXT -> FieldValue.Text(raw.also { require('\n' !in it && '\r' !in it) })
             FieldType.LONG_TEXT -> FieldValue.Text(raw)
-            FieldType.NUMBER -> {
-                val number = raw.trim().replace(',', '.')
-                require(number.matches(Regex("[+-]?(?:[0-9]+(?:\\.[0-9]*)?|\\.[0-9]+)")))
-                FieldValue.Number(BigDecimal(CollectionRules.number(BigDecimal(number))))
-            }
+            FieldType.NUMBER -> MultipleEntryDraft.filledRows(type, raw).map(NumberValues::parseEntry)
+                .takeIf { it.isNotEmpty() }?.let { FieldValue.Numbers(it) }
             FieldType.YEAR -> FieldValue.Year(CollectionRules.year(raw.toInt()))
             FieldType.MONTH_YEAR -> {
                 require(raw.matches(Regex("[0-9]{4}-[0-9]{2}")))
@@ -23,8 +18,10 @@ object CardValueDraft {
                 FieldValue.MonthYear(year, month)
             }
             FieldType.YEARS -> FieldValue.Years(CollectionRules.decodeYears(raw))
-            FieldType.DATE, FieldType.DATES -> FieldValue.Dates(PartialDate.decodeList(raw))
-            FieldType.PERIOD, FieldType.PERIODS -> FieldValue.Periods(PartialPeriod.decodeList(raw))
+            FieldType.DATE, FieldType.DATES -> MultipleEntryDraft.filledRows(type, raw).map(PartialDate::decode)
+                .takeIf { it.isNotEmpty() }?.let { FieldValue.Dates(it) }
+            FieldType.PERIOD, FieldType.PERIODS -> MultipleEntryDraft.filledRows(type, raw).map(PartialPeriod::decode)
+                .takeIf { it.isNotEmpty() }?.let { FieldValue.Periods(it) }
             FieldType.YEAR_PERIOD -> {
                 val parts = raw.split(':')
                 require(parts.size == 2)
@@ -63,12 +60,12 @@ fun primaryEqualityKey(value: FieldValue?): Any? = when (value) {
     is FieldValue.Text -> value.value.trim().takeIf { it.isNotBlank() }?.let {
         java.text.Normalizer.normalize(it.lowercase(java.util.Locale.ROOT), java.text.Normalizer.Form.NFC)
     }
-    is FieldValue.Number -> value.value.stripTrailingZeros()
+    is FieldValue.Numbers -> value.values.sorted().map { it.mathematicalKey() }.takeIf { it.isNotEmpty() }
     is FieldValue.Years -> value.values.distinct().sorted().takeIf { it.isNotEmpty() }?.let { FieldValue.Years(it) }
     is FieldValue.Date -> FieldValue.Dates(listOf(value.value))
-    is FieldValue.Dates -> value.values.distinct().sorted().takeIf { it.isNotEmpty() }?.let { FieldValue.Dates(it) }
+    is FieldValue.Dates -> value.values.sorted().takeIf { it.isNotEmpty() }?.let { FieldValue.Dates(it) }
     is FieldValue.Period -> FieldValue.Periods(listOf(value.value))
-    is FieldValue.Periods -> value.values.distinct().sorted().takeIf { it.isNotEmpty() }?.let { FieldValue.Periods(it) }
+    is FieldValue.Periods -> value.values.sorted().takeIf { it.isNotEmpty() }?.let { FieldValue.Periods(it) }
     is FieldValue.Tags -> value.values.map(TagValues::key).toSet().takeIf { it.isNotEmpty() }
     else -> value
 }

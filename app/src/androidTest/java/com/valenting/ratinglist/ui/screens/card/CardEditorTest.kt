@@ -13,6 +13,12 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.valenting.ratinglist.data.local.*
 import com.valenting.ratinglist.data.preferences.AppLanguage
 import com.valenting.ratinglist.domain.FieldValue
+import com.valenting.ratinglist.domain.FieldType
+import com.valenting.ratinglist.domain.CardValueDraft
+import com.valenting.ratinglist.domain.ExactNumber
+import java.math.BigDecimal
+import java.math.BigInteger
+import java.time.Year
 import com.valenting.ratinglist.ui.localization.RatingListLanguage
 import com.valenting.ratinglist.ui.theme.RatingListTheme
 import org.junit.Assert.*
@@ -240,9 +246,11 @@ class CardEditorTest {
     @Test fun multiDateAndPeriodValuesUseOneLinePerEntryInCardView() {
         val dates = FieldEntity("dates", "films", "Releases", "releases", "DATE", 2, true)
         val periods = FieldEntity("periods", "films", "Runs", "runs", "PERIOD", 3, true)
-        val data = snapshot.copy(fields = snapshot.fields + listOf(dates, periods), values = snapshot.values + listOf(
-            FieldValueEntity("existing", dates.id, "films", textValue = "2001,2024-04-05"),
-            FieldValueEntity("existing", periods.id, "films", textValue = "2001:2004,2024-02-29:2025-03")))
+        val numbers = FieldEntity("numbers", "films", "Numbers", "numbers", "NUMBER", 4, true)
+        val data = snapshot.copy(fields = snapshot.fields + listOf(dates, periods, numbers), values = snapshot.values + listOf(
+            FieldValueEntity("existing", dates.id, "films", textValue = "2024-04-05,2001,2024-04-05"),
+            FieldValueEntity("existing", periods.id, "films", textValue = "2024-02-29:2025-03,2001:2004,2024-02-29:2025-03"),
+            FieldValueEntity("existing", numbers.id, "films", numberValue = "3,-2.5,3")))
         compose.setContent {
             RatingListTheme(darkTheme = false) {
                 RatingListLanguage(AppLanguage.ENGLISH) {
@@ -251,9 +259,11 @@ class CardEditorTest {
             }
         }
         compose.onNodeWithTag("cardViewFields").performScrollToNode(hasTestTag("cardViewField-dates"))
-        compose.onNodeWithText("2001\nApril 5, 2024").assertExists()
+        compose.onNodeWithText("April 5, 2024\n2001\nApril 5, 2024").assertExists()
         compose.onNodeWithTag("cardViewFields").performScrollToNode(hasTestTag("cardViewField-periods"))
-        compose.onNodeWithText("2001 – 2004\nFebruary 29, 2024 – March 2025").assertExists()
+        compose.onNodeWithText("February 29, 2024 – March 2025\n2001 – 2004\nFebruary 29, 2024 – March 2025").assertExists()
+        compose.onNodeWithTag("cardViewFields").performScrollToNode(hasTestTag("cardViewField-numbers"))
+        compose.onNodeWithText("3\n-2.5\n3").assertExists()
     }
 
     @Test fun frenchMonthYearStartsWithCapitalLetter() {
@@ -276,6 +286,7 @@ class CardEditorTest {
         compose.onNodeWithTag("confirmCard").assertIsNotEnabled()
         title.performTextInput("   ")
         compose.onNodeWithTag("confirmCard").assertIsNotEnabled()
+        compose.onNodeWithText("Fill at least one field to create a card.").assertDoesNotExist()
         compose.onNodeWithText("-", substring = false).clickWhenStable()
         compose.onNodeWithText("A", substring = false).clickWhenStable()
         compose.onNodeWithTag("confirmCard").assertIsEnabled().clickWhenStable()
@@ -414,4 +425,141 @@ class CardEditorTest {
         compose.runOnIdle { assertEquals(1, deletes); assertEquals(0, saves) }
     }
 
+    private fun entryFixture(type: String, stored: String? = null): CollectionSnapshot {
+        val value = stored?.let {
+            if (type == "NUMBER") FieldValueEntity("existing", "entries", "films", numberValue = it)
+            else FieldValueEntity("existing", "entries", "films", textValue = it)
+        }
+        return CollectionSnapshot(CollectionEntity("films", "Films", "films", sortFieldId = "entries"),
+            listOf(FieldEntity("entries", "films", "Entries", "entries", type, 0, true, true)),
+            if (value == null) emptyList() else listOf(CardEntity("existing", "films")), listOfNotNull(value), emptyList())
+    }
+
+    @Test fun numberEntriesInsertBelowAndDiscardBlankRowsWhileKeepingDuplicates() {
+        open(data = entryFixture("NUMBER"))
+        val first = compose.onNodeWithTag("cardInput-entries")
+        compose.onNodeWithTag("entryAdd-entries-0").assertIsNotEnabled()
+        compose.onNodeWithTag("confirmCard").assertIsNotEnabled()
+        first.assertIsFocused().performTextInput("7.25")
+        compose.onNodeWithTag("entryAdd-entries-0").performScrollTo().assertIsEnabled().clickWhenStable()
+        first.assertEditedTitle("7.25")
+        val second = compose.onNodeWithTag("cardInput-entries-1")
+        second.assertEditedTitle("")
+        second.performScrollTo().clickWhenStable().performTextInput("7.25")
+        second.assertEditedTitle("7.25")
+        compose.onNodeWithTag("entryAdd-entries-0").performScrollTo().clickWhenStable()
+        first.assertEditedTitle("7.25")
+        compose.onNodeWithTag("cardInput-entries-1").assertEditedTitle("")
+        compose.onNodeWithTag("cardInput-entries-2").assertEditedTitle("7.25")
+        compose.onNodeWithTag("confirmCard").assertIsEnabled().clickWhenStable()
+        compose.runOnIdle {
+            assertEquals(1, saves)
+            assertEquals(mapOf("entries" to FieldValue.Numbers(listOf(ExactNumber.decimal(BigDecimal("7.25")), ExactNumber.decimal(BigDecimal("7.25"))))), savedValues)
+        }
+    }
+
+    @Test fun numberEditorAcceptsFractionsAndPreservesUnreducedDisplay() {
+        open("existing", entryFixture("NUMBER", "2/4,1/3"))
+        val first = compose.onNodeWithTag("cardInput-entries")
+        first.assertEditedTitle("2/4")
+        first.clickWhenStable().performTextReplacement("1/0")
+        compose.onNodeWithTag("confirmCard").clickWhenStable()
+        compose.onNodeWithText("Enter a valid number or fraction (e.g. 1/3).").assertExists()
+        compose.runOnIdle { assertEquals(0, saves) }
+        first.performScrollTo().clickWhenStable().performTextReplacement("3/6")
+        first.assertEditedTitle("3/6")
+        compose.onNodeWithTag("confirmCard").assertIsEnabled().clickWhenStable()
+        compose.onNodeWithTag("confirmCardChanges").clickWhenStable()
+        compose.runOnIdle {
+            assertEquals(1, saves)
+            assertEquals(mapOf("entries" to FieldValue.Numbers(listOf(ExactNumber.fraction(BigInteger.valueOf(3), BigInteger.valueOf(6)), ExactNumber.fraction(BigInteger.ONE, BigInteger.valueOf(3))))), savedValues)
+        }
+    }
+
+    @Test fun numberEntryControlsUseTwoRowsWithInputAndArrowsAboveAddAndRemove() {
+        open("existing", entryFixture("NUMBER", "3"))
+        val input = compose.onNodeWithTag("cardInput-entries").getBoundsInRoot()
+        val up = compose.onNodeWithTag("entryUp-entries-0").getBoundsInRoot()
+        val down = compose.onNodeWithTag("entryDown-entries-0").getBoundsInRoot()
+        val add = compose.onNodeWithTag("entryAdd-entries-0").getBoundsInRoot()
+        val remove = compose.onNodeWithTag("entryRemove-entries-0").getBoundsInRoot()
+        assertTrue(input.right <= up.left && up.right <= down.left)
+        assertTrue(input.top < up.bottom && up.top < input.bottom)
+        assertTrue(up.top == down.top && up.bottom == down.bottom)
+        assertTrue(add.top >= maxOf(input.bottom, up.bottom, down.bottom))
+        assertTrue(add.right <= remove.left && add.top < remove.bottom && remove.top < add.bottom)
+        assertTrue(remove.right == down.right)
+        compose.onNodeWithTag("entryUp-entries-0").assertIsNotEnabled()
+        compose.onNodeWithTag("entryDown-entries-0").assertIsNotEnabled()
+        compose.onNodeWithTag("entryAdd-entries-0").assertIsEnabled()
+    }
+
+    @Test fun numberEntryRemovalIsConfirmedAndRemovesOnlyTheSelectedOccurrence() {
+        open("existing", entryFixture("NUMBER", "3,-2.5,3"))
+        compose.onNodeWithTag("entryRemove-entries-0").performScrollTo().clickWhenStable()
+        compose.onNodeWithTag("cancelRemoveEntry").clickWhenStable()
+        compose.onNodeWithTag("cardInput-entries").assertEditedTitle("3")
+        compose.onNodeWithTag("entryRemove-entries-0").clickWhenStable()
+        compose.onNodeWithTag("confirmRemoveEntry").clickWhenStable()
+        compose.onNodeWithTag("cardInput-entries").assertEditedTitle("-2.5")
+        compose.onNodeWithTag("entryUp-entries-1").performScrollTo().clickWhenStable()
+        compose.onNodeWithTag("cardInput-entries").assertEditedTitle("3")
+        compose.onNodeWithTag("confirmCard").clickWhenStable()
+        compose.onNodeWithTag("confirmCardChanges").clickWhenStable()
+        compose.runOnIdle {
+            assertEquals(1, saves)
+            assertEquals(mapOf("entries" to FieldValue.Numbers(listOf(ExactNumber.decimal(BigDecimal("3")), ExactNumber.decimal(BigDecimal("-2.5"))))), savedValues)
+        }
+    }
+
+    @Test fun dateEditorAllowsRepeatedDateAndKeepsEntryOrder() {
+        val year = Year.now().value
+        open("existing", entryFixture("DATE", "$year,1999"))
+        compose.onNodeWithTag("entryAdd-entries-0").performScrollTo().clickWhenStable()
+        compose.onNodeWithTag("entrySelect-entries-1").performScrollTo().clickWhenStable()
+        compose.onNodeWithTag("yearChoice-$year").clickWhenStable()
+        compose.onNodeWithTag("valueChoice-none").clickWhenStable()
+        compose.onNodeWithTag("confirmCard").clickWhenStable()
+        compose.onNodeWithTag("confirmCardChanges").clickWhenStable()
+        compose.runOnIdle {
+            assertEquals(1, saves)
+            assertEquals(CardValueDraft.parse(FieldType.DATE, "$year,$year,1999"), savedValues["entries"])
+        }
+    }
+
+    @Test fun periodSelectionCancellationDoesNotStorePartialRangeAndRepeatedRangesAreAllowed() {
+        val year = Year.now().value
+        open("existing", entryFixture("PERIOD", "$year:$year"))
+        compose.onNodeWithTag("entryAdd-entries-0").clickWhenStable()
+        compose.onNodeWithTag("entrySelect-entries-1").performScrollTo().clickWhenStable()
+        compose.onNodeWithTag("yearChoice-$year").clickWhenStable()
+        compose.onNodeWithTag("valueChoice-none").clickWhenStable()
+        compose.onNodeWithTag("cancelYearSelector").clickWhenStable()
+        compose.onNodeWithTag("entrySelect-entries-1").assertTextContains("Select")
+        compose.onNodeWithTag("entrySelect-entries-1").performScrollTo().clickWhenStable()
+        repeat(2) {
+            compose.onNodeWithTag("yearChoice-$year").clickWhenStable()
+            compose.onNodeWithTag("valueChoice-none").clickWhenStable()
+        }
+        compose.onNodeWithTag("confirmCard").clickWhenStable()
+        compose.onNodeWithTag("confirmCardChanges").clickWhenStable()
+        compose.runOnIdle {
+            assertEquals(1, saves)
+            assertEquals(CardValueDraft.parse(FieldType.PERIOD, "$year:$year,$year:$year"), savedValues["entries"])
+        }
+    }
+    @Test fun removingLastNumberLeavesOneEmptyEntryAndRequestsCardDeletion() {
+        open("existing", entryFixture("NUMBER", "3"))
+        compose.onNodeWithTag("entryRemove-entries-0").clickWhenStable()
+        compose.onNodeWithTag("confirmRemoveEntry").clickWhenStable()
+        compose.onNodeWithTag("cardInput-entries").assertEditedTitle("")
+        compose.onNodeWithTag("cardInput-entries-1").assertDoesNotExist()
+        compose.onNodeWithTag("entryAdd-entries-0").assertIsNotEnabled()
+        compose.onNodeWithTag("confirmCard").clickWhenStable()
+        compose.onNodeWithTag("cancelEmptyCard").clickWhenStable()
+        compose.onNodeWithTag("cardInput-entries").assertEditedTitle("")
+        compose.onNodeWithTag("confirmCard").clickWhenStable()
+        compose.onNodeWithTag("deleteEmptiedCard").clickWhenStable()
+        compose.runOnIdle { assertEquals(1, deletes); assertEquals(0, saves) }
+    }
 }

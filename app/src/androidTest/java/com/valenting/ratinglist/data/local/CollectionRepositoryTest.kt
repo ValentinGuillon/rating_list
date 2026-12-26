@@ -58,20 +58,20 @@ class CollectionRepositoryTest {
         val rating = snapshot.fields.single { it.type == "CHOICE" }
         val number = snapshot.fields.single { it.type == "NUMBER" }
         val option = snapshot.choiceOptions.first()
-        val card = repo.createNamedCard(id, "Title", mapOf(rating.id to FieldValue.Choice(option.id), number.id to FieldValue.Number(BigDecimal("12.5"))))
+        val card = repo.createNamedCard(id, "Title", mapOf(rating.id to FieldValue.Choice(option.id), number.id to FieldValue.Numbers(BigDecimal("12.5"))))
         repo.updateCollectionSettings(id, rating.id, true, rating.id)
         repo.setFieldArchived(id, rating.id, true)
         val archived = repo.snapshot(id)!!
         assertEquals(primary.id, archived.collection.sortFieldId)
         assertNull(archived.collection.secondaryFieldId)
         assertEquals(3, archived.values.size)
-        repo.updateNamedCard(card, "New title", mapOf(number.id to FieldValue.Number(BigDecimal("13"))))
+        repo.updateNamedCard(card, "New title", mapOf(number.id to FieldValue.Numbers(BigDecimal("13"))))
         repo.setFieldArchived(id, rating.id, false)
         assertEquals(option.id, repo.snapshot(id)!!.values.single { it.fieldId == rating.id }.choiceOptionId)
         repo.setFieldArchived(id, rating.id, true)
         repo.deleteCard(card)
         assertTrue(repo.snapshot(id)!!.values.isEmpty())
-        val card2 = repo.createNamedCard(id, "Second", mapOf(number.id to FieldValue.Number(BigDecimal.ONE)))
+        val card2 = repo.createNamedCard(id, "Second", mapOf(number.id to FieldValue.Numbers(BigDecimal.ONE)))
         repo.setFieldArchived(id, rating.id, false)
         repo.updateNamedCard(card2, "Second", mapOf(rating.id to FieldValue.Choice(option.id)))
         repo.deleteField(id, rating.id)
@@ -154,7 +154,7 @@ class CollectionRepositoryTest {
         val number = created.fields[1]
         val rating = created.fields[2]
         val option = created.choiceOptions.first()
-        val cardId = repo.createNamedCard(id, "Title", mapOf(number.id to FieldValue.Number(BigDecimal("12.5")), rating.id to FieldValue.Choice(option.id)))
+        val cardId = repo.createNamedCard(id, "Title", mapOf(number.id to FieldValue.Numbers(BigDecimal("12.5")), rating.id to FieldValue.Choice(option.id)))
         repo.updateCollectionSettings(id, rating.id, true, rating.id)
         val before = repo.snapshot(id)!!
         val rules = before.templateEditRules()
@@ -333,8 +333,8 @@ class CollectionRepositoryTest {
         val card = repo.createNamedCard(id, "Franchise", mapOf(years.id to FieldValue.Dates(listOf(2010, 2001, 2004, 2001).map { PartialDate(it) })))
         val saved = repo.snapshot(id)!!
         val value = saved.values.single { it.fieldId == years.id }
-        assertEquals("2001,2004,2010", value.textValue)
-        assertEquals(listOf(2001, 2004, 2010), PartialDate.decodeList(value.textValue!!).map { it.year })
+        assertEquals("2010,2001,2004,2001", value.textValue)
+        assertEquals(listOf(2010, 2001, 2004, 2001), PartialDate.decodeList(value.textValue!!).map { it.year })
         try { repo.updateNamedCard(card, "Invalid", mapOf(years.id to FieldValue.Dates(listOf(0).map { PartialDate(it) }))); fail("Invalid year accepted") }
         catch (_: IllegalArgumentException) { }
         assertEquals(saved, repo.snapshot(id))
@@ -503,7 +503,7 @@ class CollectionRepositoryTest {
             val value = when (type) {
                 FieldType.TEXT -> FieldValue.Text("Été")
                 FieldType.LONG_TEXT -> FieldValue.Text("Line one\nLine two")
-                FieldType.NUMBER -> FieldValue.Number(BigDecimal("12345678901234567890.25"))
+                FieldType.NUMBER -> FieldValue.Numbers(BigDecimal("12345678901234567890.25"))
                 FieldType.DATE -> FieldValue.Dates(PartialDate.decodeList("2001,2024-02-29"))
                 FieldType.PERIOD -> FieldValue.Periods(PartialPeriod.decodeList("2001:2004,2024-02-29:2025-03"))
                 FieldType.CHOICE -> FieldValue.Choice(start.choiceOptions.first().id)
@@ -545,7 +545,7 @@ class CollectionRepositoryTest {
         val start = repo.snapshot(id)!!
         val old = start.primaryField()
         val number = start.fields[1]; val rating = start.fields[2]; val notes = start.fields[3]
-        val card = repo.createCard(id, mapOf(old.id to FieldValue.Text("Film"), number.id to FieldValue.Number(BigDecimal.TEN),
+        val card = repo.createCard(id, mapOf(old.id to FieldValue.Text("Film"), number.id to FieldValue.Numbers(BigDecimal.TEN),
             rating.id to FieldValue.Choice(start.choiceOptions.first().id), notes.id to FieldValue.Text("Line 1\nLine 2")))
         repo.createCard(id, mapOf(notes.id to FieldValue.Text("Only archived content")))
         repo.setFieldArchived(id, notes.id, true)
@@ -620,7 +620,7 @@ class CollectionRepositoryTest {
             assertTrue(runCatching { repo.createCard(id, values) }.isFailure)
             assertEquals(s, repo.snapshot(id))
         }
-        val card = repo.createCard(id, mapOf(n to FieldValue.Number(BigDecimal.ZERO)))
+        val card = repo.createCard(id, mapOf(n to FieldValue.Numbers(BigDecimal.ZERO)))
         assertTrue(repo.updateCard(card, mapOf(p to FieldValue.Text("Film"))))
         assertTrue(repo.updateCard(card, mapOf(p to null)))
         assertFalse(repo.updateCard(card, mapOf(n to null)))
@@ -743,6 +743,54 @@ class CollectionRepositoryTest {
         assertNull(snapshot.collection.sortTagKeys)
         assertEquals(title.id, snapshot.sortField().id)
         assertTrue(snapshot.cards.any { it.id == d }) // archived tag-only card is retained
+    }
+
+    @Test fun repeatedOrderedEntriesPersistThroughEditsArchivesAndProfileReplacement() = runBlocking<Unit> {
+        val id = repo.createCollection("Ordered entries", listOf(name, FieldDraft("Numbers", FieldType.NUMBER),
+            FieldDraft("Dates", FieldType.DATE), FieldDraft("Periods", FieldType.PERIOD)))
+        val fields = repo.snapshot(id)!!.activeFields()
+        val number = fields[1].id; val date = fields[2].id; val period = fields[3].id
+        val card = repo.createCard(id, mapOf(fields.first().id to FieldValue.Text("Ordered"),
+            number to CardValueDraft.parse(FieldType.NUMBER, "3\n-2,5\n3"),
+            date to CardValueDraft.parse(FieldType.DATE, "2025,1999,2025"),
+            period to CardValueDraft.parse(FieldType.PERIOD, "2024:2025,1999:2000,2024:2025")))
+        val original = repo.snapshot(id)!!
+        assertEquals("3\n-2.5\n3", original.cardDraft(card)[number])
+        assertEquals("2025,1999,2025", original.cardDraft(card)[date])
+        assertEquals("2024:2025,1999:2000,2024:2025", original.cardDraft(card)[period])
+        assertTrue(repo.updateCard(card, mapOf(number to CardValueDraft.parse(FieldType.NUMBER, "3\n3\n-2.5"))))
+        assertEquals("3\n3\n-2.5", repo.snapshot(id)!!.cardDraft(card)[number])
+        repo.setFieldArchived(id, date, true)
+        val profile = repo.exportProfile(com.valenting.ratinglist.data.preferences.AppPreferences())
+        repo.replaceProfile(profile)
+        val restored = repo.snapshot(id)!!
+        assertEquals("2025,1999,2025", restored.values.single { it.fieldId == date }.textValue)
+        assertEquals("2024:2025,1999:2000,2024:2025", restored.cardDraft(card)[period])
+        assertTrue(repo.updateCard(card, mapOf(number to FieldValue.Numbers(emptyList()), period to FieldValue.Periods(emptyList()))))
+        assertNull(repo.snapshot(id)!!.values.firstOrNull { it.fieldId == number })
+        assertNull(repo.snapshot(id)!!.values.firstOrNull { it.fieldId == period })
+        assertEquals(1, repo.snapshot(id)!!.cards.size)
+    }
+    @Test fun exactFractionsPersistAndCompareWithDecimalsWithoutChangingTheirLabels() = runBlocking<Unit> {
+        val id = repo.createCollection("Fractions", listOf(FieldDraft("Number", FieldType.NUMBER, isPrimary = true)))
+        val field = repo.snapshot(id)!!.primaryField()
+        fun value(raw: String) = CardValueDraft.parse(FieldType.NUMBER, raw)
+        val fraction = repo.createCard(id, mapOf(field.id to value("2/4")))
+        val decimal = repo.createCard(id, mapOf(field.id to value("0.5")))
+        val third = repo.createCard(id, mapOf(field.id to value("1/3")))
+        val below = repo.createCard(id, mapOf(field.id to value("0.3333333333333333333333333333")))
+        val above = repo.createCard(id, mapOf(field.id to value("0.3333333333333333333333333334")))
+        val snapshot = repo.snapshot(id)!!
+        assertEquals("2/4", snapshot.primaryRaw(fraction))
+        assertEquals(1, snapshot.primaryDuplicateCount(fraction, value("1/2")))
+        assertEquals(listOf(below, third, above) + listOf(fraction, decimal).sorted(),
+            snapshot.browseCards("", descending = false).map { it.id })
+        assertTrue(repo.updateCard(fraction, mapOf(field.id to value("1/2"))))
+        assertEquals("1/2", repo.snapshot(id)!!.primaryRaw(fraction))
+        val profile = repo.exportProfile(com.valenting.ratinglist.data.preferences.AppPreferences())
+        repo.replaceProfile(profile)
+        assertEquals(profile, repo.exportProfile(profile.preferences))
+        assertEquals("1/3", repo.snapshot(id)!!.primaryRaw(third))
     }
 
 }

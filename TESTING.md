@@ -1,12 +1,12 @@
 # Manual test profile
 
-The synthetic profile is maintained alongside development: `app/src/androidTest/assets/rating-list-test-profile.json`. It is deliberately an instrumentation asset, not included in the production app. The standalone download is the identical file. Current profile format: **8**, current Room schema: **10**. To regenerate it, run `python3 tools/generate_test_profile.py` from the repository root. The generator uses deterministic IDs and no third-party Python packages.
+The synthetic profile is maintained alongside development: `app/src/androidTest/assets/rating-list-test-profile.json`. It is deliberately an instrumentation asset, not included in the production app. The standalone download is the identical file. Current profile format: **9**, current Room schema: **10**. To regenerate it, run `python3 tools/generate_test_profile.py` from the repository root. The generator uses deterministic IDs and no third-party Python packages.
 
 ## Import
 
 1. Copy the JSON to the test phone's Downloads folder.
 2. Open **Rating List (debug)** → Home menu → **Import / Export** → **Import profile**.
-3. Select the JSON. The app should report 10 collections, including 1 archived collection, and 60 cards. Import replaces all collections and cards in the current debug profile; export anything you want to retain first. Uncheck preference restoration to keep your language/theme.
+3. Select the JSON. The app should report 10 collections, including 1 archived collection, and 64 cards. Import replaces all collections and cards in the current debug profile; export anything you want to retain first. Uncheck preference restoration to keep your language/theme.
 4. Confirm replacement. Reimport the same JSON whenever you want to return to the original test data.
 
 ## Inventory
@@ -14,10 +14,10 @@ The synthetic profile is maintained alongside development: `app/src/androidTest/
 | Collection (home creation order) | Primary type | Cards | Purpose |
 |---|---|---:|---|
 | Test lab (first) | Text | 9 | 16 active fields, two of each non-Choice type and four Choice fields; three archived fields. Duplicate Title fields, duplicate primary values, empty values, archive-only card, multiline notes, precise numbers, dates and periods, rating-style and status-style Choice fields, Genres and Actors tags. |
-| Test lab (second) | Number | 7 | Duplicate collection name, precise decimals, negatives, duplicate zero and empty values; extra filled Choice field. |
+| Test lab (second) | Number(s) | 11 | Duplicate collection name, precise decimals and fractions, equivalent fractions/decimals, ordered repeated entries, negatives, duplicate zero and empty values; extra filled Choice field. |
 | Notepad primary | Notepad | 6 | Full multiline, long wrapping content, duplicate and empty primary values. |
-| Date primary | Date(s) | 7 | Year, month, day, leap day, multiple dates, duplicate and empty values. |
-| Period primary | Period(s) | 7 | Independent precisions, multiple periods, duplicate and empty values. |
+| Date primary | Date(s) | 7 | Year, month, day, leap day, deliberately nonchronological repeated dates, duplicate and empty values. |
+| Period primary | Period(s) | 7 | Independent precisions, deliberately nonchronological repeated periods, duplicate and empty values. |
 | Choice primary - Rating | Choice | 7 | Custom choice hierarchy, choice-only card and archived Choice. |
 | Choice primary - Status | Choice | 7 | Status-style choices, one-option Watched field, choice-only card and empty values. |
 | Tags primary | Tags | 7 | Ordered multi-tag values, duplicates with different entry order, punctuation, long label, separate Com/com labels and both together, unique/unused-tag checks, missing primary and archived Tags. |
@@ -41,3 +41,7 @@ Schema 10 requires an explicit debug data reset when updating from Redesign 5. E
 ## Redesign 6 manual checks
 
 In the first Test lab or Tags primary, edit a card and add a tag. Type `horror` and tap the `Horror` suggestion to reuse that exact label. Confirm typed `horror` instead to add a separate tag, even on the same card. Adding exactly `Horror` twice must be rejected. Add a new label, cancel the card edit, and reopen: the new label must not appear in autocomplete. Save a new label and verify other cards in that field can reuse it, while Actors remains independent. Reorder tags and inspect the saved order in Card View. Edit a tag on one card and verify other cards are unchanged. Remove the final use of `Unique` (delete that card or remove its tag) and verify it disappears from suggestions and filters. Select Genres as the sort field, choose Filter by tags, select `Com` and `com` in the Tags primary collection, and verify Any returns three cards while All returns only the card containing both. Additional unselected tags are allowed. Verify mode persists when changing direction and reopening the filter, and Random respects the visible set; Reset restores all cards. R2 requires no database reset; reimport its updated fixture if desired. R1 tag-filter selections are discarded; reselect them using the new modes. Check tag-only card deletion/archived value survival, empty fields and all existing template summary behavior. Reimport to restore the test fixture.
+
+## Redesign 7 manual checks
+
+Use Test lab, Date primary and Period primary. The fully populated Test lab card contains ordered repeated numbers, dates and periods. Check the order in Card View and the editor. Tap + Number, + Date or + Period on a filled entry: the new blank row appears directly after that entry, and its own Add is disabled until filled. Use the up/down arrows to move individual rows, including identical values. Remove one of two equal entries, cancel once and then confirm, and verify only the selected occurrence disappears. Removing the last entry leaves one blank row. Save with some empty rows and reopen: only filled entries remain. An otherwise empty new card cannot be saved, and clearing the last value of an existing card still triggers the archive-aware deletion decision. Verify exact decimals (including zero, negative and decimal comma input), fractions (`1/3`, `2/4`, `1/2`, `0.5`, negative fractions and rejection of `1/0`), calendar validation and period cancellation. In the Number(s)-primary Test lab, check that `1/3` sorts below `0.5`, and the three half-valued cards tie without losing their respective labels. Edit `2/4` to `3/6`, save and reopen. Check that the actual phone keyboard allows entering `/`. Number sorting uses the first saved number; Date and Period sorting retain the earliest date/start. Empty values remain last in either direction. No schema reset is required for this increment. The refreshed fixture uses profile format 10; earlier exported fixtures are not accepted. The existing debug database remains usable.

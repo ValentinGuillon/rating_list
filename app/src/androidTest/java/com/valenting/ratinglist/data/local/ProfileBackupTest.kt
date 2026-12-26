@@ -39,7 +39,7 @@ class ProfileBackupTest {
         val values = s.fields.filterNot { it.isPrimary }.associate { f -> f.id to when (FieldType.valueOf(f.type)) {
             FieldType.TEXT -> FieldValue.Text("L’été")
             FieldType.LONG_TEXT -> FieldValue.Text("A\nB \"quoted\"")
-            FieldType.NUMBER -> FieldValue.Number(BigDecimal("1234567890.0000000000000001"))
+            FieldType.NUMBER -> FieldValue.Numbers(BigDecimal("1234567890.0000000000000001"))
             FieldType.YEAR -> FieldValue.Year(2020)
             FieldType.MONTH_YEAR -> FieldValue.MonthYear(2024, 4)
             FieldType.YEARS -> FieldValue.Years(listOf(1998, 2012, 2024))
@@ -137,9 +137,9 @@ class ProfileBackupTest {
             val raw = when (type) {
                 FieldType.TEXT -> "Été"
                 FieldType.LONG_TEXT -> "First\nSecond"
-                FieldType.NUMBER -> "1234567890.000000001"
-                FieldType.DATE -> "2024-02-29"
-                FieldType.PERIOD -> "2024-02-29:2025-03"
+                FieldType.NUMBER -> "1234567890.000000001\n0\n-2.5\n0\n2/4\n-1/3"
+                FieldType.DATE -> "2024-02-29,1999,2024-02-29"
+                FieldType.PERIOD -> "2024-02-29:2025-03,1999:2000,2024-02-29:2025-03"
                 FieldType.CHOICE -> snapshot.choiceOptions.first().id
                 FieldType.TAGS -> "Drama\nCafé, Paris"
                 else -> error("Unexpected type")
@@ -189,7 +189,7 @@ class ProfileBackupTest {
         val profile = InstrumentationRegistry.getInstrumentation().context.assets
             .open("rating-list-test-profile.json").use(ProfileBackupCodec::read)
         assertEquals(10, profile.collections.size)
-        assertEquals(60, profile.cardCount)
+        assertEquals(64, profile.cardCount)
         assertEquals(1, profile.archivedCount)
         assertEquals(3, profile.collections.count { it.collection.name == "Test lab" })
         val lab = profile.collections.single { it.collection.creationOrder == 1L }

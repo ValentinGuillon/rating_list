@@ -35,7 +35,7 @@ data class PartialDate(val year: Int, val month: Int? = null, val day: Int? = nu
                 require(it.encode() == raw) { "Noncanonical date" }
             }
         }
-        fun encodeList(values: List<PartialDate>): String = values.distinct().sorted().joinToString(",") { it.encode() }
+        fun encodeList(values: List<PartialDate>): String = values.joinToString(",") { it.encode() }
         fun decodeList(raw: String): List<PartialDate> {
             if (raw.isEmpty()) return emptyList()
             val values = raw.split(',').map(::decode)
@@ -64,7 +64,7 @@ data class PartialPeriod(val first: PartialDate, val latest: PartialDate) : Comp
             require(parts.size == 2) { "Expected two endpoints" }
             return PartialPeriod(PartialDate.decode(parts[0]), PartialDate.decode(parts[1]))
         }
-        fun encodeList(values: List<PartialPeriod>): String = values.distinct().sorted().joinToString(",") { it.encode() }
+        fun encodeList(values: List<PartialPeriod>): String = values.joinToString(",") { it.encode() }
         fun decodeList(raw: String): List<PartialPeriod> {
             if (raw.isEmpty()) return emptyList()
             val values = raw.split(',').map(::decode)
@@ -112,7 +112,9 @@ data class FieldDraft(
 
 sealed interface FieldValue {
     data class Text(val value: String) : FieldValue
-    data class Number(val value: BigDecimal) : FieldValue
+    data class Numbers(val values: List<ExactNumber>) : FieldValue {
+        constructor(value: BigDecimal) : this(listOf(ExactNumber.decimal(value)))
+    }
     data class Year(val value: Int) : FieldValue
     data class MonthYear(val year: Int, val month: Int) : FieldValue
     data class Years(val values: List<Int>) : FieldValue

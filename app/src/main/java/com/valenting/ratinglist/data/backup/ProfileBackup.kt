@@ -7,7 +7,7 @@ import com.valenting.ratinglist.domain.FieldType
 import com.valenting.ratinglist.domain.PartialDate
 import com.valenting.ratinglist.domain.PartialPeriod
 import com.valenting.ratinglist.domain.TagValues
-import java.math.BigDecimal
+import com.valenting.ratinglist.domain.NumberValues
 import java.util.UUID
 
 /** Portable representation, independent of the Room schema version. */
@@ -80,10 +80,7 @@ object ProfileBackupValidation {
                 }
                 FieldType.NUMBER -> {
                     val n = requireNotNull(v.numberValue)
-                    val decimal = BigDecimal(n)
-                    // Avoid pathological exponents that would inflate when displayed.
-                    require(kotlin.math.abs(decimal.scale().toLong()) <= 100_000 && decimal.precision() <= 100_000)
-                    require(Rules.number(decimal) == n)
+                    require(NumberValues.decode(n).isNotEmpty())
                     empty.copy(numberValue = n)
                 }
                 FieldType.YEAR -> empty.copy(firstYear = Rules.year(requireNotNull(v.firstYear)))

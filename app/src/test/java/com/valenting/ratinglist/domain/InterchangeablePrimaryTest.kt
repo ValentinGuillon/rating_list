@@ -67,7 +67,7 @@ class InterchangeablePrimaryTest {
         assertEquals(primaryEqualityKey(FieldValue.Text(" ÉTÉ ")), primaryEqualityKey(FieldValue.Text("e\u0301te\u0301")))
         assertNotEquals(primaryEqualityKey(FieldValue.Text("été")), primaryEqualityKey(FieldValue.Text("ete")))
         assertEquals(primaryEqualityKey(FieldValue.Text("Line 1\nLine 2")), primaryEqualityKey(FieldValue.Text("LINE 1\nLINE 2")))
-        assertEquals(primaryEqualityKey(FieldValue.Number(BigDecimal("12.00"))), primaryEqualityKey(FieldValue.Number(BigDecimal("12"))))
+        assertEquals(primaryEqualityKey(FieldValue.Numbers(BigDecimal("12.00"))), primaryEqualityKey(FieldValue.Numbers(BigDecimal("12"))))
         assertEquals(primaryEqualityKey(FieldValue.Date(PartialDate(2026))), primaryEqualityKey(FieldValue.Dates(listOf(PartialDate(2026)))))
         assertNotEquals(primaryEqualityKey(FieldValue.Choice("id-a")), primaryEqualityKey(FieldValue.Choice("id-b")))
         assertNotEquals(primaryEqualityKey(FieldValue.Choice("canceled")), primaryEqualityKey(FieldValue.Choice("completed")))
@@ -79,10 +79,10 @@ class InterchangeablePrimaryTest {
 
     @Test fun typedPrimaryDeterminesTieOrderAndEmptyGroupRegardlessOfSortDirection() {
         val rows = listOf(
-            BrowsableCard("ten", "10", FieldValue.Text("same"), FieldValue.Number(BigDecimal.TEN)),
-            BrowsableCard("two", "2", FieldValue.Text("same"), FieldValue.Number(BigDecimal("2"))),
-            BrowsableCard("hundred", "100", null, FieldValue.Number(BigDecimal("100"))),
-            BrowsableCard("three", "3", null, FieldValue.Number(BigDecimal("3"))),
+            BrowsableCard("ten", "10", FieldValue.Text("same"), FieldValue.Numbers(BigDecimal.TEN)),
+            BrowsableCard("two", "2", FieldValue.Text("same"), FieldValue.Numbers(BigDecimal("2"))),
+            BrowsableCard("hundred", "100", null, FieldValue.Numbers(BigDecimal("100"))),
+            BrowsableCard("three", "3", null, FieldValue.Numbers(BigDecimal("3"))),
             BrowsableCard("empty", "", null, null))
         for (descending in listOf(false, true)) {
             assertEquals(listOf("ten", "two", "hundred", "three", "empty"),

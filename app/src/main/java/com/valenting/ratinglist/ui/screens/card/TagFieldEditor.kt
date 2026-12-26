@@ -1,5 +1,6 @@
 package com.valenting.ratinglist.ui.screens.card
 
+import androidx.annotation.DrawableRes
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.KeyboardActions
@@ -12,6 +13,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -42,9 +44,9 @@ internal fun TagFieldEditor(fieldId: String, labels: List<String>, enabled: Bool
                     RatingListButton(label, { onSelect("tagEdit:$index") },
                         Modifier.weight(1f).testTag("tagEdit-$fieldId-$index"), enabled = enabled,
                         contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp))
-                    TagAction("↑", stringResource(R.string.tag_move_up), "tagUp-$fieldId-$index", enabled && index > 0) { move(index, -1) }
-                    TagAction("↓", stringResource(R.string.tag_move_down), "tagDown-$fieldId-$index", enabled && index < labels.lastIndex) { move(index, 1) }
-                    TagAction("×", stringResource(R.string.tag_remove), "tagRemove-$fieldId-$index", enabled) { onSelect("tagRemove:$index") }
+                    TagAction(R.drawable.ic_sort_up, stringResource(R.string.tag_move_up), "tagUp-$fieldId-$index", enabled && index > 0) { move(index, -1) }
+                    TagAction(R.drawable.ic_sort_down, stringResource(R.string.tag_move_down), "tagDown-$fieldId-$index", enabled && index < labels.lastIndex) { move(index, 1) }
+                    TagAction(R.drawable.ic_close, stringResource(R.string.tag_remove), "tagRemove-$fieldId-$index", enabled) { onSelect("tagRemove:$index") }
                 }
             }
         }
@@ -54,9 +56,9 @@ internal fun TagFieldEditor(fieldId: String, labels: List<String>, enabled: Bool
 }
 
 @Composable
-private fun TagAction(symbol: String, description: String, tag: String, enabled: Boolean, action: () -> Unit) {
+private fun TagAction(@DrawableRes icon: Int, description: String, tag: String, enabled: Boolean, action: () -> Unit) {
     RatingListSquareButton(action, Modifier.testTag(tag).semantics { contentDescription = description }, enabled) {
-        Text(symbol, style = MaterialTheme.typography.titleLarge)
+        Icon(painterResource(icon), contentDescription = null, modifier = Modifier.size(24.dp))
     }
 }
 

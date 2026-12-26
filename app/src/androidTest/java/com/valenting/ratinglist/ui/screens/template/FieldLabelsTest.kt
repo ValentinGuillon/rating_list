@@ -24,6 +24,7 @@ class FieldLabelsTest {
         val fr = resources("fr")
         val expected = listOf(
             Triple(FieldType.LONG_TEXT, "Notepad", "Bloc-notes"),
+            Triple(FieldType.NUMBER, "Number(s)", "Nombre(s)"),
             Triple(FieldType.DATE, "Date(s)", "Date(s)"),
             Triple(FieldType.PERIOD, "Period(s)", "Période(s)"),
             Triple(FieldType.CHOICE, "Choice", "Choix"),

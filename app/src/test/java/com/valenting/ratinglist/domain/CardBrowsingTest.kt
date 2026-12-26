@@ -29,9 +29,9 @@ class CardBrowsingTest {
     }
 
     @Test fun numericSortIsPreciseAndMissingValuesAreLast() {
-        val cards = listOf(card("Zulu", FieldValue.Number(BigDecimal("2.0000000000000000001"))),
-            card("Bravo", FieldValue.Number(BigDecimal("2"))), card("Alpha", FieldValue.Number(BigDecimal("2.00"))),
-            card("Missing", null), card("Ten", FieldValue.Number(BigDecimal("10"))), card("Negative", FieldValue.Number(BigDecimal("-1.5"))))
+        val cards = listOf(card("Zulu", FieldValue.Numbers(BigDecimal("2.0000000000000000001"))),
+            card("Bravo", FieldValue.Numbers(BigDecimal("2"))), card("Alpha", FieldValue.Numbers(BigDecimal("2.00"))),
+            card("Missing", null), card("Ten", FieldValue.Numbers(BigDecimal("10"))), card("Negative", FieldValue.Numbers(BigDecimal("-1.5"))))
         assertEquals(listOf("Negative", "Alpha", "Bravo", "Zulu", "Ten", "Missing"), order(cards))
         assertEquals(listOf("Ten", "Zulu", "Alpha", "Bravo", "Negative", "Missing"), order(cards, true))
     }
@@ -91,8 +91,8 @@ class CardBrowsingTest {
     }
 
     @Test fun missingSortValuesUseDefaultPrimaryOrderAndStillRespectSearch() {
-        val cards = listOf(card("Zulu", null), card("Éclair", null), card("Bravo", FieldValue.Number(BigDecimal.ONE)),
-            card("Alpha", null), card("", null), card("Zero", FieldValue.Number(BigDecimal.ZERO)))
+        val cards = listOf(card("Zulu", null), card("Éclair", null), card("Bravo", FieldValue.Numbers(BigDecimal.ONE)),
+            card("Alpha", null), card("", null), card("Zero", FieldValue.Numbers(BigDecimal.ZERO)))
         assertEquals(listOf("Zero", "Bravo", "Alpha", "Éclair", "Zulu", ""), order(cards))
         assertEquals(listOf("Bravo", "Zero", "Alpha", "Éclair", "Zulu", ""), order(cards, true))
         assertEquals(listOf("Éclair"), order(cards, query = "ECLAIR"))

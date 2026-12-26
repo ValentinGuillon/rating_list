@@ -1,6 +1,6 @@
 {
   "format": "rating-list-profile",
-  "version": 8,
+  "version": 10,
   "preferences": {
     "language": "en",
     "darkTheme": null
@@ -924,7 +924,7 @@
           "cardId": "b5bca19b-dd31-578c-a6bf-caa58cb02a5a",
           "fieldId": "1bcace6a-e594-59bc-931a-d30c897ea3d7",
           "text": null,
-          "number": "1234567890.0000000000000001",
+          "number": "1234567890.0000000000000001,-2.5,0,-2.5,2/4,-1/3",
           "firstYear": null,
           "latestYear": null,
           "choiceOptionId": null
@@ -941,7 +941,7 @@
         {
           "cardId": "b5bca19b-dd31-578c-a6bf-caa58cb02a5a",
           "fieldId": "2fb735ce-889e-59af-ac73-dec100de9823",
-          "text": "1998,2024-02-29",
+          "text": "2024-02-29,1998,2024-02-29",
           "number": null,
           "firstYear": null,
           "latestYear": null,
@@ -950,7 +950,7 @@
         {
           "cardId": "b5bca19b-dd31-578c-a6bf-caa58cb02a5a",
           "fieldId": "55dcc79e-b726-542b-ad81-f294dd4953ff",
-          "text": "1998:2001,2024-02-29:2025-03",
+          "text": "2024-02-29:2025-03,1998:2001,2024-02-29:2025-03",
           "number": null,
           "firstYear": null,
           "latestYear": null,
@@ -1041,7 +1041,7 @@
           "cardId": "b5bca19b-dd31-578c-a6bf-caa58cb02a5a",
           "fieldId": "deafe12c-6998-5eae-9e6a-f72025edd543",
           "text": null,
-          "number": "12",
+          "number": "12,24,12",
           "firstYear": null,
           "latestYear": null,
           "choiceOptionId": null
@@ -1058,7 +1058,7 @@
         {
           "cardId": "b5bca19b-dd31-578c-a6bf-caa58cb02a5a",
           "fieldId": "fa6d6429-26cc-5e45-b3ae-8f271fab8a45",
-          "text": "2001-04,2026-12-25",
+          "text": "2026-12-25,2001-04",
           "number": null,
           "firstYear": null,
           "latestYear": null,
@@ -1149,7 +1149,16 @@
           "id": "46c351fa-b566-5251-99b6-052a21c6fd4d"
         },
         {
+          "id": "6cf79664-d24f-55ee-bb33-0747caacfa35"
+        },
+        {
           "id": "7f4e2b9a-f390-50b6-a811-bf5d7c71e61b"
+        },
+        {
+          "id": "8f9467ce-c543-5ba4-aa61-a554124f3100"
+        },
+        {
+          "id": "91ed4fa5-87b8-5a45-8d10-48134074267b"
         },
         {
           "id": "9f180dda-fe02-56d6-8c03-46c059b48e48"
@@ -1159,6 +1168,9 @@
         },
         {
           "id": "aa729d35-77df-5d08-a048-e028733ab649"
+        },
+        {
+          "id": "ad1d7800-ecec-577d-badc-29ffe2ca4a76"
         },
         {
           "id": "c5b223e7-0107-561c-bb1b-8df481480258"
@@ -1231,10 +1243,91 @@
           "choiceOptionId": "8d986b3b-c968-5ba2-912f-62c19a99b7d9"
         },
         {
+          "cardId": "6cf79664-d24f-55ee-bb33-0747caacfa35",
+          "fieldId": "5fb94390-2490-5169-8b29-0b36d9947f55",
+          "text": "Exact third; cannot be represented by a finite decimal",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "choiceOptionId": null
+        },
+        {
+          "cardId": "6cf79664-d24f-55ee-bb33-0747caacfa35",
+          "fieldId": "ca2f8a19-52ed-5fce-a619-312a80a63ff4",
+          "text": null,
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "choiceOptionId": "59e7d1ad-1dc9-550e-88de-05f49d0bac6d"
+        },
+        {
+          "cardId": "6cf79664-d24f-55ee-bb33-0747caacfa35",
+          "fieldId": "f828e36b-47cd-5e07-98bd-e3b4d5a7d1a2",
+          "text": null,
+          "number": "1/3",
+          "firstYear": null,
+          "latestYear": null,
+          "choiceOptionId": null
+        },
+        {
           "cardId": "7f4e2b9a-f390-50b6-a811-bf5d7c71e61b",
           "fieldId": "5fb94390-2490-5169-8b29-0b36d9947f55",
           "text": "Only this field is filled; clear it to test card deletion.",
           "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "choiceOptionId": null
+        },
+        {
+          "cardId": "8f9467ce-c543-5ba4-aa61-a554124f3100",
+          "fieldId": "5fb94390-2490-5169-8b29-0b36d9947f55",
+          "text": "Half as a decimal; same numerical value",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "choiceOptionId": null
+        },
+        {
+          "cardId": "8f9467ce-c543-5ba4-aa61-a554124f3100",
+          "fieldId": "ca2f8a19-52ed-5fce-a619-312a80a63ff4",
+          "text": null,
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "choiceOptionId": "59e7d1ad-1dc9-550e-88de-05f49d0bac6d"
+        },
+        {
+          "cardId": "8f9467ce-c543-5ba4-aa61-a554124f3100",
+          "fieldId": "f828e36b-47cd-5e07-98bd-e3b4d5a7d1a2",
+          "text": null,
+          "number": "0.5",
+          "firstYear": null,
+          "latestYear": null,
+          "choiceOptionId": null
+        },
+        {
+          "cardId": "91ed4fa5-87b8-5a45-8d10-48134074267b",
+          "fieldId": "5fb94390-2490-5169-8b29-0b36d9947f55",
+          "text": "Unreduced half; preserve this representation",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "choiceOptionId": null
+        },
+        {
+          "cardId": "91ed4fa5-87b8-5a45-8d10-48134074267b",
+          "fieldId": "ca2f8a19-52ed-5fce-a619-312a80a63ff4",
+          "text": null,
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "choiceOptionId": "6db29463-f724-5e7b-9e09-78c704086826"
+        },
+        {
+          "cardId": "91ed4fa5-87b8-5a45-8d10-48134074267b",
+          "fieldId": "f828e36b-47cd-5e07-98bd-e3b4d5a7d1a2",
+          "text": null,
+          "number": "2/4",
           "firstYear": null,
           "latestYear": null,
           "choiceOptionId": null
@@ -1269,7 +1362,7 @@
         {
           "cardId": "a62acc26-3564-5277-a166-a44df99b6e09",
           "fieldId": "5fb94390-2490-5169-8b29-0b36d9947f55",
-          "text": "Precise decimal",
+          "text": "Ordered numbers with a repeated value",
           "number": null,
           "firstYear": null,
           "latestYear": null,
@@ -1288,7 +1381,7 @@
           "cardId": "a62acc26-3564-5277-a166-a44df99b6e09",
           "fieldId": "f828e36b-47cd-5e07-98bd-e3b4d5a7d1a2",
           "text": null,
-          "number": "1234567890.0000000000000001",
+          "number": "1234567890.0000000000000001,3,-2.5,3",
           "firstYear": null,
           "latestYear": null,
           "choiceOptionId": null
@@ -1316,6 +1409,33 @@
           "fieldId": "f828e36b-47cd-5e07-98bd-e3b4d5a7d1a2",
           "text": null,
           "number": "0",
+          "firstYear": null,
+          "latestYear": null,
+          "choiceOptionId": null
+        },
+        {
+          "cardId": "ad1d7800-ecec-577d-badc-29ffe2ca4a76",
+          "fieldId": "5fb94390-2490-5169-8b29-0b36d9947f55",
+          "text": "Half as a fraction",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "choiceOptionId": null
+        },
+        {
+          "cardId": "ad1d7800-ecec-577d-badc-29ffe2ca4a76",
+          "fieldId": "ca2f8a19-52ed-5fce-a619-312a80a63ff4",
+          "text": null,
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "choiceOptionId": "8d986b3b-c968-5ba2-912f-62c19a99b7d9"
+        },
+        {
+          "cardId": "ad1d7800-ecec-577d-badc-29ffe2ca4a76",
+          "fieldId": "f828e36b-47cd-5e07-98bd-e3b4d5a7d1a2",
+          "text": null,
+          "number": "1/2",
           "firstYear": null,
           "latestYear": null,
           "choiceOptionId": null
@@ -1605,7 +1725,7 @@
         {
           "cardId": "9e07f0a2-85ce-5452-b945-211dcc0d8208",
           "fieldId": "329690b8-3667-534d-ab16-df5859db0b7a",
-          "text": "1999,2024-02-29,2026-12",
+          "text": "2026-12,1999,2024-02-29,1999",
           "number": null,
           "firstYear": null,
           "latestYear": null,
@@ -1614,7 +1734,7 @@
         {
           "cardId": "9e07f0a2-85ce-5452-b945-211dcc0d8208",
           "fieldId": "baba01a8-86ca-5d72-b102-a32936184277",
-          "text": "Multiple dates",
+          "text": "Ordered dates with a repeated year",
           "number": null,
           "firstYear": null,
           "latestYear": null,
@@ -1797,7 +1917,7 @@
         {
           "cardId": "ee94ae0f-8673-5fd2-9689-ab4a3de98b6e",
           "fieldId": "78921706-f07c-5640-8ad1-28195e1e6eed",
-          "text": "2000:2001,2025-12:2026-01",
+          "text": "2025-12:2026-01,2000:2001,2025-12:2026-01",
           "number": null,
           "firstYear": null,
           "latestYear": null,
@@ -1806,7 +1926,7 @@
         {
           "cardId": "ee94ae0f-8673-5fd2-9689-ab4a3de98b6e",
           "fieldId": "a4718ce1-d5d2-59a4-9b87-f737a74a181f",
-          "text": "Multiple periods",
+          "text": "Ordered periods with a repeated range",
           "number": null,
           "firstYear": null,
           "latestYear": null,

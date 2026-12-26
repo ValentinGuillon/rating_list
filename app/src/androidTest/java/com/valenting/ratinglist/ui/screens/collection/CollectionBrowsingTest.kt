@@ -11,10 +11,13 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.valenting.ratinglist.data.local.*
 import com.valenting.ratinglist.data.preferences.AppLanguage
 import com.valenting.ratinglist.domain.FieldType
+import com.valenting.ratinglist.domain.NumberValues
+import com.valenting.ratinglist.domain.ExactNumber
 import com.valenting.ratinglist.domain.TagValues
 import com.valenting.ratinglist.domain.defaultSortDescending
 import com.valenting.ratinglist.ui.localization.RatingListLanguage
 import com.valenting.ratinglist.ui.theme.RatingListTheme
+import java.math.BigDecimal
 import kotlinx.coroutines.CompletableDeferred
 import org.junit.Assert.*
 import org.junit.Rule
@@ -47,8 +50,8 @@ class CollectionBrowsingTest {
             FieldValueEntity("ete", "status", "films", choiceOptionId = "ONGOING"),
             FieldValueEntity("alpha", "status", "films", choiceOptionId = "COMPLETED"),
             FieldValueEntity("alpha", "rating", "films", choiceOptionId = "a"),
-            FieldValueEntity("ete", "number", "films", numberValue = "10"),
-            FieldValueEntity("alpha", "number", "films", numberValue = "2")),
+            FieldValueEntity("ete", "number", "films", numberValue = NumberValues.encode(listOf(ExactNumber.decimal(BigDecimal.TEN)))),
+            FieldValueEntity("alpha", "number", "films", numberValue = NumberValues.encode(listOf(ExactNumber.decimal(BigDecimal("2")))))),
         listOf(ChoiceOptionEntity("s", "rating", "S", "s", 0),
             ChoiceOptionEntity("a", "rating", "A", "a", 1),
             ChoiceOptionEntity("COMPLETED", "status", "Completed", "completed", 0),

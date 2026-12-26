@@ -1,6 +1,7 @@
 package com.valenting.ratinglist.ui.screens.template
 
 import com.valenting.ratinglist.ui.components.RatingListDialogButton
+import androidx.annotation.DrawableRes
 import androidx.compose.foundation.layout.*
 import com.valenting.ratinglist.ui.components.RatingListLazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -20,6 +21,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.valenting.ratinglist.R
@@ -124,14 +126,14 @@ fun ExistingChoiceScaleDialog(initial: ChoiceScaleEdit, original: ChoiceScaleEdi
                                 }.textInputRegion(regions, option.id),
                                 singleLine = true, isError = invalid,
                                 placeholder = { Text(stringResource(R.string.choice_label), color = colors.muted, fontStyle = FontStyle.Italic) })
-                            ChoiceOptionAction("↑", stringResource(R.string.action_move_up), "choiceMoveUp-${option.id}", index > 0) {
+                            ChoiceOptionAction(R.drawable.ic_sort_up, stringResource(R.string.action_move_up), "choiceMoveUp-${option.id}", index > 0) {
                                 move(option.id, -1)
                             }
-                            ChoiceOptionAction("↓", stringResource(R.string.action_move_down), "choiceMoveDown-${option.id}", index < edit.options.lastIndex) {
+                            ChoiceOptionAction(R.drawable.ic_sort_down, stringResource(R.string.action_move_down), "choiceMoveDown-${option.id}", index < edit.options.lastIndex) {
                                 move(option.id, 1)
                             }
                             val used = edit.usage(option.id, originalUsage)
-                            ChoiceOptionAction("×",
+                            ChoiceOptionAction(R.drawable.ic_close,
                                 stringResource(R.string.remove_choice_title),
                                 "choiceRemove-${option.id}", edit.canRemove(option.id, originalUsage)) {
                                 dismissInput()
@@ -181,9 +183,9 @@ fun ExistingChoiceScaleDialog(initial: ChoiceScaleEdit, original: ChoiceScaleEdi
 }
 
 @Composable
-private fun ChoiceOptionAction(symbol: String, description: String, tag: String, enabled: Boolean, onClick: () -> Unit) {
+private fun ChoiceOptionAction(@DrawableRes icon: Int, description: String, tag: String, enabled: Boolean, onClick: () -> Unit) {
     IconButton(onClick = onClick, enabled = enabled,
         modifier = Modifier.size(36.dp).testTag(tag).semantics { contentDescription = description }) {
-        Text(symbol)
+        Icon(painterResource(icon), contentDescription = null, modifier = Modifier.size(24.dp))
     }
 }

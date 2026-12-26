@@ -1,5 +1,15 @@
 # Changelog
 
+## Field-system redesign 7 — unified multiple-entry editing and Number(s)
+
+- Replace the scalar Number value with an ordered list of exact decimals. Preserve order and repetitions for Date(s) and Period(s) as well. Keep Tags' separate autocomplete and uniqueness rules.
+- Share add-below, up/down and confirmed index-specific removal controls; start/return to one empty entry, discard blank placeholders on save, and retain valid calendar endpoint constraints and staged card edits.
+- Display lists in saved order, use the first number for numerical sorting, and retain existing date/period sort strategies until Redesign 11. Primary duplicate comparisons preserve multiplicity without considering order.
+- Keep Room schema 10, advance current-only profile format to 9, and refresh the deterministic manual test fixture with repeated, nonchronological entries. No debug reset or dependency changes. Add domain, repository, backup and Compose regressions, and clarify saveable immutable list state in the editors.
+
+- R2: correct the browsing test fixture to use the canonical numeric encoder. R3: insert new entries below their row, place input and vector arrows above Add and Remove, use vectors for all reorder actions, and omit redundant empty-new-card feedback while keeping Confirm disabled.
+- R4: support exact fractions alongside decimals, retain their unreduced display representation, reject zero denominators, and compare with exact rational arithmetic. Extend the test fixture to 64 cards and advance the current-only portable profile to format 10; Room schema 10 stays unchanged.
+
 ## Field-system redesign 6 — Tags
 
 - Add ordered free-entry Tags with field-scoped case-insensitive autocomplete, exact case-sensitive label creation and draft-local edits. Preserve punctuation and entry order, prevent duplicate keys, and derive vocabulary from saved values so unused labels disappear.

@@ -2,6 +2,7 @@ package com.valenting.ratinglist.ui.screens.template
 
 import com.valenting.ratinglist.ui.components.DuplicateCollectionNotice
 import com.valenting.ratinglist.ui.components.RatingListDialogButton
+import androidx.annotation.DrawableRes
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.*
 import com.valenting.ratinglist.ui.components.RatingListLazyColumn
@@ -24,6 +25,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -52,6 +54,8 @@ import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.collectLatest
+
+private val TemplateStringListSaver = listSaver<List<String>, String>(save = { it }, restore = { it.toList() })
 
 private val DraftSaver = listSaver<TemplateCreationDraft, String>(
     save = { it.encode() }, restore = { decodeCreationDraft(it) },
@@ -83,17 +87,17 @@ fun TemplateCreationScreen(
         else requireNotNull(editRules).initial(editing.collection.name, editing.collection.secondaryFieldId)
     }
     var draft by rememberSaveable(stateSaver = DraftSaver) { mutableStateOf(initial) }
-    var moveTrace by rememberSaveable { mutableStateOf(arrayListOf<String>()) }
+    var moveTrace by rememberSaveable(stateSaver = TemplateStringListSaver) { mutableStateOf<List<String>>(emptyList()) }
     fun stageDraft(next: TemplateCreationDraft, movedId: String? = null) {
         if (editRules != null) {
             val trace = recordFieldMove(moveTrace, draft.fields.map { it.id }, next.fields.map { it.id }, movedId)
-            if (trace != moveTrace) moveTrace = ArrayList(trace)
+            if (trace != moveTrace) moveTrace = trace.toList()
         }
         draft = next
     }
     var discardDialog by rememberSaveable { mutableStateOf(false) }
     var archivePromptId by rememberSaveable { mutableStateOf<String?>(null) }
-    var ignoredArchives by rememberSaveable { mutableStateOf(arrayListOf<String>()) }
+    var ignoredArchives by rememberSaveable(stateSaver = TemplateStringListSaver) { mutableStateOf<List<String>>(emptyList()) }
     var duplicateDialog by rememberSaveable { mutableStateOf(false) }
     var duplicateCollectionDialog by rememberSaveable { mutableStateOf(false) }
     val restoreDialog = archivePromptId != null
@@ -168,7 +172,7 @@ fun TemplateCreationScreen(
     // Ignore applies to the current normalized name only. Editing it resets the decision.
     fun resetIgnoreOnChange(id: String, previous: String, next: String) {
         if (nameKeyOrNull(previous) != nameKeyOrNull(next)) {
-            ignoredArchives = ArrayList(ignoredArchives.filterNot { it.startsWith("$id\u0000") })
+            ignoredArchives = ignoredArchives.filterNot { it.startsWith("$id\u0000") }
         }
     }
     ClearFocusOnKeyboardDismiss(enabled = controlsEnabled && !discardDialog && !restoreDialog && !fieldDialogOpen &&
@@ -466,7 +470,7 @@ fun TemplateCreationScreen(
                 }
             } },
             confirmButton = { RatingListDialogButton(onClick = {
-                archiveKey(prompt)?.let { ignoredArchives = ArrayList(ignoredArchives + it) }
+                archiveKey(prompt)?.let { ignoredArchives = ignoredArchives + it }
                 archivePromptId = null
             }, modifier = Modifier.testTag("ignoreArchiveMatch")) { Text(stringResource(R.string.action_ignore)) } },
             dismissButton = { RatingListDialogButton(onClick = { archivePromptId = null }) { Text(stringResource(R.string.action_cancel)) } })
@@ -564,8 +568,8 @@ fun TemplateCreationScreen(
 
 @Composable
 private fun DraftTextField(value: String, onChange: (String) -> Unit, label: String,
-    enabled: Boolean, archived: Boolean = false, duplicate: Boolean = false,
-    requiredMissing: Boolean = false, modifier: Modifier = Modifier) {
+    enabled: Boolean, modifier: Modifier = Modifier, archived: Boolean = false, duplicate: Boolean = false,
+    requiredMissing: Boolean = false) {
     val colors = RatingListTokens.colors
     val invalid = requiredMissing
     val border = when { invalid -> colors.duplicate; archived -> colors.archive; duplicate -> colors.duplicateWarning; else -> colors.border }
@@ -640,11 +644,11 @@ private fun CreationFieldRow(field: CreationField, index: Int, count: Int,
                     style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
                 else Spacer(Modifier.weight(1f))
                 if (!field.primary) {
-                    SmallAction("↑", stringResource(R.string.action_move_up), enabled && index > 1,
+                    SmallAction(R.drawable.ic_sort_up, stringResource(R.string.action_move_up), enabled && index > 1,
                         "fieldMoveUp-${field.id}") { onMove(-1) }
-                    SmallAction("↓", stringResource(R.string.action_move_down), enabled && index < count - 1,
+                    SmallAction(R.drawable.ic_sort_down, stringResource(R.string.action_move_down), enabled && index < count - 1,
                         "fieldMoveDown-${field.id}") { onMove(1) }
-                    SmallAction("×", stringResource(R.string.action_remove_field), enabled,
+                    SmallAction(R.drawable.ic_close, stringResource(R.string.action_remove_field), enabled,
                         "fieldRemove-${field.id}", onRemove)
                 }
             }
@@ -708,10 +712,10 @@ private fun CreationFieldRow(field: CreationField, index: Int, count: Int,
 }
 
 @Composable
-private fun SmallAction(symbol: String, description: String, enabled: Boolean, tag: String, onClick: () -> Unit) {
+private fun SmallAction(@DrawableRes icon: Int, description: String, enabled: Boolean, tag: String, onClick: () -> Unit) {
     IconButton(onClick = onClick, enabled = enabled,
         modifier = Modifier.size(48.dp).testTag(tag).semantics { contentDescription = description }) {
-        Text(symbol, style = MaterialTheme.typography.titleLarge)
+        Icon(painterResource(icon), contentDescription = null, modifier = Modifier.size(24.dp))
     }
 }
 

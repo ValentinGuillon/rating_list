@@ -315,7 +315,7 @@ class TemplateCreationFocusTest {
         addFieldAndWaitForFocus(realTap = true).assertIsFocused()
         compose.onNodeWithTag("templateValidation").assertDoesNotExist()
         compose.onNode(hasText("Text") and hasClickAction() and isEnabled()).clickWhenStable()
-        compose.onNodeWithText("Number").clickWhenStable()
+        compose.onNodeWithText("Number(s)").clickWhenStable()
         compose.waitUntil(timeoutMillis = 5_000) {
             compose.onAllNodes(isFocused() and hasSetTextAction()).fetchSemanticsNodes().isEmpty()
         }
@@ -762,7 +762,7 @@ class TemplateCreationFocusTest {
         list.performScrollToKey("primary")
         val type = compose.onNode(hasAnyAncestor(hasTestTag("fieldType-primary")) and hasClickAction() and hasText("Text"))
         type.performScrollTo().clickWhenStable()
-        compose.onNodeWithText("Number", substring = false).clickWhenStable()
+        compose.onNodeWithText("Number(s)", substring = false).clickWhenStable()
         compose.onNodeWithTag("fieldSortable-primary").performScrollTo().assertIsNotEnabled()
         compose.onNodeWithTag("templateConfirm").clickWhenStable()
         compose.runOnIdle {
