@@ -52,8 +52,8 @@ object CardBrowsing {
         is FieldValue.Date -> value.value
         is FieldValue.Dates -> value.values.minOrNull()
         is FieldValue.YearPeriod -> value.first
-        is FieldValue.Period -> value.value.first.orderKey
-        is FieldValue.Periods -> value.values.minOfOrNull { it.first.orderKey }
+        is FieldValue.Period -> value.value.first
+        is FieldValue.Periods -> value.values.minOfOrNull { it.first }
         is FieldValue.Choice -> choicePositions[value.optionId]
         is FieldValue.Tags -> value.values.firstOrNull()?.let(::browseTextKey)
     }

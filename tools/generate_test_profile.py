@@ -85,6 +85,18 @@ date.card('far-future',p='@0/1000000000000000000000000000000000000000',note='Arb
 period=Fixture('period','Period primary',[f('p','Periods','PERIOD'),f('note','Description','TEXT')],secondary='note')
 for i,(value,label) in enumerate([('1999:2002','Years'),('2024-02:2024-03','Months'),('2024-02-29:2024-03-01','Days'),('2025-12:2026-01,2000:2001,2025-12:2026-01','Ordered periods with a repeated range'),('2024-02:2024-03','Duplicate period'),(None,'Missing primary')]):period.card(str(i),p=value,note=label)
 period.card('empty',note='Only this field is filled; clear it to test card deletion.')
+# Redesign 9: calendar ambiguity, precision, wrapping, eras, and stable Present markers.
+period.card('month-precision',p='@1/2:@1/3',note='February to March: one month, without a day equivalent.')
+period.card('month-day-range',p='@1/2/1:@1/3',note='February 1 to March: 28 to 29 days.')
+period.card('leap-range',p='@1/2/28:@1/3/1,@1/2/29:@1/3/1',note='One to two days, then exactly one day.')
+period.card('monthless-range',p='@2/25:@2/5,@2/31:@2/1',note='8 to 11 days; exactly one day.')
+period.card('clock-wrap',p='@3/23/0:@3/2/0,@4/50:@4/10,@5/59:@5/0',note='Midnight, hour and minute wrapping.')
+period.card('era-boundary',p='@0/0/12/31/23/59/59:@0/1/1/1/0/0/0',note='One second across the BC/AD boundary.')
+period.card('huge-years',p='@0/-64999999:@0/1000000000000000000000000000000000000000',note='Arbitrary-precision years.')
+period.card('present',p='2000:PRESENT',note='Dynamic Present; no stored inferred end.')
+period.card('zero',p='@3/15/30:@3/15/30/0',note='Different precisions, zero duration.')
+period.card('clamped-month',p='2025-01-31:2025-02-28',note='One complete clamped calendar month.')
+lab.card('period-components',title='Period component lab',run='@1/2/1:@1/3,@3/23/0:@3/2/0,2000:PRESENT',periods='@2/25:@2/5,2025-01-31:2025-02-28',notes='Mixed period precision, duration ranges, fixed and dynamic ends.')
 rating=Fixture('rating','Choice primary - Rating',[f('p','Rating','CHOICE',ratings=('Excellent','Good','Fair','Poor')),f('note','Description','TEXT'),f('old_choice','Archived choice','CHOICE',archive=True,ratings=('Keep','Other'))],secondary='note')
 for i,(value,label) in enumerate([('Excellent','Highest'),('Good','Second'),('Poor','Lowest'),('Good','Duplicate'),(None,'Missing primary')]):rating.card(str(i),p=value,note=label)
 rating.card('empty',note='Only this field is filled; clear it to test card deletion.',old_choice='Keep')
@@ -106,7 +118,7 @@ archive.card('0',p='Archived card',note='This entire collection is archived.',ra
 Fixture('empty','Empty collection',[f('p','Title','TEXT')])
 for c in collections:
     c['cards'].sort(key=lambda x:x['id']);c['values'].sort(key=lambda x:(x['cardId'],x['fieldId']));c['choiceOptions'].sort(key=lambda x:(x['fieldId'],x['position'],x['id']))
-profile={'format':'rating-list-profile','version':12,'preferences':{'language':'en','darkTheme':None,'use24HourClock':True},'collections':collections}
+profile={'format':'rating-list-profile','version':13,'preferences':{'language':'en','darkTheme':None,'use24HourClock':True},'collections':collections}
 p=Path(__file__).resolve().parents[1] / 'app/src/androidTest/assets/rating-list-test-profile.json'
 p.parent.mkdir(parents=True, exist_ok=True)
 p.write_text(json.dumps(profile,ensure_ascii=False,indent=2)+'\n', encoding='utf-8')

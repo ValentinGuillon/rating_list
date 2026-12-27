@@ -7,7 +7,7 @@ import androidx.room.RoomDatabase
 
 @Database(
     entities = [CollectionEntity::class, FieldEntity::class, CardEntity::class, FieldValueEntity::class, ChoiceOptionEntity::class],
-    version = 10,
+    version = 11,
     exportSchema = true,
 )
 abstract class RatingListDatabase : RoomDatabase() {

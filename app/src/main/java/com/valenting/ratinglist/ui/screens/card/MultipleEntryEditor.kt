@@ -22,7 +22,7 @@ import com.valenting.ratinglist.ui.components.RatingListSquareButton
  * Two lines per entry leave enough width for the actual editor on narrow devices. */
 @Composable
 internal fun MultipleEntryEditor(fieldId: String, rows: List<String>, type: FieldType,
-    enabled: Boolean, onStructureChange: (List<String>) -> Unit, onRemove: (Int) -> Unit,
+    enabled: Boolean, onStructureChange: (List<String>) -> Unit, onAdd: (Int) -> Unit, onRemove: (Int) -> Unit,
     content: @Composable (Int, String, Modifier) -> Unit) {
     val add = stringResource(when (type) {
         FieldType.NUMBER -> R.string.entry_add_number
@@ -44,7 +44,7 @@ internal fun MultipleEntryEditor(fieldId: String, rows: List<String>, type: Fiel
                 }
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    RatingListButton(add, { onStructureChange(MultipleEntryDraft.insertBelow(rows, index)) },
+                    RatingListButton(add, { onAdd(index) },
                         Modifier.weight(1f).testTag("entryAdd-$fieldId-$index"), enabled = enabled && entry.isNotBlank(),
                         contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp))
                     EntryAction(R.drawable.ic_close, stringResource(R.string.entry_remove), "entryRemove-$fieldId-$index",

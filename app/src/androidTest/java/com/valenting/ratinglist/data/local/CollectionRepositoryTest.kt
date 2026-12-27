@@ -850,4 +850,39 @@ class CollectionRepositoryTest {
         assertEquals(values, ids.map { reopened.primaryRaw(it) })
     }
 
+    @Test fun extendedPeriodsPreserveRangesPresentDuplicatesAndArchivedValues() = runBlocking<Unit> {
+        val id = repo.createCollection("Periods", listOf(FieldDraft("Period", FieldType.PERIOD, isPrimary = true),
+            FieldDraft("Other periods", FieldType.PERIOD), FieldDraft("Note", FieldType.TEXT)))
+        val fields = repo.snapshot(id)!!.activeFields()
+        val primary = fields[0].id; val archived = fields[1].id; val note = fields[2].id
+        fun value(raw: String) = CardValueDraft.parse(FieldType.PERIOD, raw)
+        val bc = repo.createCard(id, mapOf(primary to value("@0/0:1")))
+        val present = repo.createCard(id, mapOf(primary to value("2000:PRESENT")))
+        val months = repo.createCard(id, mapOf(primary to value("@1/2/1:@1/3")))
+        val wrapped = "@3/23/0:@3/2/0"
+        val times = repo.createCard(id, mapOf(primary to value(wrapped), archived to value("2000:PRESENT,$wrapped,2000:PRESENT")))
+        val seconds = repo.createCard(id, mapOf(primary to value("@5/59:@5/0")))
+        val empty = repo.createCard(id, mapOf(note to FieldValue.Text("No primary")))
+        val snapshot = repo.snapshot(id)!!
+        assertEquals(listOf(bc, present, months, times, seconds, empty), snapshot.browseCards("", descending = false).map { it.id })
+        assertEquals(listOf(present, bc, months, times, seconds, empty), snapshot.browseCards("", descending = true).map { it.id })
+        assertEquals(1, snapshot.primaryDuplicateCount(null, value("2000:PRESENT")))
+        assertEquals(0, snapshot.newPrimaryDuplicateCount(present, value("2000:PRESENT")))
+        assertEquals(0, snapshot.primaryDuplicateCount(null, value("2000:2026")))
+        repo.setFieldArchived(id, archived, true)
+        assertTrue(repo.updateCard(times, mapOf(primary to null)))
+        val archivedOnly = repo.snapshot(id)!!
+        assertTrue(archivedOnly.cards.any { it.id == times })
+        assertEquals("2000:PRESENT,$wrapped,2000:PRESENT", archivedOnly.values.single { it.cardId == times }.textValue)
+        val profile = repo.exportProfile(com.valenting.ratinglist.data.preferences.AppPreferences(use24HourClock = false))
+        val decoded = com.valenting.ratinglist.data.backup.ProfileBackupCodec.decode(
+            com.valenting.ratinglist.data.backup.ProfileBackupCodec.encode(profile))
+        assertEquals(profile, decoded)
+        repo.replaceProfile(decoded)
+        repo.setFieldArchived(id, archived, false)
+        val restored = repo.snapshot(id)!!
+        assertEquals("2000:PRESENT,$wrapped,2000:PRESENT", restored.cardDraft(times)[archived])
+        assertEquals("2000:PRESENT", restored.primaryRaw(present))
+    }
+
 }

@@ -54,8 +54,8 @@ class ExtendedDateTest {
         }
         val raw = "@3/0/0,@1/2/29,@5/0,@3/0/0"
         assertEquals(raw, PartialDate.encodeList(PartialDate.decodeList(raw)))
-        assertFalse(CardValueDraft.valid(FieldType.PERIOD, "@1/2/29:@1/3/1"))
-        assertFalse(CardValueDraft.valid(FieldType.PERIOD, "2024:@0/2024/2/29/15"))
+        assertTrue(CardValueDraft.valid(FieldType.PERIOD, "@1/2/29:@1/3/1"))
+        assertTrue(CardValueDraft.valid(FieldType.PERIOD, "2024:@0/2024/2/29/15"))
     }
 
     @Test fun sortingKeepsCoarsestGroupsInOrderAndReversesOnlyChronology() {
@@ -95,7 +95,11 @@ class ExtendedDateTest {
         assertEquals("12 AM", display("@3/0", false))
         assertEquals("0 min 5 s", display("@4/0/5"))
         assertEquals("0 s", display("@5/0"))
-        assertEquals("December 24, 2026 — 15:30:45", display("@0/2026/12/24/15/30/45"))
+        assertEquals("December 24, 2026, 15:30:45", display("@0/2026/12/24/15/30/45"))
+        assertEquals("December 24, 2026, 3:30:45 PM", display("@0/2026/12/24/15/30/45", false))
+        assertEquals("24 Décembre 2026, 15:30:45", display("@0/2026/12/24/15/30/45", locale = Locale.FRENCH, dayLabel = "Jour"))
+        assertEquals("Day 15, 08 h", display("@2/15/8"))
+        assertEquals("December 24, 15:30", display("@1/12/24/15/30"))
         val clock = LocalDateTime.of(2026, 12, 24, 15, 30, 45, 999999999)
         assertEquals("@0/2026/12/24/15/30/45", PartialDate.now(clock).encode())
     }
@@ -137,7 +141,7 @@ class ExtendedDateTest {
         }
     }
 
-    @Test fun leapYearsAndBoundedPeriodValidationDoNotNarrowArbitraryYears() {
+    @Test fun leapYearsAndPeriodValidationDoNotNarrowArbitraryYears() {
         val leap = PartialDate(month = 2, day = 29)
         assertTrue(leap.allows(DateComponent.YEAR, 0))
         assertTrue(leap.allows(DateComponent.YEAR, -400))
@@ -149,17 +153,17 @@ class ExtendedDateTest {
         assertFalse(leap.allows(DateComponent.YEAR, -hugeLeap + 100.toBigInteger()))
         assertEquals(leap, leap.withComponent(DateComponent.YEAR, hugeLeap)!!.withComponent(DateComponent.YEAR, null))
         assertTrue(PartialDate(hugeLeap, 2, 29).canSelect(DateComponent.HOUR))
-        assertFalse(PartialPeriod.canEnd(PartialDate(0), PartialDate(1)))
-        assertFalse(PartialPeriod.canEnd(PartialDate(1), PartialDate(hugeLeap)))
-        assertFalse(CardValueDraft.valid(FieldType.PERIOD, "@0/0:1"))
+        assertTrue(PartialPeriod.canEnd(PartialDate(0), PartialDate(1)))
+        assertTrue(PartialPeriod.canEnd(PartialDate(1), PartialDate(hugeLeap)))
+        assertTrue(CardValueDraft.valid(FieldType.PERIOD, "@0/0:1"))
         assertTrue(CardValueDraft.valid(FieldType.PERIOD, "1:9999"))
         assertFalse(runCatching { PartialDate.startingAt(DateComponent.MONTH, "4294967297".toBigInteger()) }.isSuccess)
     }
 
 
-    @Test fun pickerDefaultsUseEveryLocalClockComponentButPreserveExistingValues() {
+    @Test fun pickerDefaultsSelectOnlyYearAndPreserveExistingValues() {
         val clock = LocalDateTime.of(2026, 12, 24, 21, 48, 55)
-        val expected = listOf(2026, 12, 24, 21, 48, 55).map(Int::toBigInteger)
+        val expected = listOf(2026.toBigInteger(), null, null, null, null, null)
         val saved = PartialDate(1999, 3, 10, 4, 17, 26)
         for (component in DateComponent.entries) {
             assertEquals(expected[component.ordinal], datePickerStartValue(null, component, clock))
@@ -170,13 +174,13 @@ class ExtendedDateTest {
         assertEquals("@1/2/29", leap.encode())
     }
 
-    @Test fun pickerDefaultsChooseTheNearestLegalValueWithoutChangingOtherComponents() {
+    @Test fun pickerDefaultsKeepNonYearComponentsEmptyAndChooseNearestLegalYear() {
         val clock = LocalDateTime.of(2025, 1, 31, 23, 59, 59)
         val february = PartialDate(2025, 2)
-        assertEquals(28.toBigInteger(), datePickerStartValue(february, DateComponent.DAY, clock))
+        assertNull(datePickerStartValue(february, DateComponent.DAY, clock))
         assertEquals("2025-02", february.encode())
         val day31 = PartialDate(day = 31)
-        assertEquals(1.toBigInteger(), datePickerStartValue(day31, DateComponent.MONTH, clock.withMonth(2).withDayOfMonth(28)))
+        assertNull(datePickerStartValue(day31, DateComponent.MONTH, clock.withMonth(2).withDayOfMonth(28)))
         assertEquals("@2/31", day31.encode())
         val leap = PartialDate(month = 2, day = 29)
         assertEquals(2096.toBigInteger(), datePickerStartValue(leap, DateComponent.YEAR, clock.withYear(2100)))

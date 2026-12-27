@@ -188,7 +188,7 @@
     <string name="action_add_period">+ Period</string>
     <string name="action_remove_period">Remove</string>
     <string name="action_remove_date">Remove</string>
-    <string name="period_invalid">Select both dates; the end must not be before the start.</string>
+    <string name="period_invalid">The endpoints must be compatible and form a valid period.</string>
     <string name="action_ignore">Ignore</string>
     <string name="restore_field_title">Restore archived field?</string>
     <string name="restore_collection_choice">Choose a collection to restore with its original template and cards. Restoring discards your current creation draft. Ignore to create a new collection instead.</string>
@@ -267,4 +267,37 @@
     <string name="date_year_calendar_invalid">This year is incompatible with the selected date.</string>
     <string name="time_format_24">Time: 24h</string>
     <string name="time_format_12">Time: 12h</string>
+    <string name="period_start">Start</string>
+    <string name="period_end">End</string>
+    <string name="period_present">Present</string>
+    <string name="period_missing_endpoint">Select both Start and End.</string>
+    <string name="period_precision_mismatch">Start and End must begin with the same component. Adjust End.</string>
+    <string name="period_present_requires_year">Start must include a year to use Present.</string>
+    <string name="period_present_future">Start cannot be later than Present.</string>
+    <string name="period_duration_unavailable">Duration unavailable</string>
+    <string name="duration_range">%1$s to %2$s</string>
+    <plurals name="duration_years">
+        <item quantity="one">%s year</item>
+        <item quantity="other">%s years</item>
+    </plurals>
+    <plurals name="duration_months">
+        <item quantity="one">%s month</item>
+        <item quantity="other">%s months</item>
+    </plurals>
+    <plurals name="duration_days">
+        <item quantity="one">%s day</item>
+        <item quantity="other">%s days</item>
+    </plurals>
+    <plurals name="duration_hours">
+        <item quantity="one">%s hour</item>
+        <item quantity="other">%s hours</item>
+    </plurals>
+    <plurals name="duration_minutes">
+        <item quantity="one">%s minute</item>
+        <item quantity="other">%s minutes</item>
+    </plurals>
+    <plurals name="duration_seconds">
+        <item quantity="one">%s second</item>
+        <item quantity="other">%s seconds</item>
+    </plurals>
 </resources>

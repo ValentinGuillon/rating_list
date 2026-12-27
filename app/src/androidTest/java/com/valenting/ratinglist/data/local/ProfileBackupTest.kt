@@ -193,7 +193,7 @@ class ProfileBackupTest {
         val profile = InstrumentationRegistry.getInstrumentation().context.assets
             .open("rating-list-test-profile.json").use(ProfileBackupCodec::read)
         assertEquals(10, profile.collections.size)
-        assertEquals(74, profile.cardCount)
+        assertEquals(85, profile.cardCount)
         assertEquals(1, profile.archivedCount)
         assertEquals(3, profile.collections.count { it.collection.name == "Test lab" })
         val lab = profile.collections.single { it.collection.creationOrder == 1L }
@@ -229,6 +229,10 @@ class ProfileBackupTest {
                 assertTrue(ordered.drop(filled).all { snapshot.primaryRaw(it.id).isBlank() })
             }
         }
+        val periods = restored.collections.single { it.collection.name == "Period primary" }
+        assertEquals(17, periods.cards.size)
+        assertTrue(periods.values.any { it.textValue == "@1/2/1:@1/3" })
+        assertTrue(periods.values.any { it.textValue == "2000:PRESENT" })
         val tags = restored.collections.single { it.collection.name == "Tags primary" }
         val selected = setOf("Com", "com")
         val field = tags.primaryField()

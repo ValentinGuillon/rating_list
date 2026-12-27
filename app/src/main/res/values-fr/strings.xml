@@ -189,7 +189,7 @@
     <string name="action_add_period">+ Période</string>
     <string name="action_remove_period">Retirer</string>
     <string name="action_remove_date">Retirer</string>
-    <string name="period_invalid">Sélectionnez les deux dates ; la fin ne doit pas précéder le début.</string>
+    <string name="period_invalid">Les dates doivent être compatibles et former une période valide.</string>
     <string name="action_ignore">Ignorer</string>
     <string name="restore_field_title">Restaurer le champ archivé ?</string>
     <string name="restore_collection_choice">Choisissez une collection à restaurer avec son modèle et ses fiches. La restauration abandonne le brouillon actuel. Ignorez pour créer une nouvelle collection.</string>
@@ -269,4 +269,43 @@
     <string name="date_year_calendar_invalid">Cette année est incompatible avec la date sélectionnée.</string>
     <string name="time_format_24">Heure : 24 h</string>
     <string name="time_format_12">Heure : 12 h</string>
+    <string name="period_start">Début</string>
+    <string name="period_end">Fin</string>
+    <string name="period_present">Présent</string>
+    <string name="period_missing_endpoint">Sélectionnez le début et la fin.</string>
+    <string name="period_precision_mismatch">Le début et la fin doivent commencer par la même composante. Corrigez la fin.</string>
+    <string name="period_present_requires_year">Le début doit contenir une année pour utiliser Présent.</string>
+    <string name="period_present_future">Le début ne peut pas être après le moment présent.</string>
+    <string name="period_duration_unavailable">Durée indisponible</string>
+    <string name="duration_range">%1$s à %2$s</string>
+    <plurals name="duration_years">
+        <item quantity="one">%s an</item>
+        <item quantity="many">%s ans</item>
+        <item quantity="other">%s ans</item>
+    </plurals>
+    <plurals name="duration_months">
+        <item quantity="one">%s mois</item>
+        <item quantity="many">%s mois</item>
+        <item quantity="other">%s mois</item>
+    </plurals>
+    <plurals name="duration_days">
+        <item quantity="one">%s jour</item>
+        <item quantity="many">%s jours</item>
+        <item quantity="other">%s jours</item>
+    </plurals>
+    <plurals name="duration_hours">
+        <item quantity="one">%s heure</item>
+        <item quantity="many">%s heures</item>
+        <item quantity="other">%s heures</item>
+    </plurals>
+    <plurals name="duration_minutes">
+        <item quantity="one">%s minute</item>
+        <item quantity="many">%s minutes</item>
+        <item quantity="other">%s minutes</item>
+    </plurals>
+    <plurals name="duration_seconds">
+        <item quantity="one">%s seconde</item>
+        <item quantity="many">%s secondes</item>
+        <item quantity="other">%s secondes</item>
+    </plurals>
 </resources>

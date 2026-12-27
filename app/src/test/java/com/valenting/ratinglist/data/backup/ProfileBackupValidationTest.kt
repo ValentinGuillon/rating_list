@@ -158,7 +158,7 @@ class ProfileBackupValidationTest {
         for (raw in listOf("", "1,,2", "1,2,", "01,2", "1,2.00", "1,NaN", "1,1E+100001", "1/0", "1/-2", "01/2", "1 / 2", "1.5/2", "1/2/3"))
             rejected(modified { s -> s.copy(values = s.values.map { if (it.numberValue != null) it.copy(numberValue = raw) else it }) })
     }
-    @Test fun extendedDatePayloadsRemainStrictAndPeriodsKeepCalendarEndpoints() {
+    @Test fun extendedDateAndPeriodPayloadsRemainStrict() {
         val original = fixture()
         val source = original.collections.single()
         val date = source.fields.single { it.type == FieldType.DATE.name }
@@ -170,7 +170,13 @@ class ProfileBackupValidationTest {
         for (invalid in listOf("@1/2/30", "@4/60", "@0/2024", "@3/12/0,", "@2/31/24")) {
             assertTrue(runCatching { ProfileBackupValidation.validate(replace(date.id, invalid)) }.isFailure)
         }
-        assertTrue(runCatching { ProfileBackupValidation.validate(replace(period.id, "@1/2/29:@1/3/1")) }.isFailure)
+        ProfileBackupValidation.validate(replace(period.id, "@1/2/29:@1/3/1,@3/23/0:@3/2/0,2024:PRESENT,@0/0:1,2024:PRESENT"))
+        for (invalid in listOf("@1/2:PRESENT", "2024:@1/2", "2024:present", "2024-12-31:2024",
+            "@1/2/29/23:@1/2/29/0", "2024:PRESENT,", "2024:", "PRESENT:2024", "2024:PRESENT:2025")) {
+            rejected(replace(period.id, invalid))
+        }
+        // A Present marker remains readable regardless of a changed clock.
+        ProfileBackupValidation.validate(replace(period.id, "@0/100000000000000000000000:PRESENT"))
     }
 
 }
