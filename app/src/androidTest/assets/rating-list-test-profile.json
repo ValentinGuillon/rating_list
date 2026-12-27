@@ -1,6 +1,6 @@
 {
   "format": "rating-list-profile",
-  "version": 14,
+  "version": 15,
   "preferences": {
     "language": "en",
     "darkTheme": null,
@@ -17,6 +17,8 @@
       "secondaryFieldId": "60025f6e-d3c4-56d2-8333-72286e21eed5",
       "sortChoiceId": null,
       "sortTagKeys": null,
+      "sortStrategy": "DEFAULT",
+      "searchCriteria": null,
       "fields": [
         {
           "id": "82fd74d9-00bb-5615-9c6c-529ca3f944e4",
@@ -210,37 +212,48 @@
       ],
       "cards": [
         {
-          "id": "1f37f61f-a75c-5794-98f9-25703db141ff"
+          "id": "1f37f61f-a75c-5794-98f9-25703db141ff",
+          "creationOrder": 9
         },
         {
-          "id": "20a456dd-0ddf-593b-aa94-9b195a9d24ef"
+          "id": "20a456dd-0ddf-593b-aa94-9b195a9d24ef",
+          "creationOrder": 3
         },
         {
-          "id": "2566e07e-6400-5a9a-b495-f596aa6dfa49"
+          "id": "2566e07e-6400-5a9a-b495-f596aa6dfa49",
+          "creationOrder": 8
         },
         {
-          "id": "266ab92c-8d59-5eff-a1cd-50b8a53cf966"
+          "id": "266ab92c-8d59-5eff-a1cd-50b8a53cf966",
+          "creationOrder": 10
         },
         {
-          "id": "2da72999-37ce-52c4-b36e-e25154000b49"
+          "id": "2da72999-37ce-52c4-b36e-e25154000b49",
+          "creationOrder": 2
         },
         {
-          "id": "343872de-a389-5f7b-809f-1d00cd349b12"
+          "id": "343872de-a389-5f7b-809f-1d00cd349b12",
+          "creationOrder": 6
         },
         {
-          "id": "889028fd-80bf-573f-ae7b-e7d8466b0ffc"
+          "id": "889028fd-80bf-573f-ae7b-e7d8466b0ffc",
+          "creationOrder": 5
         },
         {
-          "id": "a1c61a55-e37c-573f-89ac-a42b8baaf500"
+          "id": "a1c61a55-e37c-573f-89ac-a42b8baaf500",
+          "creationOrder": 11
         },
         {
-          "id": "a2f2a077-e522-5bd4-807e-149fdc724654"
+          "id": "a2f2a077-e522-5bd4-807e-149fdc724654",
+          "creationOrder": 7
         },
         {
-          "id": "b5bca19b-dd31-578c-a6bf-caa58cb02a5a"
+          "id": "b5bca19b-dd31-578c-a6bf-caa58cb02a5a",
+          "creationOrder": 1
         },
         {
-          "id": "f1ce39c9-acbd-58bd-a879-988f8f275ccd"
+          "id": "f1ce39c9-acbd-58bd-a879-988f8f275ccd",
+          "creationOrder": 4
         }
       ],
       "choiceOptions": [
@@ -1209,6 +1222,8 @@
       "secondaryFieldId": "5fb94390-2490-5169-8b29-0b36d9947f55",
       "sortChoiceId": null,
       "sortTagKeys": null,
+      "sortStrategy": "DEFAULT",
+      "searchCriteria": null,
       "fields": [
         {
           "id": "f828e36b-47cd-5e07-98bd-e3b4d5a7d1a2",
@@ -1240,37 +1255,48 @@
       ],
       "cards": [
         {
-          "id": "295667ea-2834-5157-8a44-31377fcac1e5"
+          "id": "295667ea-2834-5157-8a44-31377fcac1e5",
+          "creationOrder": 4
         },
         {
-          "id": "46c351fa-b566-5251-99b6-052a21c6fd4d"
+          "id": "46c351fa-b566-5251-99b6-052a21c6fd4d",
+          "creationOrder": 6
         },
         {
-          "id": "6cf79664-d24f-55ee-bb33-0747caacfa35"
+          "id": "6cf79664-d24f-55ee-bb33-0747caacfa35",
+          "creationOrder": 8
         },
         {
-          "id": "7f4e2b9a-f390-50b6-a811-bf5d7c71e61b"
+          "id": "7f4e2b9a-f390-50b6-a811-bf5d7c71e61b",
+          "creationOrder": 7
         },
         {
-          "id": "8f9467ce-c543-5ba4-aa61-a554124f3100"
+          "id": "8f9467ce-c543-5ba4-aa61-a554124f3100",
+          "creationOrder": 11
         },
         {
-          "id": "91ed4fa5-87b8-5a45-8d10-48134074267b"
+          "id": "91ed4fa5-87b8-5a45-8d10-48134074267b",
+          "creationOrder": 10
         },
         {
-          "id": "9f180dda-fe02-56d6-8c03-46c059b48e48"
+          "id": "9f180dda-fe02-56d6-8c03-46c059b48e48",
+          "creationOrder": 5
         },
         {
-          "id": "a62acc26-3564-5277-a166-a44df99b6e09"
+          "id": "a62acc26-3564-5277-a166-a44df99b6e09",
+          "creationOrder": 1
         },
         {
-          "id": "aa729d35-77df-5d08-a048-e028733ab649"
+          "id": "aa729d35-77df-5d08-a048-e028733ab649",
+          "creationOrder": 3
         },
         {
-          "id": "ad1d7800-ecec-577d-badc-29ffe2ca4a76"
+          "id": "ad1d7800-ecec-577d-badc-29ffe2ca4a76",
+          "creationOrder": 9
         },
         {
-          "id": "c5b223e7-0107-561c-bb1b-8df481480258"
+          "id": "c5b223e7-0107-561c-bb1b-8df481480258",
+          "creationOrder": 2
         }
       ],
       "choiceOptions": [
@@ -1576,6 +1602,8 @@
       "secondaryFieldId": "0a020198-a203-522e-a209-49ed420b3650",
       "sortChoiceId": null,
       "sortTagKeys": null,
+      "sortStrategy": "DEFAULT",
+      "searchCriteria": null,
       "fields": [
         {
           "id": "1f667e4f-91be-5c69-9570-da4ba289682b",
@@ -1598,22 +1626,28 @@
       ],
       "cards": [
         {
-          "id": "005b4557-8ae9-5f37-a3ce-9f1d90358848"
+          "id": "005b4557-8ae9-5f37-a3ce-9f1d90358848",
+          "creationOrder": 1
         },
         {
-          "id": "077dabb0-509b-5a7e-a0b8-8044bea60ccf"
+          "id": "077dabb0-509b-5a7e-a0b8-8044bea60ccf",
+          "creationOrder": 6
         },
         {
-          "id": "1af324ea-485f-514c-839f-69442a2b5f89"
+          "id": "1af324ea-485f-514c-839f-69442a2b5f89",
+          "creationOrder": 2
         },
         {
-          "id": "1de02613-19fc-5df4-aea0-b9844fc3d735"
+          "id": "1de02613-19fc-5df4-aea0-b9844fc3d735",
+          "creationOrder": 5
         },
         {
-          "id": "57d118b1-ec7b-55a2-b85a-4168b5310d68"
+          "id": "57d118b1-ec7b-55a2-b85a-4168b5310d68",
+          "creationOrder": 3
         },
         {
-          "id": "64768eb8-b96f-589a-a0d8-982e81650011"
+          "id": "64768eb8-b96f-589a-a0d8-982e81650011",
+          "creationOrder": 4
         }
       ],
       "choiceOptions": [],
@@ -1720,6 +1754,8 @@
       "secondaryFieldId": "baba01a8-86ca-5d72-b102-a32936184277",
       "sortChoiceId": null,
       "sortTagKeys": null,
+      "sortStrategy": "DEFAULT",
+      "searchCriteria": null,
       "fields": [
         {
           "id": "329690b8-3667-534d-ab16-df5859db0b7a",
@@ -1742,55 +1778,72 @@
       ],
       "cards": [
         {
-          "id": "0fe59d57-e1dd-5e5c-8f23-b529362446ea"
+          "id": "0fe59d57-e1dd-5e5c-8f23-b529362446ea",
+          "creationOrder": 17
         },
         {
-          "id": "17fb35cb-7e01-554c-97f7-d39d1978fb9a"
+          "id": "17fb35cb-7e01-554c-97f7-d39d1978fb9a",
+          "creationOrder": 7
         },
         {
-          "id": "2e131aae-694f-5923-af22-797725a06cb7"
+          "id": "2e131aae-694f-5923-af22-797725a06cb7",
+          "creationOrder": 14
         },
         {
-          "id": "373b859f-266e-5e74-a043-99e336f84cb2"
+          "id": "373b859f-266e-5e74-a043-99e336f84cb2",
+          "creationOrder": 12
         },
         {
-          "id": "66438417-be56-5a6c-8674-cbe39735a42b"
+          "id": "66438417-be56-5a6c-8674-cbe39735a42b",
+          "creationOrder": 13
         },
         {
-          "id": "72c363d6-cbe9-5604-a1ce-2e3e596df99c"
+          "id": "72c363d6-cbe9-5604-a1ce-2e3e596df99c",
+          "creationOrder": 15
         },
         {
-          "id": "7ff34f2f-622a-5206-aca1-b9683825372f"
+          "id": "7ff34f2f-622a-5206-aca1-b9683825372f",
+          "creationOrder": 16
         },
         {
-          "id": "9377b0da-349a-5f46-8c8c-066be1e79895"
+          "id": "9377b0da-349a-5f46-8c8c-066be1e79895",
+          "creationOrder": 2
         },
         {
-          "id": "9bc2b73b-63db-5803-bdfa-98489a2f26cb"
+          "id": "9bc2b73b-63db-5803-bdfa-98489a2f26cb",
+          "creationOrder": 5
         },
         {
-          "id": "9c23180b-6d9d-5dee-a9a8-b54e82467f89"
+          "id": "9c23180b-6d9d-5dee-a9a8-b54e82467f89",
+          "creationOrder": 6
         },
         {
-          "id": "9e07f0a2-85ce-5452-b945-211dcc0d8208"
+          "id": "9e07f0a2-85ce-5452-b945-211dcc0d8208",
+          "creationOrder": 4
         },
         {
-          "id": "d7c6cfd1-95d3-5708-9cde-70ba340ce1f7"
+          "id": "d7c6cfd1-95d3-5708-9cde-70ba340ce1f7",
+          "creationOrder": 11
         },
         {
-          "id": "e4bd4f6d-30cd-5f99-85b0-d784af1d11e3"
+          "id": "e4bd4f6d-30cd-5f99-85b0-d784af1d11e3",
+          "creationOrder": 1
         },
         {
-          "id": "e917527f-e9dd-58b6-be24-06ef93bab06b"
+          "id": "e917527f-e9dd-58b6-be24-06ef93bab06b",
+          "creationOrder": 8
         },
         {
-          "id": "ead95ec5-4f62-50f0-b3b0-55ae64c12788"
+          "id": "ead95ec5-4f62-50f0-b3b0-55ae64c12788",
+          "creationOrder": 9
         },
         {
-          "id": "f82179a5-38d9-503e-b629-edafcf02c8a9"
+          "id": "f82179a5-38d9-503e-b629-edafcf02c8a9",
+          "creationOrder": 10
         },
         {
-          "id": "feac50e5-f579-5ff6-a58f-638e613685d4"
+          "id": "feac50e5-f579-5ff6-a58f-638e613685d4",
+          "creationOrder": 3
         }
       ],
       "choiceOptions": [],
@@ -2095,6 +2148,8 @@
       "secondaryFieldId": "a4718ce1-d5d2-59a4-9b87-f737a74a181f",
       "sortChoiceId": null,
       "sortTagKeys": null,
+      "sortStrategy": "DEFAULT",
+      "searchCriteria": null,
       "fields": [
         {
           "id": "78921706-f07c-5640-8ad1-28195e1e6eed",
@@ -2117,55 +2172,72 @@
       ],
       "cards": [
         {
-          "id": "0e5f3df2-6099-54f6-837f-ab3ab08d010a"
+          "id": "0e5f3df2-6099-54f6-837f-ab3ab08d010a",
+          "creationOrder": 16
         },
         {
-          "id": "226dd138-19cb-515a-804f-b8776c7b097f"
+          "id": "226dd138-19cb-515a-804f-b8776c7b097f",
+          "creationOrder": 13
         },
         {
-          "id": "483a7a3c-3074-56c1-a114-9c093c40c782"
+          "id": "483a7a3c-3074-56c1-a114-9c093c40c782",
+          "creationOrder": 1
         },
         {
-          "id": "5f243c14-ca44-5c4a-b8ea-109c307559b1"
+          "id": "5f243c14-ca44-5c4a-b8ea-109c307559b1",
+          "creationOrder": 10
         },
         {
-          "id": "6a9b7f2c-76fe-57e2-a6f1-6564760cbff6"
+          "id": "6a9b7f2c-76fe-57e2-a6f1-6564760cbff6",
+          "creationOrder": 9
         },
         {
-          "id": "6c88b784-2f6d-5599-9fb4-d8a06dc462fa"
+          "id": "6c88b784-2f6d-5599-9fb4-d8a06dc462fa",
+          "creationOrder": 8
         },
         {
-          "id": "6fa39f7c-622d-506a-bca5-1d27da75a560"
+          "id": "6fa39f7c-622d-506a-bca5-1d27da75a560",
+          "creationOrder": 17
         },
         {
-          "id": "933e7e1c-0605-58dc-a53a-2f1062f719d4"
+          "id": "933e7e1c-0605-58dc-a53a-2f1062f719d4",
+          "creationOrder": 2
         },
         {
-          "id": "986d53c3-ae4c-5b5b-b04a-4c3f84b6e6c1"
+          "id": "986d53c3-ae4c-5b5b-b04a-4c3f84b6e6c1",
+          "creationOrder": 5
         },
         {
-          "id": "b1d33164-ba9b-525a-ad43-e7c5c9387300"
+          "id": "b1d33164-ba9b-525a-ad43-e7c5c9387300",
+          "creationOrder": 3
         },
         {
-          "id": "c68e4f24-1092-5672-85e5-8ab647f5e7da"
+          "id": "c68e4f24-1092-5672-85e5-8ab647f5e7da",
+          "creationOrder": 6
         },
         {
-          "id": "d74d5e52-71e7-5ee8-8e4a-06c3207bf601"
+          "id": "d74d5e52-71e7-5ee8-8e4a-06c3207bf601",
+          "creationOrder": 12
         },
         {
-          "id": "e08f463c-75a9-52b0-b9ce-777025ac0306"
+          "id": "e08f463c-75a9-52b0-b9ce-777025ac0306",
+          "creationOrder": 14
         },
         {
-          "id": "e5caa04a-fafa-5411-ac0f-09c5185d747f"
+          "id": "e5caa04a-fafa-5411-ac0f-09c5185d747f",
+          "creationOrder": 11
         },
         {
-          "id": "ebcbf366-5209-5001-8093-5eb2174fda20"
+          "id": "ebcbf366-5209-5001-8093-5eb2174fda20",
+          "creationOrder": 15
         },
         {
-          "id": "ee94ae0f-8673-5fd2-9689-ab4a3de98b6e"
+          "id": "ee94ae0f-8673-5fd2-9689-ab4a3de98b6e",
+          "creationOrder": 4
         },
         {
-          "id": "ef915e42-621e-5e53-b148-630a724da54d"
+          "id": "ef915e42-621e-5e53-b148-630a724da54d",
+          "creationOrder": 7
         }
       ],
       "choiceOptions": [],
@@ -2470,6 +2542,8 @@
       "secondaryFieldId": "5da44ab2-5b71-587c-9704-9f9b58bf722e",
       "sortChoiceId": null,
       "sortTagKeys": null,
+      "sortStrategy": "DEFAULT",
+      "searchCriteria": null,
       "fields": [
         {
           "id": "b0dba53b-6a36-5840-9893-532086824e2d",
@@ -2501,25 +2575,32 @@
       ],
       "cards": [
         {
-          "id": "6b9c641a-c340-561b-9e6c-cfaa71101910"
+          "id": "6b9c641a-c340-561b-9e6c-cfaa71101910",
+          "creationOrder": 3
         },
         {
-          "id": "7a187548-4988-5d9d-ba20-1edb52536c0b"
+          "id": "7a187548-4988-5d9d-ba20-1edb52536c0b",
+          "creationOrder": 2
         },
         {
-          "id": "91ba5971-8c52-5f59-979c-e070002a0db3"
+          "id": "91ba5971-8c52-5f59-979c-e070002a0db3",
+          "creationOrder": 5
         },
         {
-          "id": "bebf34bf-7465-5549-8be3-207db0dbdbd0"
+          "id": "bebf34bf-7465-5549-8be3-207db0dbdbd0",
+          "creationOrder": 6
         },
         {
-          "id": "bfdf934f-e084-58a6-a69d-3583d4a46c4f"
+          "id": "bfdf934f-e084-58a6-a69d-3583d4a46c4f",
+          "creationOrder": 1
         },
         {
-          "id": "c2f06619-9e58-5896-82d6-fe2f87948c6b"
+          "id": "c2f06619-9e58-5896-82d6-fe2f87948c6b",
+          "creationOrder": 4
         },
         {
-          "id": "ea95c0e8-6a8b-5858-8d28-56e98cd930bd"
+          "id": "ea95c0e8-6a8b-5858-8d28-56e98cd930bd",
+          "creationOrder": 7
         }
       ],
       "choiceOptions": [
@@ -2681,6 +2762,8 @@
       "secondaryFieldId": "176e7d82-1cc5-5a84-b0f7-b9d4fccc9b42",
       "sortChoiceId": null,
       "sortTagKeys": null,
+      "sortStrategy": "DEFAULT",
+      "searchCriteria": null,
       "fields": [
         {
           "id": "59d2e21f-412a-58fa-9855-9c0f5e9d6418",
@@ -2712,25 +2795,32 @@
       ],
       "cards": [
         {
-          "id": "133ef381-1db8-5f3c-bf55-c761550ebdef"
+          "id": "133ef381-1db8-5f3c-bf55-c761550ebdef",
+          "creationOrder": 6
         },
         {
-          "id": "1b3cf387-a26d-5748-b9cd-f335b200f351"
+          "id": "1b3cf387-a26d-5748-b9cd-f335b200f351",
+          "creationOrder": 5
         },
         {
-          "id": "4d7ce813-e92a-5166-b815-e049fbca8e30"
+          "id": "4d7ce813-e92a-5166-b815-e049fbca8e30",
+          "creationOrder": 7
         },
         {
-          "id": "96da01a5-9f49-5f5e-b04c-d9faa68dd48e"
+          "id": "96da01a5-9f49-5f5e-b04c-d9faa68dd48e",
+          "creationOrder": 4
         },
         {
-          "id": "aedd3cca-ef4a-5e5d-a97e-cd174c23b01b"
+          "id": "aedd3cca-ef4a-5e5d-a97e-cd174c23b01b",
+          "creationOrder": 2
         },
         {
-          "id": "b5f8b169-a690-5c95-8104-2a46239a7eb1"
+          "id": "b5f8b169-a690-5c95-8104-2a46239a7eb1",
+          "creationOrder": 3
         },
         {
-          "id": "c46156f7-4acd-5f21-89ab-2b587b4b6c06"
+          "id": "c46156f7-4acd-5f21-89ab-2b587b4b6c06",
+          "creationOrder": 1
         }
       ],
       "choiceOptions": [
@@ -2880,6 +2970,8 @@
       "secondaryFieldId": "62feace8-dfcd-5af6-9e96-292d4110f616",
       "sortChoiceId": null,
       "sortTagKeys": null,
+      "sortStrategy": "DEFAULT",
+      "searchCriteria": null,
       "fields": [
         {
           "id": "8516be87-80f6-59f9-9deb-1137a74c5d34",
@@ -2920,25 +3012,32 @@
       ],
       "cards": [
         {
-          "id": "213fa4b7-f2e7-5d00-9c93-28ac366dbc12"
+          "id": "213fa4b7-f2e7-5d00-9c93-28ac366dbc12",
+          "creationOrder": 5
         },
         {
-          "id": "289a693c-0833-5d0f-a50a-62f7bab376a2"
+          "id": "289a693c-0833-5d0f-a50a-62f7bab376a2",
+          "creationOrder": 1
         },
         {
-          "id": "2ef875a6-013f-5279-b26e-d87dc2e20d39"
+          "id": "2ef875a6-013f-5279-b26e-d87dc2e20d39",
+          "creationOrder": 7
         },
         {
-          "id": "362abbb7-638c-5a63-a8f3-716976fe018e"
+          "id": "362abbb7-638c-5a63-a8f3-716976fe018e",
+          "creationOrder": 6
         },
         {
-          "id": "3e0e3a1a-3a46-502a-81e8-127018345904"
+          "id": "3e0e3a1a-3a46-502a-81e8-127018345904",
+          "creationOrder": 4
         },
         {
-          "id": "694aba62-c272-5d80-b58e-a7d10da05ff8"
+          "id": "694aba62-c272-5d80-b58e-a7d10da05ff8",
+          "creationOrder": 3
         },
         {
-          "id": "fced31d6-2d30-5fb0-864d-ec4a08d19cab"
+          "id": "fced31d6-2d30-5fb0-864d-ec4a08d19cab",
+          "creationOrder": 2
         }
       ],
       "choiceOptions": [],
@@ -3117,6 +3216,8 @@
       "secondaryFieldId": "82a2d83e-b770-5c34-8593-2c752c1f6dc4",
       "sortChoiceId": null,
       "sortTagKeys": null,
+      "sortStrategy": "DEFAULT",
+      "searchCriteria": null,
       "fields": [
         {
           "id": "6b34d1be-e9c4-5eb5-8477-2afa93cdac58",
@@ -3148,13 +3249,16 @@
       ],
       "cards": [
         {
-          "id": "060bdbde-6236-592b-bc2c-e30a8ed94f00"
+          "id": "060bdbde-6236-592b-bc2c-e30a8ed94f00",
+          "creationOrder": 1
         },
         {
-          "id": "07be61ba-f98b-587b-aefc-f04a02e45367"
+          "id": "07be61ba-f98b-587b-aefc-f04a02e45367",
+          "creationOrder": 3
         },
         {
-          "id": "3f5b97d0-0643-59e9-8b47-630adc58970a"
+          "id": "3f5b97d0-0643-59e9-8b47-630adc58970a",
+          "creationOrder": 2
         }
       ],
       "choiceOptions": [
@@ -3247,6 +3351,8 @@
       "secondaryFieldId": null,
       "sortChoiceId": null,
       "sortTagKeys": null,
+      "sortStrategy": "DEFAULT",
+      "searchCriteria": null,
       "fields": [
         {
           "id": "0b57be46-b0cb-567d-8b4a-77e27d3d6ace",
@@ -3272,6 +3378,8 @@
       "secondaryFieldId": "69025914-765c-55d1-845e-36cf5234dee2",
       "sortChoiceId": null,
       "sortTagKeys": null,
+      "sortStrategy": "DEFAULT",
+      "searchCriteria": null,
       "fields": [
         {
           "id": "db585aba-7fa4-5b32-9778-8c098bbc91ad",
@@ -3294,49 +3402,64 @@
       ],
       "cards": [
         {
-          "id": "012f41d4-bc95-57db-bfea-de4e6c521bd2"
+          "id": "012f41d4-bc95-57db-bfea-de4e6c521bd2",
+          "creationOrder": 4
         },
         {
-          "id": "18fee685-f735-5fd6-ba3b-24035e7c3dcb"
+          "id": "18fee685-f735-5fd6-ba3b-24035e7c3dcb",
+          "creationOrder": 15
         },
         {
-          "id": "208910a6-1dda-55b3-bd6c-47e415f6dc58"
+          "id": "208910a6-1dda-55b3-bd6c-47e415f6dc58",
+          "creationOrder": 9
         },
         {
-          "id": "212aad83-53dd-5b90-a845-990a29c3cce0"
+          "id": "212aad83-53dd-5b90-a845-990a29c3cce0",
+          "creationOrder": 3
         },
         {
-          "id": "2438de0e-d66a-5fd3-a2ac-8ba4ade5c40b"
+          "id": "2438de0e-d66a-5fd3-a2ac-8ba4ade5c40b",
+          "creationOrder": 5
         },
         {
-          "id": "2eeb8665-a9a4-53a1-a738-fec54133c4a0"
+          "id": "2eeb8665-a9a4-53a1-a738-fec54133c4a0",
+          "creationOrder": 1
         },
         {
-          "id": "3d8163c3-ca8c-5dee-9cd7-62ddd652ef11"
+          "id": "3d8163c3-ca8c-5dee-9cd7-62ddd652ef11",
+          "creationOrder": 6
         },
         {
-          "id": "40a75a98-3255-569f-b67f-b575b36e12fc"
+          "id": "40a75a98-3255-569f-b67f-b575b36e12fc",
+          "creationOrder": 7
         },
         {
-          "id": "548504a5-219b-5fe3-8e0a-02c9fcb941b2"
+          "id": "548504a5-219b-5fe3-8e0a-02c9fcb941b2",
+          "creationOrder": 13
         },
         {
-          "id": "5968d337-edba-57f2-92b4-6f7c19738e75"
+          "id": "5968d337-edba-57f2-92b4-6f7c19738e75",
+          "creationOrder": 8
         },
         {
-          "id": "5c5801e6-2202-5f1f-b41c-ab23cac8ef87"
+          "id": "5c5801e6-2202-5f1f-b41c-ab23cac8ef87",
+          "creationOrder": 14
         },
         {
-          "id": "6bfecb41-7637-50a4-b330-c23edced8390"
+          "id": "6bfecb41-7637-50a4-b330-c23edced8390",
+          "creationOrder": 10
         },
         {
-          "id": "7f8c6cf5-6d7d-57d9-8c7f-a57dcf679590"
+          "id": "7f8c6cf5-6d7d-57d9-8c7f-a57dcf679590",
+          "creationOrder": 12
         },
         {
-          "id": "91ae1b95-c8e7-540f-a9f3-1e5902ed627c"
+          "id": "91ae1b95-c8e7-540f-a9f3-1e5902ed627c",
+          "creationOrder": 11
         },
         {
-          "id": "b12542df-1a40-5e3e-9b2c-eee9f740f175"
+          "id": "b12542df-1a40-5e3e-9b2c-eee9f740f175",
+          "creationOrder": 2
         }
       ],
       "choiceOptions": [],
@@ -3588,6 +3711,1010 @@
           "cardId": "b12542df-1a40-5e3e-9b2c-eee9f740f175",
           "fieldId": "db585aba-7fa4-5b32-9778-8c098bbc91ad",
           "text": ":::2:15:",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "choiceOptionId": null
+        }
+      ]
+    },
+    {
+      "id": "8f18350b-dbf0-5823-b596-ce36b65a44ae",
+      "name": "Advanced search lab",
+      "archived": false,
+      "creationOrder": 12,
+      "sortFieldId": "7ef2b877-c682-535e-9892-8765562e1e3d",
+      "descending": false,
+      "secondaryFieldId": "3cdc981f-8238-555c-b41c-b7c091d9adc6",
+      "sortChoiceId": null,
+      "sortTagKeys": null,
+      "sortStrategy": "DEFAULT",
+      "searchCriteria": null,
+      "fields": [
+        {
+          "id": "7ef2b877-c682-535e-9892-8765562e1e3d",
+          "name": "Title",
+          "type": "TEXT",
+          "position": 0,
+          "sortable": true,
+          "primary": true,
+          "archived": false
+        },
+        {
+          "id": "3cdc981f-8238-555c-b41c-b7c091d9adc6",
+          "name": "Rating",
+          "type": "CHOICE",
+          "position": 1,
+          "sortable": true,
+          "primary": false,
+          "archived": false
+        },
+        {
+          "id": "5f1c5934-68ff-57f1-8b15-7e2aa9d35f90",
+          "name": "Actors",
+          "type": "TAGS",
+          "position": 2,
+          "sortable": false,
+          "primary": false,
+          "archived": false
+        },
+        {
+          "id": "f077e64d-df2f-5f47-b79c-5ff8af296b1d",
+          "name": "Genre",
+          "type": "TAGS",
+          "position": 3,
+          "sortable": true,
+          "primary": false,
+          "archived": false
+        },
+        {
+          "id": "5839597f-c8f1-5ff6-b33e-4ed4de4ea531",
+          "name": "Release",
+          "type": "DATE",
+          "position": 4,
+          "sortable": true,
+          "primary": false,
+          "archived": false
+        },
+        {
+          "id": "f5620609-1c86-56fa-a2a1-26bf51ab26e8",
+          "name": "Filming",
+          "type": "PERIOD",
+          "position": 5,
+          "sortable": true,
+          "primary": false,
+          "archived": false
+        },
+        {
+          "id": "49004a6c-d6af-5964-a573-a81b7a43d303",
+          "name": "Runtime",
+          "type": "DURATION",
+          "position": 6,
+          "sortable": true,
+          "primary": false,
+          "archived": false
+        },
+        {
+          "id": "81bab153-ec62-5f38-b48d-fa5780feef85",
+          "name": "Score",
+          "type": "NUMBER",
+          "position": 7,
+          "sortable": true,
+          "primary": false,
+          "archived": false
+        },
+        {
+          "id": "7e6a615d-381a-5738-a9e4-3aabb31c5102",
+          "name": "Notes",
+          "type": "LONG_TEXT",
+          "position": 8,
+          "sortable": false,
+          "primary": false,
+          "archived": false
+        }
+      ],
+      "cards": [
+        {
+          "id": "06bf3c27-1502-5965-ad40-2c1d5edd7ed1",
+          "creationOrder": 3
+        },
+        {
+          "id": "4fa08872-ffce-568c-8764-43ae205ed3df",
+          "creationOrder": 8
+        },
+        {
+          "id": "50c5c3c0-a1bd-5d18-8ea9-20f4055bfe48",
+          "creationOrder": 10
+        },
+        {
+          "id": "5cf63ae4-cd8b-5a39-8072-b8e810008bac",
+          "creationOrder": 6
+        },
+        {
+          "id": "7106df76-e6b9-59b7-a4ec-2b00089ce2fd",
+          "creationOrder": null
+        },
+        {
+          "id": "828a47b6-1c5c-5c64-a54b-8792bdc9030c",
+          "creationOrder": 5
+        },
+        {
+          "id": "8b2c4764-621f-5958-9811-24e1ef3c9390",
+          "creationOrder": null
+        },
+        {
+          "id": "9c81d385-8597-5245-b654-3a223d4ccabd",
+          "creationOrder": 7
+        },
+        {
+          "id": "a437b408-4751-598e-91b8-dd855d047efc",
+          "creationOrder": 1
+        },
+        {
+          "id": "a943f126-5df8-518c-972e-1a5a764f9da7",
+          "creationOrder": 9
+        },
+        {
+          "id": "b119f409-a722-54b7-ba73-4fb616553958",
+          "creationOrder": 2
+        },
+        {
+          "id": "b7813938-388d-5ef3-a26b-8c6ffd493b63",
+          "creationOrder": 4
+        },
+        {
+          "id": "e3a9b416-dc5e-5b86-8475-550059a6a98b",
+          "creationOrder": 14
+        },
+        {
+          "id": "f68d5fc6-3601-5703-a8e8-0016c507a50d",
+          "creationOrder": 11
+        }
+      ],
+      "choiceOptions": [
+        {
+          "id": "65d8f93a-6907-50ac-bd7e-2aff43c414bf",
+          "fieldId": "3cdc981f-8238-555c-b41c-b7c091d9adc6",
+          "label": "S",
+          "position": 0
+        },
+        {
+          "id": "2f9ed037-45ba-5603-93ee-dc52552949a9",
+          "fieldId": "3cdc981f-8238-555c-b41c-b7c091d9adc6",
+          "label": "A+",
+          "position": 1
+        },
+        {
+          "id": "a1d2da48-0d73-5048-bca1-dfa0c2c65bad",
+          "fieldId": "3cdc981f-8238-555c-b41c-b7c091d9adc6",
+          "label": "A",
+          "position": 2
+        },
+        {
+          "id": "f92fe823-d793-5391-b496-a18692ee8eca",
+          "fieldId": "3cdc981f-8238-555c-b41c-b7c091d9adc6",
+          "label": "A-",
+          "position": 3
+        },
+        {
+          "id": "00b75819-f982-50e4-8544-5b1c3be58072",
+          "fieldId": "3cdc981f-8238-555c-b41c-b7c091d9adc6",
+          "label": "B",
+          "position": 4
+        },
+        {
+          "id": "5962fc5f-ea19-5bed-a11c-fcc1347b0320",
+          "fieldId": "3cdc981f-8238-555c-b41c-b7c091d9adc6",
+          "label": "C",
+          "position": 5
+        }
+      ],
+      "values": [
+        {
+          "cardId": "06bf3c27-1502-5965-ad40-2c1d5edd7ed1",
+          "fieldId": "3cdc981f-8238-555c-b41c-b7c091d9adc6",
+          "text": null,
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "choiceOptionId": "00b75819-f982-50e4-8544-5b1c3be58072"
+        },
+        {
+          "cardId": "06bf3c27-1502-5965-ad40-2c1d5edd7ed1",
+          "fieldId": "49004a6c-d6af-5964-a573-a81b7a43d303",
+          "text": ":::2::",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "choiceOptionId": null
+        },
+        {
+          "cardId": "06bf3c27-1502-5965-ad40-2c1d5edd7ed1",
+          "fieldId": "5839597f-c8f1-5ff6-b33e-4ed4de4ea531",
+          "text": "2001",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "choiceOptionId": null
+        },
+        {
+          "cardId": "06bf3c27-1502-5965-ad40-2c1d5edd7ed1",
+          "fieldId": "5f1c5934-68ff-57f1-8b15-7e2aa9d35f90",
+          "text": "Morgan Example",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "choiceOptionId": null
+        },
+        {
+          "cardId": "06bf3c27-1502-5965-ad40-2c1d5edd7ed1",
+          "fieldId": "7ef2b877-c682-535e-9892-8765562e1e3d",
+          "text": "Snowbound Adventure",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "choiceOptionId": null
+        },
+        {
+          "cardId": "06bf3c27-1502-5965-ad40-2c1d5edd7ed1",
+          "fieldId": "81bab153-ec62-5f38-b48d-fa5780feef85",
+          "text": null,
+          "number": "2/4",
+          "firstYear": null,
+          "latestYear": null,
+          "choiceOptionId": null
+        },
+        {
+          "cardId": "06bf3c27-1502-5965-ad40-2c1d5edd7ed1",
+          "fieldId": "f077e64d-df2f-5f47-b79c-5ff8af296b1d",
+          "text": "Adventure\nComedy",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "choiceOptionId": null
+        },
+        {
+          "cardId": "06bf3c27-1502-5965-ad40-2c1d5edd7ed1",
+          "fieldId": "f5620609-1c86-56fa-a2a1-26bf51ab26e8",
+          "text": "1999:2002",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "choiceOptionId": null
+        },
+        {
+          "cardId": "4fa08872-ffce-568c-8764-43ae205ed3df",
+          "fieldId": "3cdc981f-8238-555c-b41c-b7c091d9adc6",
+          "text": null,
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "choiceOptionId": "a1d2da48-0d73-5048-bca1-dfa0c2c65bad"
+        },
+        {
+          "cardId": "4fa08872-ffce-568c-8764-43ae205ed3df",
+          "fieldId": "49004a6c-d6af-5964-a573-a81b7a43d303",
+          "text": ":::1:20:,:::3::",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "choiceOptionId": null
+        },
+        {
+          "cardId": "4fa08872-ffce-568c-8764-43ae205ed3df",
+          "fieldId": "5839597f-c8f1-5ff6-b33e-4ed4de4ea531",
+          "text": "2007",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "choiceOptionId": null
+        },
+        {
+          "cardId": "4fa08872-ffce-568c-8764-43ae205ed3df",
+          "fieldId": "5f1c5934-68ff-57f1-8b15-7e2aa9d35f90",
+          "text": "Morgan Example",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "choiceOptionId": null
+        },
+        {
+          "cardId": "4fa08872-ffce-568c-8764-43ae205ed3df",
+          "fieldId": "7ef2b877-c682-535e-9892-8765562e1e3d",
+          "text": "Long Voyage",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "choiceOptionId": null
+        },
+        {
+          "cardId": "4fa08872-ffce-568c-8764-43ae205ed3df",
+          "fieldId": "81bab153-ec62-5f38-b48d-fa5780feef85",
+          "text": null,
+          "number": "12,3,25",
+          "firstYear": null,
+          "latestYear": null,
+          "choiceOptionId": null
+        },
+        {
+          "cardId": "4fa08872-ffce-568c-8764-43ae205ed3df",
+          "fieldId": "f077e64d-df2f-5f47-b79c-5ff8af296b1d",
+          "text": "Drama\nAdventure",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "choiceOptionId": null
+        },
+        {
+          "cardId": "4fa08872-ffce-568c-8764-43ae205ed3df",
+          "fieldId": "f5620609-1c86-56fa-a2a1-26bf51ab26e8",
+          "text": "1990:2025",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "choiceOptionId": null
+        },
+        {
+          "cardId": "50c5c3c0-a1bd-5d18-8ea9-20f4055bfe48",
+          "fieldId": "49004a6c-d6af-5964-a573-a81b7a43d303",
+          "text": ":::2::",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "choiceOptionId": null
+        },
+        {
+          "cardId": "50c5c3c0-a1bd-5d18-8ea9-20f4055bfe48",
+          "fieldId": "5f1c5934-68ff-57f1-8b15-7e2aa9d35f90",
+          "text": "Jim Carrey",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "choiceOptionId": null
+        },
+        {
+          "cardId": "50c5c3c0-a1bd-5d18-8ea9-20f4055bfe48",
+          "fieldId": "7ef2b877-c682-535e-9892-8765562e1e3d",
+          "text": "Unknown Release",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "choiceOptionId": null
+        },
+        {
+          "cardId": "50c5c3c0-a1bd-5d18-8ea9-20f4055bfe48",
+          "fieldId": "81bab153-ec62-5f38-b48d-fa5780feef85",
+          "text": null,
+          "number": "0.5",
+          "firstYear": null,
+          "latestYear": null,
+          "choiceOptionId": null
+        },
+        {
+          "cardId": "50c5c3c0-a1bd-5d18-8ea9-20f4055bfe48",
+          "fieldId": "f077e64d-df2f-5f47-b79c-5ff8af296b1d",
+          "text": "Comedy",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "choiceOptionId": null
+        },
+        {
+          "cardId": "5cf63ae4-cd8b-5a39-8072-b8e810008bac",
+          "fieldId": "3cdc981f-8238-555c-b41c-b7c091d9adc6",
+          "text": null,
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "choiceOptionId": "5962fc5f-ea19-5bed-a11c-fcc1347b0320"
+        },
+        {
+          "cardId": "5cf63ae4-cd8b-5a39-8072-b8e810008bac",
+          "fieldId": "49004a6c-d6af-5964-a573-a81b7a43d303",
+          "text": "::::89:",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "choiceOptionId": null
+        },
+        {
+          "cardId": "5cf63ae4-cd8b-5a39-8072-b8e810008bac",
+          "fieldId": "5839597f-c8f1-5ff6-b33e-4ed4de4ea531",
+          "text": "2011",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "choiceOptionId": null
+        },
+        {
+          "cardId": "5cf63ae4-cd8b-5a39-8072-b8e810008bac",
+          "fieldId": "5f1c5934-68ff-57f1-8b15-7e2aa9d35f90",
+          "text": "Jim Carrey",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "choiceOptionId": null
+        },
+        {
+          "cardId": "5cf63ae4-cd8b-5a39-8072-b8e810008bac",
+          "fieldId": "7ef2b877-c682-535e-9892-8765562e1e3d",
+          "text": "Future Laughs",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "choiceOptionId": null
+        },
+        {
+          "cardId": "5cf63ae4-cd8b-5a39-8072-b8e810008bac",
+          "fieldId": "81bab153-ec62-5f38-b48d-fa5780feef85",
+          "text": null,
+          "number": "1/3",
+          "firstYear": null,
+          "latestYear": null,
+          "choiceOptionId": null
+        },
+        {
+          "cardId": "5cf63ae4-cd8b-5a39-8072-b8e810008bac",
+          "fieldId": "f077e64d-df2f-5f47-b79c-5ff8af296b1d",
+          "text": "Comedy",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "choiceOptionId": null
+        },
+        {
+          "cardId": "5cf63ae4-cd8b-5a39-8072-b8e810008bac",
+          "fieldId": "f5620609-1c86-56fa-a2a1-26bf51ab26e8",
+          "text": "2011:2012",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "choiceOptionId": null
+        },
+        {
+          "cardId": "7106df76-e6b9-59b7-a4ec-2b00089ce2fd",
+          "fieldId": "7e6a615d-381a-5738-a9e4-3aabb31c5102",
+          "text": "Second duplicate title control.",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "choiceOptionId": null
+        },
+        {
+          "cardId": "7106df76-e6b9-59b7-a4ec-2b00089ce2fd",
+          "fieldId": "7ef2b877-c682-535e-9892-8765562e1e3d",
+          "text": "Undated Project",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "choiceOptionId": null
+        },
+        {
+          "cardId": "828a47b6-1c5c-5c64-a54b-8792bdc9030c",
+          "fieldId": "3cdc981f-8238-555c-b41c-b7c091d9adc6",
+          "text": null,
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "choiceOptionId": "f92fe823-d793-5391-b496-a18692ee8eca"
+        },
+        {
+          "cardId": "828a47b6-1c5c-5c64-a54b-8792bdc9030c",
+          "fieldId": "49004a6c-d6af-5964-a573-a81b7a43d303",
+          "text": "::::90:",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "choiceOptionId": null
+        },
+        {
+          "cardId": "828a47b6-1c5c-5c64-a54b-8792bdc9030c",
+          "fieldId": "5839597f-c8f1-5ff6-b33e-4ed4de4ea531",
+          "text": "2010-12-25,2012",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "choiceOptionId": null
+        },
+        {
+          "cardId": "828a47b6-1c5c-5c64-a54b-8792bdc9030c",
+          "fieldId": "5f1c5934-68ff-57f1-8b15-7e2aa9d35f90",
+          "text": "Jim Carrey",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "choiceOptionId": null
+        },
+        {
+          "cardId": "828a47b6-1c5c-5c64-a54b-8792bdc9030c",
+          "fieldId": "7ef2b877-c682-535e-9892-8765562e1e3d",
+          "text": "Summer Rehearsal",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "choiceOptionId": null
+        },
+        {
+          "cardId": "828a47b6-1c5c-5c64-a54b-8792bdc9030c",
+          "fieldId": "81bab153-ec62-5f38-b48d-fa5780feef85",
+          "text": null,
+          "number": "3,0.5",
+          "firstYear": null,
+          "latestYear": null,
+          "choiceOptionId": null
+        },
+        {
+          "cardId": "828a47b6-1c5c-5c64-a54b-8792bdc9030c",
+          "fieldId": "f077e64d-df2f-5f47-b79c-5ff8af296b1d",
+          "text": "Comedy",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "choiceOptionId": null
+        },
+        {
+          "cardId": "828a47b6-1c5c-5c64-a54b-8792bdc9030c",
+          "fieldId": "f5620609-1c86-56fa-a2a1-26bf51ab26e8",
+          "text": "2009:2011",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "choiceOptionId": null
+        },
+        {
+          "cardId": "8b2c4764-621f-5958-9811-24e1ef3c9390",
+          "fieldId": "7e6a615d-381a-5738-a9e4-3aabb31c5102",
+          "text": "First duplicate title control.",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "choiceOptionId": null
+        },
+        {
+          "cardId": "8b2c4764-621f-5958-9811-24e1ef3c9390",
+          "fieldId": "7ef2b877-c682-535e-9892-8765562e1e3d",
+          "text": "Undated Project",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "choiceOptionId": null
+        },
+        {
+          "cardId": "9c81d385-8597-5245-b654-3a223d4ccabd",
+          "fieldId": "3cdc981f-8238-555c-b41c-b7c091d9adc6",
+          "text": null,
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "choiceOptionId": "65d8f93a-6907-50ac-bd7e-2aff43c414bf"
+        },
+        {
+          "cardId": "9c81d385-8597-5245-b654-3a223d4ccabd",
+          "fieldId": "49004a6c-d6af-5964-a573-a81b7a43d303",
+          "text": "::::70:",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "choiceOptionId": null
+        },
+        {
+          "cardId": "9c81d385-8597-5245-b654-3a223d4ccabd",
+          "fieldId": "5839597f-c8f1-5ff6-b33e-4ed4de4ea531",
+          "text": "1989",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "choiceOptionId": null
+        },
+        {
+          "cardId": "9c81d385-8597-5245-b654-3a223d4ccabd",
+          "fieldId": "5f1c5934-68ff-57f1-8b15-7e2aa9d35f90",
+          "text": "Jim Carrey",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "choiceOptionId": null
+        },
+        {
+          "cardId": "9c81d385-8597-5245-b654-3a223d4ccabd",
+          "fieldId": "7ef2b877-c682-535e-9892-8765562e1e3d",
+          "text": "Early Sketch",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "choiceOptionId": null
+        },
+        {
+          "cardId": "9c81d385-8597-5245-b654-3a223d4ccabd",
+          "fieldId": "81bab153-ec62-5f38-b48d-fa5780feef85",
+          "text": null,
+          "number": "2",
+          "firstYear": null,
+          "latestYear": null,
+          "choiceOptionId": null
+        },
+        {
+          "cardId": "9c81d385-8597-5245-b654-3a223d4ccabd",
+          "fieldId": "f077e64d-df2f-5f47-b79c-5ff8af296b1d",
+          "text": "Comedy",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "choiceOptionId": null
+        },
+        {
+          "cardId": "9c81d385-8597-5245-b654-3a223d4ccabd",
+          "fieldId": "f5620609-1c86-56fa-a2a1-26bf51ab26e8",
+          "text": "1988:1989",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "choiceOptionId": null
+        },
+        {
+          "cardId": "a437b408-4751-598e-91b8-dd855d047efc",
+          "fieldId": "3cdc981f-8238-555c-b41c-b7c091d9adc6",
+          "text": null,
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "choiceOptionId": "65d8f93a-6907-50ac-bd7e-2aff43c414bf"
+        },
+        {
+          "cardId": "a437b408-4751-598e-91b8-dd855d047efc",
+          "fieldId": "49004a6c-d6af-5964-a573-a81b7a43d303",
+          "text": "::::95:",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "choiceOptionId": null
+        },
+        {
+          "cardId": "a437b408-4751-598e-91b8-dd855d047efc",
+          "fieldId": "5839597f-c8f1-5ff6-b33e-4ed4de4ea531",
+          "text": "1994",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "choiceOptionId": null
+        },
+        {
+          "cardId": "a437b408-4751-598e-91b8-dd855d047efc",
+          "fieldId": "5f1c5934-68ff-57f1-8b15-7e2aa9d35f90",
+          "text": "Jim Carrey\nMorgan Example",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "choiceOptionId": null
+        },
+        {
+          "cardId": "a437b408-4751-598e-91b8-dd855d047efc",
+          "fieldId": "7e6a615d-381a-5738-a9e4-3aabb31c5102",
+          "text": "Café scene. Synthetic comedy.",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "choiceOptionId": null
+        },
+        {
+          "cardId": "a437b408-4751-598e-91b8-dd855d047efc",
+          "fieldId": "7ef2b877-c682-535e-9892-8765562e1e3d",
+          "text": "Coastal Comedy",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "choiceOptionId": null
+        },
+        {
+          "cardId": "a437b408-4751-598e-91b8-dd855d047efc",
+          "fieldId": "81bab153-ec62-5f38-b48d-fa5780feef85",
+          "text": null,
+          "number": "0.5",
+          "firstYear": null,
+          "latestYear": null,
+          "choiceOptionId": null
+        },
+        {
+          "cardId": "a437b408-4751-598e-91b8-dd855d047efc",
+          "fieldId": "f077e64d-df2f-5f47-b79c-5ff8af296b1d",
+          "text": "Comedy\nAdventure",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "choiceOptionId": null
+        },
+        {
+          "cardId": "a437b408-4751-598e-91b8-dd855d047efc",
+          "fieldId": "f5620609-1c86-56fa-a2a1-26bf51ab26e8",
+          "text": "1993:1994",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "choiceOptionId": null
+        },
+        {
+          "cardId": "a943f126-5df8-518c-972e-1a5a764f9da7",
+          "fieldId": "3cdc981f-8238-555c-b41c-b7c091d9adc6",
+          "text": null,
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "choiceOptionId": "00b75819-f982-50e4-8544-5b1c3be58072"
+        },
+        {
+          "cardId": "a943f126-5df8-518c-972e-1a5a764f9da7",
+          "fieldId": "5839597f-c8f1-5ff6-b33e-4ed4de4ea531",
+          "text": "2005",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "choiceOptionId": null
+        },
+        {
+          "cardId": "a943f126-5df8-518c-972e-1a5a764f9da7",
+          "fieldId": "5f1c5934-68ff-57f1-8b15-7e2aa9d35f90",
+          "text": "Jim Carrey",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "choiceOptionId": null
+        },
+        {
+          "cardId": "a943f126-5df8-518c-972e-1a5a764f9da7",
+          "fieldId": "7ef2b877-c682-535e-9892-8765562e1e3d",
+          "text": "Missing Runtime",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "choiceOptionId": null
+        },
+        {
+          "cardId": "a943f126-5df8-518c-972e-1a5a764f9da7",
+          "fieldId": "f077e64d-df2f-5f47-b79c-5ff8af296b1d",
+          "text": "Comedy",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "choiceOptionId": null
+        },
+        {
+          "cardId": "a943f126-5df8-518c-972e-1a5a764f9da7",
+          "fieldId": "f5620609-1c86-56fa-a2a1-26bf51ab26e8",
+          "text": "2004:2006",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "choiceOptionId": null
+        },
+        {
+          "cardId": "b119f409-a722-54b7-ba73-4fb616553958",
+          "fieldId": "3cdc981f-8238-555c-b41c-b7c091d9adc6",
+          "text": null,
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "choiceOptionId": "2f9ed037-45ba-5603-93ee-dc52552949a9"
+        },
+        {
+          "cardId": "b119f409-a722-54b7-ba73-4fb616553958",
+          "fieldId": "49004a6c-d6af-5964-a573-a81b7a43d303",
+          "text": ":::1:45:",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "choiceOptionId": null
+        },
+        {
+          "cardId": "b119f409-a722-54b7-ba73-4fb616553958",
+          "fieldId": "5839597f-c8f1-5ff6-b33e-4ed4de4ea531",
+          "text": "1998-06",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "choiceOptionId": null
+        },
+        {
+          "cardId": "b119f409-a722-54b7-ba73-4fb616553958",
+          "fieldId": "5f1c5934-68ff-57f1-8b15-7e2aa9d35f90",
+          "text": "Jim Carrey",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "choiceOptionId": null
+        },
+        {
+          "cardId": "b119f409-a722-54b7-ba73-4fb616553958",
+          "fieldId": "7e6a615d-381a-5738-a9e4-3aabb31c5102",
+          "text": "A detective in a café.",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "choiceOptionId": null
+        },
+        {
+          "cardId": "b119f409-a722-54b7-ba73-4fb616553958",
+          "fieldId": "7ef2b877-c682-535e-9892-8765562e1e3d",
+          "text": "City Detective",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "choiceOptionId": null
+        },
+        {
+          "cardId": "b119f409-a722-54b7-ba73-4fb616553958",
+          "fieldId": "81bab153-ec62-5f38-b48d-fa5780feef85",
+          "text": null,
+          "number": "1/2",
+          "firstYear": null,
+          "latestYear": null,
+          "choiceOptionId": null
+        },
+        {
+          "cardId": "b119f409-a722-54b7-ba73-4fb616553958",
+          "fieldId": "f077e64d-df2f-5f47-b79c-5ff8af296b1d",
+          "text": "Crime\nComedy",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "choiceOptionId": null
+        },
+        {
+          "cardId": "b119f409-a722-54b7-ba73-4fb616553958",
+          "fieldId": "f5620609-1c86-56fa-a2a1-26bf51ab26e8",
+          "text": "1997:1998",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "choiceOptionId": null
+        },
+        {
+          "cardId": "b7813938-388d-5ef3-a26b-8c6ffd493b63",
+          "fieldId": "3cdc981f-8238-555c-b41c-b7c091d9adc6",
+          "text": null,
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "choiceOptionId": "00b75819-f982-50e4-8544-5b1c3be58072"
+        },
+        {
+          "cardId": "b7813938-388d-5ef3-a26b-8c6ffd493b63",
+          "fieldId": "49004a6c-d6af-5964-a573-a81b7a43d303",
+          "text": "::::130:",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "choiceOptionId": null
+        },
+        {
+          "cardId": "b7813938-388d-5ef3-a26b-8c6ffd493b63",
+          "fieldId": "5839597f-c8f1-5ff6-b33e-4ed4de4ea531",
+          "text": "2004-10",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "choiceOptionId": null
+        },
+        {
+          "cardId": "b7813938-388d-5ef3-a26b-8c6ffd493b63",
+          "fieldId": "5f1c5934-68ff-57f1-8b15-7e2aa9d35f90",
+          "text": "Jim Carrey",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "choiceOptionId": null
+        },
+        {
+          "cardId": "b7813938-388d-5ef3-a26b-8c6ffd493b63",
+          "fieldId": "7ef2b877-c682-535e-9892-8765562e1e3d",
+          "text": "Midnight Mystery",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "choiceOptionId": null
+        },
+        {
+          "cardId": "b7813938-388d-5ef3-a26b-8c6ffd493b63",
+          "fieldId": "81bab153-ec62-5f38-b48d-fa5780feef85",
+          "text": null,
+          "number": "3/4",
+          "firstYear": null,
+          "latestYear": null,
+          "choiceOptionId": null
+        },
+        {
+          "cardId": "b7813938-388d-5ef3-a26b-8c6ffd493b63",
+          "fieldId": "f077e64d-df2f-5f47-b79c-5ff8af296b1d",
+          "text": "Drama\nMystery",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "choiceOptionId": null
+        },
+        {
+          "cardId": "b7813938-388d-5ef3-a26b-8c6ffd493b63",
+          "fieldId": "f5620609-1c86-56fa-a2a1-26bf51ab26e8",
+          "text": "2003:2004",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "choiceOptionId": null
+        },
+        {
+          "cardId": "e3a9b416-dc5e-5b86-8475-550059a6a98b",
+          "fieldId": "7e6a615d-381a-5738-a9e4-3aabb31c5102",
+          "text": "Missing primary, still a valid card.",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "choiceOptionId": null
+        },
+        {
+          "cardId": "f68d5fc6-3601-5703-a8e8-0016c507a50d",
+          "fieldId": "3cdc981f-8238-555c-b41c-b7c091d9adc6",
+          "text": null,
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "choiceOptionId": "f92fe823-d793-5391-b496-a18692ee8eca"
+        },
+        {
+          "cardId": "f68d5fc6-3601-5703-a8e8-0016c507a50d",
+          "fieldId": "49004a6c-d6af-5964-a573-a81b7a43d303",
+          "text": "::::30:",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "choiceOptionId": null
+        },
+        {
+          "cardId": "f68d5fc6-3601-5703-a8e8-0016c507a50d",
+          "fieldId": "5839597f-c8f1-5ff6-b33e-4ed4de4ea531",
+          "text": "@1/12/25",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "choiceOptionId": null
+        },
+        {
+          "cardId": "f68d5fc6-3601-5703-a8e8-0016c507a50d",
+          "fieldId": "5f1c5934-68ff-57f1-8b15-7e2aa9d35f90",
+          "text": "Morgan Example",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "choiceOptionId": null
+        },
+        {
+          "cardId": "f68d5fc6-3601-5703-a8e8-0016c507a50d",
+          "fieldId": "7ef2b877-c682-535e-9892-8765562e1e3d",
+          "text": "Winter Short",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "choiceOptionId": null
+        },
+        {
+          "cardId": "f68d5fc6-3601-5703-a8e8-0016c507a50d",
+          "fieldId": "81bab153-ec62-5f38-b48d-fa5780feef85",
+          "text": null,
+          "number": "4",
+          "firstYear": null,
+          "latestYear": null,
+          "choiceOptionId": null
+        },
+        {
+          "cardId": "f68d5fc6-3601-5703-a8e8-0016c507a50d",
+          "fieldId": "f077e64d-df2f-5f47-b79c-5ff8af296b1d",
+          "text": "Drama",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "choiceOptionId": null
+        },
+        {
+          "cardId": "f68d5fc6-3601-5703-a8e8-0016c507a50d",
+          "fieldId": "f5620609-1c86-56fa-a2a1-26bf51ab26e8",
+          "text": "@3/23/0:@3/2/0",
           "number": null,
           "firstYear": null,
           "latestYear": null,

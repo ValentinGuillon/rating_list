@@ -18,6 +18,8 @@ data class CollectionEntity(
     @ColumnInfo(defaultValue = "0") val creationOrder: Long = 0,
     val sortChoiceId: String? = null,
     val sortTagKeys: String? = null,
+    @ColumnInfo(defaultValue = "'DEFAULT'") val sortStrategy: String = "DEFAULT",
+    val searchCriteria: String? = null,
 )
 
 @Entity(
@@ -40,11 +42,12 @@ data class FieldEntity(
 @Entity(
     tableName = "cards",
     foreignKeys = [ForeignKey(entity = CollectionEntity::class, parentColumns = ["id"], childColumns = ["collectionId"], onDelete = ForeignKey.CASCADE)],
-    indices = [Index(value = ["collectionId", "id"], unique = true)],
+    indices = [Index(value = ["collectionId", "id"], unique = true), Index(value = ["collectionId", "creationOrder"], unique = true)],
 )
 data class CardEntity(
     @PrimaryKey val id: String,
     val collectionId: String,
+    val creationOrder: Long? = null,
 )
 
 @Entity(

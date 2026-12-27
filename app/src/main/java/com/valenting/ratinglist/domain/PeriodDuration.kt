@@ -128,3 +128,81 @@ internal fun periodDuration(first: PartialDate, latest: PartialDate): PeriodDura
     }
     return PeriodDurationRange(elapsedParts(minimum), elapsedParts(maximum), minimum, maximum)
 }
+
+/** Discrete possible values, not every number between the extrema. */
+internal fun PartialPeriod.possibleElapsedSeconds(now: java.time.LocalDateTime): Sequence<BigInteger> =
+    if (first.year != null) durationAt(now)?.let { sequenceOf(it.minimumSeconds) } ?: emptySequence()
+    else yearlessElapsed(first, resolvedEnd(now)).distinct()
+
+internal fun PartialPeriod.possibleDurationParts(now: java.time.LocalDateTime): Sequence<DurationParts> {
+    if (first.year != null || (first.lastComponent == DateComponent.MONTH && resolvedEnd(now).lastComponent == DateComponent.MONTH))
+        return durationAt(now)?.let { sequenceOf(it.minimum) } ?: emptySequence()
+    return possibleElapsedSeconds(now).map { elapsedParts(it) }
+}
+
+private data class SearchInterval(val start: BigInteger, val end: BigInteger)
+
+/** Query and stored intervals use the established minimum-finer-component convention.
+ * For yearless intervals, compare occurrences in compatible shared calendar contexts,
+ * including adjacent cycles for wrapped periods. Never infer a year for a yearless
+ * period when the query explicitly contains a year. */
+internal fun periodMatchesRelationship(saved: PartialPeriod, query: PartialPeriod, relation: PeriodRelation,
+    now: java.time.LocalDateTime): Boolean {
+    val a = saved.first; val b = saved.resolvedEnd(now)
+    val x = query.first; val y = query.resolvedEnd(now)
+    if (a.firstComponent != x.firstComponent) return false
+    fun matches(s: SearchInterval, q: SearchInterval): Boolean {
+        if (q.end < q.start) return false
+        if (relation == PeriodRelation.STARTS_WITHIN) return s.start in q.start..q.end
+        if (relation == PeriodRelation.ENDS_WITHIN) return s.end in q.start..q.end
+        if (s.end < s.start) return false
+        return when (relation) {
+            PeriodRelation.INSIDE -> s.start >= q.start && s.end <= q.end
+            PeriodRelation.CONTAINS -> s.start <= q.start && s.end >= q.end
+            PeriodRelation.OVERLAPS -> s.start <= q.end && s.end >= q.start
+            else -> false
+        }
+    }
+    if (a.year != null) {
+        fun interval(first: PartialDate, last: PartialDate) = SearchInterval(
+            requireNotNull(first.civil(requireNotNull(first.year))).seconds(),
+            requireNotNull(last.civil(requireNotNull(last.year))).seconds())
+        return matches(interval(a,b), interval(x,y))
+    }
+    val group = a.firstComponent
+    fun wrap(first: PartialDate, last: PartialDate) = if (first.compareForSort(last,false) > 0) 1 else 0
+    val aw = wrap(a,b); val qw = wrap(x,y)
+    if (group.ordinal >= DateComponent.HOUR.ordinal) {
+        val cycle = when (group) { DateComponent.HOUR -> 86400; DateComponent.MINUTE -> 3600; else -> 60 }
+        fun offset(d: PartialDate) = ((d.hour ?: 0)*3600 + (d.minute ?: 0)*60 + (d.second ?: 0)).toBigInteger()
+        val q = SearchInterval(offset(x), offset(y) + (qw*cycle).toBigInteger())
+        return (-1..1).any { shift -> matches(SearchInterval(offset(a)+(shift*cycle).toBigInteger(), offset(b)+((shift+aw)*cycle).toBigInteger()),q) }
+    }
+    // The full Gregorian cycle is finite. Cache just the distinct context shapes
+    // (four adjacent years or months); relative interval order depends only on these.
+    val contexts = if (group == DateComponent.MONTH) monthSearchContexts else daySearchContexts
+    for ((year, month) in contexts) {
+        fun at(d: PartialDate, shift: Int): BigInteger? {
+            if (group == DateComponent.MONTH) return d.civil((year+shift).toBigInteger())?.seconds()
+            val index = year*12+month-1+shift
+            return d.civil(Math.floorDiv(index,12).toBigInteger(),Math.floorMod(index,12)+1)?.seconds()
+        }
+        val qStart = at(x,0) ?: continue; val qEnd = at(y,qw) ?: continue
+        val q = SearchInterval(qStart,qEnd)
+        for (shift in -1..1) {
+            val sStart = at(a,shift) ?: continue; val sEnd = at(b,shift+aw) ?: continue
+            if (matches(SearchInterval(sStart,sEnd),q)) return true
+        }
+    }
+    return false
+}
+
+private val monthSearchContexts: List<Pair<Int,Int>> by lazy {
+    (2000..2399).distinctBy { year -> (-1..2).map { CalendarYear.isLeap((year+it).toBigInteger()) } }.map { it to 1 }
+}
+private val daySearchContexts: List<Pair<Int,Int>> by lazy {
+    (2000*12 until 2400*12).distinctBy { index -> (-1..2).map { shift ->
+        val m = index+shift
+        CalendarYear.daysInMonth(Math.floorDiv(m,12).toBigInteger(),Math.floorMod(m,12)+1)
+    } }.map { Math.floorDiv(it,12) to (Math.floorMod(it,12)+1) }
+}

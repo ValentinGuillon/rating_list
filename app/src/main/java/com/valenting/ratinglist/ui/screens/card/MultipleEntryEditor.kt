@@ -18,41 +18,39 @@ import com.valenting.ratinglist.domain.MultipleEntryDraft
 import com.valenting.ratinglist.ui.components.RatingListButton
 import com.valenting.ratinglist.ui.components.RatingListSquareButton
 
-/** Shared row controls for ordered, repeatable values. Position, not content, identifies an entry.
- * Two lines per entry leave enough width for the actual editor on narrow devices. */
+/** All ordered multi-entry fields share the compact row and trailing Add action.
+ * Number inputs are inline; Date, Period and Duration use staged dialogs. */
 @Composable
-internal fun MultipleEntryEditor(fieldId: String, rows: List<String>, type: FieldType,
-    enabled: Boolean, onStructureChange: (List<String>) -> Unit, onAdd: (Int) -> Unit, onRemove: (Int) -> Unit,
+internal fun MultipleEntryListEditor(fieldId: String, rows: List<String>, type: FieldType,
+    enabled: Boolean, onStructureChange: (List<String>) -> Unit, onAdd: () -> Unit,
+    onRemove: (Int) -> Unit, addEnabled: Boolean = enabled, addModifier: Modifier = Modifier,
     content: @Composable (Int, String, Modifier) -> Unit) {
     val add = stringResource(when (type) {
         FieldType.NUMBER -> R.string.entry_add_number
         FieldType.DATE, FieldType.DATES -> R.string.action_add_date
+        FieldType.PERIOD, FieldType.PERIODS -> R.string.action_add_period
         FieldType.DURATION -> R.string.action_add_duration
-        else -> R.string.action_add_period
+        else -> error("Expected Number, Date, Period or Duration")
     })
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         rows.forEachIndexed { index, entry ->
-            Column(Modifier.fillMaxWidth().testTag("entry-$fieldId-$index"), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    content(index, entry, Modifier.weight(1f))
-                    EntryAction(R.drawable.ic_sort_up, stringResource(R.string.entry_move_up), "entryUp-$fieldId-$index", enabled && index > 0) {
-                        onStructureChange(MultipleEntryDraft.move(rows, index, -1))
-                    }
-                    EntryAction(R.drawable.ic_sort_down, stringResource(R.string.entry_move_down), "entryDown-$fieldId-$index", enabled && index < rows.lastIndex) {
-                        onStructureChange(MultipleEntryDraft.move(rows, index, 1))
-                    }
+            // Equal values may occur more than once: position identifies the row.
+            Row(Modifier.fillMaxWidth().testTag("entry-$fieldId-$index"),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                content(index, entry, Modifier.weight(1f))
+                EntryAction(R.drawable.ic_sort_up, stringResource(R.string.entry_move_up), "entryUp-$fieldId-$index", enabled && index > 0) {
+                    onStructureChange(MultipleEntryDraft.move(rows, index, -1))
                 }
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    RatingListButton(add, { onAdd(index) },
-                        Modifier.weight(1f).testTag("entryAdd-$fieldId-$index"), enabled = enabled && entry.isNotBlank(),
-                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp))
-                    EntryAction(R.drawable.ic_close, stringResource(R.string.entry_remove), "entryRemove-$fieldId-$index",
-                        enabled && (rows.size > 1 || entry.isNotBlank())) { onRemove(index) }
+                EntryAction(R.drawable.ic_sort_down, stringResource(R.string.entry_move_down), "entryDown-$fieldId-$index", enabled && index < rows.lastIndex) {
+                    onStructureChange(MultipleEntryDraft.move(rows, index, 1))
+                }
+                EntryAction(R.drawable.ic_close, stringResource(R.string.entry_remove), "entryRemove-$fieldId-$index", enabled) {
+                    onRemove(index)
                 }
             }
         }
+        RatingListButton(add, onAdd, addModifier.fillMaxWidth().testTag("entryAdd-$fieldId"), enabled = addEnabled)
     }
 }
 

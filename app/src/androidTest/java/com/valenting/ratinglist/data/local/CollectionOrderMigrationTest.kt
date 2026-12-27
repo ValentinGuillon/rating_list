@@ -35,7 +35,7 @@ class CollectionSchemaTest {
                 assertEquals(saved, repo.snapshot(saved.collection.id))
                 val sqlite = db.openHelper.readableDatabase
                 sqlite.query("PRAGMA foreign_key_check").use { assertFalse(it.moveToFirst()) }
-                sqlite.query("PRAGMA user_version").use { assertTrue(it.moveToFirst()); assertEquals(11, it.getInt(0)) }
+                sqlite.query("PRAGMA user_version").use { assertTrue(it.moveToFirst()); assertEquals(12, it.getInt(0)) }
                 repo.deleteCollection(saved.collection.id)
                 assertTrue(db.collectionDao().values(saved.collection.id).isEmpty())
                 assertTrue(db.collectionDao().options(saved.collection.id).isEmpty())
@@ -115,8 +115,96 @@ class CollectionSchemaTest {
                 val actual = CollectionRepository(reopened).snapshot(saved.collection.id)!!
                 assertEquals(saved, actual)
                 assertEquals(raw, actual.primaryRaw(actual.cards.single().id))
-                reopened.openHelper.readableDatabase.query("PRAGMA user_version").use { assertTrue(it.moveToFirst()); assertEquals(11, it.getInt(0)) }
+                reopened.openHelper.readableDatabase.query("PRAGMA user_version").use { assertTrue(it.moveToFirst()); assertEquals(12, it.getInt(0)) }
                 reopened.openHelper.readableDatabase.query("PRAGMA foreign_key_check").use { assertFalse(it.moveToFirst()) }
+            } finally { reopened.close() }
+        } finally { context.deleteDatabase(file) }
+    }
+
+    @Test fun currentSchemaReopensWithAddedOrderAndMultipleSearchCriteria() = runBlocking<Unit> {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val file = "advanced-schema-test-${CollectionRules.newId()}.db"
+        fun open() = Room.databaseBuilder(context, RatingListDatabase::class.java, file).build()
+        try {
+            val db = open()
+            val saved = try {
+                val repo = CollectionRepository(db)
+                val id = repo.createCollection("Search", listOf(FieldDraft("Title", FieldType.TEXT, isPrimary = true),
+                    FieldDraft("Rating", FieldType.CHOICE, choiceLabels = listOf("S", "A", "B"))))
+                val s = repo.snapshot(id)!!
+                val rating = s.fields.single { it.type == "CHOICE" }
+                val choices = s.choiceOptions.sortedBy { it.position }
+                val first = repo.createNamedCard(id, "Zulu", mapOf(rating.id to FieldValue.Choice(choices.first().id)))
+                val second = repo.createNamedCard(id, "Alpha", mapOf(rating.id to FieldValue.Choice(choices.last().id)))
+                repo.updateNamedCard(first, "Middle")
+                repo.updateSearch(id, SearchCodec.encode(mapOf(rating.id to SearchCriterion.Choices(setOf(choices.first().id, choices.last().id)))))
+                repo.updateAdvancedSorting(id, ADDED_SORT, false, "DEFAULT")
+                repo.snapshot(id)!!.also { actual ->
+                    assertEquals(listOf(first, second), actual.advancedBrowse(ADDED_SORT, false, SortOptions.initial(FieldType.TEXT), actual.savedSearch(), java.time.LocalDateTime.of(2026,1,1,0,0)).cards.map { it.id })
+                }
+            } finally { db.close() }
+            val reopened = open()
+            try {
+                val repo = CollectionRepository(reopened)
+                assertEquals(saved, repo.snapshot(saved.collection.id))
+                val backup = repo.exportProfile(com.valenting.ratinglist.data.preferences.AppPreferences())
+                repo.replaceProfile(backup)
+                assertEquals(saved, repo.snapshot(saved.collection.id))
+                reopened.openHelper.readableDatabase.query("PRAGMA user_version").use { assertTrue(it.moveToFirst()); assertEquals(12, it.getInt(0)) }
+                reopened.openHelper.readableDatabase.query("PRAGMA foreign_key_check").use { assertFalse(it.moveToFirst()) }
+            } finally { reopened.close() }
+        } finally { context.deleteDatabase(file) }
+    }
+
+    @Test fun unknownAddedOrdersSurviveImportEditingAndDiskReopen() = runBlocking<Unit> {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val file = "unknown-order-${CollectionRules.newId()}.db"
+        fun open() = Room.databaseBuilder(context, RatingListDatabase::class.java, file).build()
+        try {
+            val db = open()
+            val saved = try {
+                val repo = CollectionRepository(db)
+                val id = repo.createCollection("Imported listing", listOf(FieldDraft("Title", FieldType.TEXT, isPrimary = true)))
+                val oldA = repo.createNamedCard(id, "Alpha")
+                val oldB = repo.createNamedCard(id, "Beta")
+                val exported = repo.exportProfile(com.valenting.ratinglist.data.preferences.AppPreferences())
+                val imported = exported.copy(collections = exported.collections.map { snapshot ->
+                    snapshot.copy(cards = snapshot.cards.map { it.copy(creationOrder = null) })
+                })
+                val codec = com.valenting.ratinglist.data.backup.ProfileBackupCodec
+                val decoded = codec.decode(codec.encode(imported))
+                assertEquals(imported, decoded)
+                repo.replaceProfile(decoded)
+                val unknown = repo.snapshot(id)!!
+                assertTrue(unknown.cards.all { it.creationOrder == null })
+                assertTrue(unknown.advancedBrowse(ADDED_SORT, false, SortOptions.initial(FieldType.TEXT), emptyMap(),
+                    java.time.LocalDateTime.of(2026, 1, 1, 0, 0)).randomCandidates.isEmpty())
+                val newA = repo.createNamedCard(id, "Zulu")
+                val newB = repo.createNamedCard(id, "Gamma")
+                repo.updateNamedCard(oldA, "Alpha edited")
+                repo.updateNamedCard(newA, "Zulu edited")
+                repo.updateAdvancedSorting(id, ADDED_SORT, false, "DEFAULT")
+                repo.snapshot(id)!!.also { actual ->
+                    assertNull(actual.cards.single { it.id == oldA }.creationOrder)
+                    assertNull(actual.cards.single { it.id == oldB }.creationOrder)
+                    assertEquals(1L, requireNotNull(actual.cards.single { it.id == newA }.creationOrder))
+                    assertEquals(2L, requireNotNull(actual.cards.single { it.id == newB }.creationOrder))
+                    for (reverse in listOf(false, true)) {
+                        val result = actual.advancedBrowse(ADDED_SORT, reverse, SortOptions.initial(FieldType.TEXT), emptyMap(),
+                            java.time.LocalDateTime.of(2026, 1, 1, 0, 0))
+                        val known = if (reverse) listOf(newB, newA) else listOf(newA, newB)
+                        assertEquals(known + listOf(oldA, oldB), result.cards.map { it.id })
+                        assertEquals(known, result.randomCandidates.map { it.id })
+                    }
+                }
+            } finally { db.close() }
+            val reopened = open()
+            try {
+                val repo = CollectionRepository(reopened)
+                assertEquals(saved, repo.snapshot(saved.collection.id))
+                val sqlite = reopened.openHelper.readableDatabase
+                sqlite.query("PRAGMA foreign_key_check").use { assertFalse(it.moveToFirst()) }
+                sqlite.query("PRAGMA user_version").use { assertTrue(it.moveToFirst()); assertEquals(12, it.getInt(0)) }
             } finally { reopened.close() }
         } finally { context.deleteDatabase(file) }
     }

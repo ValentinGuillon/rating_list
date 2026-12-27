@@ -24,12 +24,12 @@ class Fixture:
         primary=fields[0][0]; sort=sort or primary
         self.data={'id':uid(f'{key}/collection'),'name':name,'archived':archived,'creationOrder':len(collections)+1,
             'sortFieldId':self.fields[sort]['id'],'descending':self.fields[sort]['type'] in ['NUMBER','DATE','PERIOD','DURATION'] if descending is None else descending,
-            'secondaryFieldId':self.fields[secondary]['id'] if secondary else None,'sortChoiceId':self.options[sort,choice_filter] if choice_filter is not None else None,'sortTagKeys':None,
+            'secondaryFieldId':self.fields[secondary]['id'] if secondary else None,'sortChoiceId':self.options[sort,choice_filter] if choice_filter is not None else None,'sortTagKeys':None,'sortStrategy':'DEFAULT','searchCriteria':None,
             'fields':list(self.fields.values()),'cards':[],'choiceOptions':opts,'values':[]}
         collections.append(self.data)
-    def card(self,key,**kwargs):
+    def card(self,key,*,unknown_order=False,**kwargs):
         assert any(val is not None and val != '' for val in kwargs.values()), 'Empty card fixture'
-        card={'id':uid(f'{self.key}/card/{key}')};self.data['cards'].append(card)
+        card={'id':uid(f'{self.key}/card/{key}'),'creationOrder':None if unknown_order else len(self.data['cards'])+1};self.data['cards'].append(card)
         for fk,val in kwargs.items():
             if val is None:continue
             f=self.fields[fk];t=f['type'];v=dict(cardId=card['id'],fieldId=f['id'],text=None,number=None,firstYear=None,latestYear=None,choiceOptionId=None)
@@ -137,9 +137,30 @@ for key,value,label in [
     ('missing',None,'Missing primary, other field filled'),
 ]:duration.card(key,p=value,note=label)
 duration.card('duration-only',p=':::::1')
+# Fictional records for deterministic multi-field browsing exercises. Actor names
+# are search labels only, not claims about real film credits.
+search=Fixture('advanced-search','Advanced search lab',[
+ f('title','Title','TEXT'), f('rating','Rating','CHOICE',ratings=('S','A+','A','A-','B','C')),
+ f('actors','Actors','TAGS',False), f('genre','Genre','TAGS'), f('release','Release','DATE'),
+ f('filming','Filming','PERIOD'), f('runtime','Runtime','DURATION'), f('score','Score','NUMBER'),
+ f('notes','Notes','LONG_TEXT',False)],secondary='rating')
+search.card('coastal',title='Coastal Comedy',rating='S',actors=['Jim Carrey','Morgan Example'],genre=['Comedy','Adventure'],release='1994',filming='1993:1994',runtime='::::95:',score='0.5',notes='Café scene. Synthetic comedy.')
+search.card('city',title='City Detective',rating='A+',actors=['Jim Carrey'],genre=['Crime','Comedy'],release='1998-06',filming='1997:1998',runtime=':::1:45:',score='1/2',notes='A detective in a café.')
+search.card('snow',title='Snowbound Adventure',rating='B',actors=['Morgan Example'],genre=['Adventure','Comedy'],release='2001',filming='1999:2002',runtime=':::2::',score='2/4')
+search.card('midnight',title='Midnight Mystery',rating='B',actors=['Jim Carrey'],genre=['Drama','Mystery'],release='2004-10',filming='2003:2004',runtime='::::130:',score='3/4')
+search.card('summer',title='Summer Rehearsal',rating='A-',actors=['Jim Carrey'],genre=['Comedy'],release='2010-12-25,2012',filming='2009:2011',runtime='::::90:',score='3,0.5')
+search.card('future',title='Future Laughs',rating='C',actors=['Jim Carrey'],genre=['Comedy'],release='2011',filming='2011:2012',runtime='::::89:',score='1/3')
+search.card('early',title='Early Sketch',rating='S',actors=['Jim Carrey'],genre=['Comedy'],release='1989',filming='1988:1989',runtime='::::70:',score='2')
+search.card('voyage',title='Long Voyage',rating='A',actors=['Morgan Example'],genre=['Drama','Adventure'],release='2007',filming='1990:2025',runtime=':::1:20:,:::3::',score='12,3,25')
+search.card('missing-runtime',title='Missing Runtime',rating='B',actors=['Jim Carrey'],genre=['Comedy'],release='2005',filming='2004:2006')
+search.card('unknown-release',title='Unknown Release',actors=['Jim Carrey'],genre=['Comedy'],runtime=':::2::',score='0.5')
+search.card('winter',title='Winter Short',rating='A-',actors=['Morgan Example'],genre=['Drama'],release='@1/12/25',filming='@3/23/0:@3/2/0',runtime='::::30:',score='4')
+search.card('undated',unknown_order=True,title='Undated Project',notes='First duplicate title control.')
+search.card('undated-two',unknown_order=True,title='Undated Project',notes='Second duplicate title control.')
+search.card('blank-primary',notes='Missing primary, still a valid card.')
 for c in collections:
     c['cards'].sort(key=lambda x:x['id']);c['values'].sort(key=lambda x:(x['cardId'],x['fieldId']));c['choiceOptions'].sort(key=lambda x:(x['fieldId'],x['position'],x['id']))
-profile={'format':'rating-list-profile','version':14,'preferences':{'language':'en','darkTheme':None,'use24HourClock':True},'collections':collections}
+profile={'format':'rating-list-profile','version':15,'preferences':{'language':'en','darkTheme':None,'use24HourClock':True},'collections':collections}
 p=Path(__file__).resolve().parents[1] / 'app/src/androidTest/assets/rating-list-test-profile.json'
 p.parent.mkdir(parents=True, exist_ok=True)
 p.write_text(json.dumps(profile,ensure_ascii=False,indent=2)+'\n', encoding='utf-8')

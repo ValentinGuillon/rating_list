@@ -10,6 +10,9 @@ import com.valenting.ratinglist.domain.PartialPeriod
 import com.valenting.ratinglist.domain.TagValues
 import com.valenting.ratinglist.domain.NumberValues
 import java.util.UUID
+import com.valenting.ratinglist.domain.ADDED_SORT
+import com.valenting.ratinglist.domain.SortOptions
+import com.valenting.ratinglist.domain.SearchCodec
 
 /** Portable representation, independent of the Room schema version. */
 data class ProfileBackup(val preferences: AppPreferences, val collections: List<CollectionSnapshot>) {
@@ -55,14 +58,22 @@ object ProfileBackupValidation {
             require((type == FieldType.CHOICE) == scale.isNotEmpty())
             unique(scale.map { it.labelKey }); require(scale.map { it.position }.sorted() == scale.indices.toList())
         }
+        unique(s.cards.mapNotNull { it.creationOrder })
         s.cards.forEach { k ->
-            validId(k.id); require(k.collectionId == c.id)
+            validId(k.id); require(k.collectionId == c.id && (k.creationOrder == null || k.creationOrder in 1L until Long.MAX_VALUE))
         }
         s.choiceOptions.forEach { o ->
             validId(o.id); name(o.label, o.labelKey); require(o.label != "-")
             require(fields[o.fieldId]?.type == FieldType.CHOICE.name && o.position >= 0)
         }
-        val sort = c.sortFieldId?.let { requireNotNull(fields[it]).also { f -> require(!f.archived && f.sortable) } }
+        val sort = c.sortFieldId?.takeUnless { it == ADDED_SORT }?.let { requireNotNull(fields[it]).also { f -> require(!f.archived && f.sortable) } }
+        val sortType = if (c.sortFieldId == ADDED_SORT) FieldType.TEXT else FieldType.valueOf((sort ?: primary).type)
+        require(SortOptions.token(sortType, SortOptions.decode(sortType, c.sortStrategy)) == c.sortStrategy)
+        c.searchCriteria?.let { token ->
+            require(c.sortChoiceId == null && c.sortTagKeys == null)
+            val criteria = SearchCodec.decode(token)
+            require(s.sanitizedSearch(criteria) == criteria) { "Invalid search references" }
+        }
         c.secondaryFieldId?.let { requireNotNull(fields[it]).also { f -> require(!f.archived && !f.isPrimary) } }
         c.sortChoiceId?.let { require(sort?.type == FieldType.CHOICE.name && options[it]?.fieldId == sort.id) }
         require(s.values.map { it.cardId }.toSet() == cards.keys) { "Every card must contain at least one value" }

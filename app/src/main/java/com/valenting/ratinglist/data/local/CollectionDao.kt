@@ -38,6 +38,9 @@ interface CollectionDao {
     @Query("SELECT COALESCE(MAX(creationOrder), 0) + 1 FROM collections")
     suspend fun nextCreationOrder(): Long
 
+    @Query("SELECT COALESCE(MAX(creationOrder), 0) + 1 FROM cards WHERE collectionId = :collectionId")
+    suspend fun nextCardOrder(collectionId: String): Long
+
     @Insert suspend fun insertCollection(value: CollectionEntity)
     @Insert suspend fun insertFields(values: List<FieldEntity>)
     @Insert suspend fun insertOptions(values: List<ChoiceOptionEntity>)

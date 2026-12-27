@@ -581,26 +581,35 @@ class CardEditorTest {
             if (value == null) emptyList() else listOf(CardEntity("existing", "films")), listOfNotNull(value), emptyList())
     }
 
-    @Test fun numberEntriesInsertBelowAndDiscardBlankRowsWhileKeepingDuplicates() {
+    @Test fun numberEntriesAppendAndDiscardBlankRowsWhileKeepingDuplicates() {
         open(data = entryFixture("NUMBER"))
+        val add = compose.onNodeWithTag("entryAdd-entries")
         val first = compose.onNodeWithTag("cardInput-entries")
-        compose.onNodeWithTag("entryAdd-entries-0").assertIsNotEnabled()
+        first.assertDoesNotExist()
         compose.onNodeWithTag("confirmCard").assertIsNotEnabled()
-        first.assertIsFocused().performTextInput("7.25")
-        compose.onNodeWithTag("entryAdd-entries-0").performScrollTo().assertIsEnabled().clickWhenStable()
+        add.assertIsEnabled().clickWhenStable()
+        first.assertIsFocused().assertEditedTitle("")
+        add.assertIsNotEnabled()
+        first.performTextInput("7.25")
+        add.performScrollTo().assertIsEnabled().clickWhenStable()
         first.assertEditedTitle("7.25")
         val second = compose.onNodeWithTag("cardInput-entries-1")
-        second.assertEditedTitle("")
-        second.performScrollTo().clickWhenStable().performTextInput("7.25")
-        second.assertEditedTitle("7.25")
-        compose.onNodeWithTag("entryAdd-entries-0").performScrollTo().clickWhenStable()
+        second.assertIsFocused().assertEditedTitle("")
+        second.performTextInput("-2,5")
+        add.performScrollTo().clickWhenStable()
+        val third = compose.onNodeWithTag("cardInput-entries-2")
+        third.assertIsFocused().performTextInput("7.25")
+        add.performScrollTo().clickWhenStable()
+        compose.onNodeWithTag("cardInput-entries-3").assertIsFocused().assertEditedTitle("")
         first.assertEditedTitle("7.25")
-        compose.onNodeWithTag("cardInput-entries-1").assertEditedTitle("")
-        compose.onNodeWithTag("cardInput-entries-2").assertEditedTitle("7.25")
+        second.assertEditedTitle("-2,5")
+        third.assertEditedTitle("7.25")
+        add.assertIsNotEnabled()
         compose.onNodeWithTag("confirmCard").assertIsEnabled().clickWhenStable()
         compose.runOnIdle {
             assertEquals(1, saves)
-            assertEquals(mapOf("entries" to FieldValue.Numbers(listOf(ExactNumber.decimal(BigDecimal("7.25")), ExactNumber.decimal(BigDecimal("7.25"))))), savedValues)
+            assertEquals(mapOf("entries" to FieldValue.Numbers(listOf(ExactNumber.decimal(BigDecimal("7.25")),
+                ExactNumber.decimal(BigDecimal("-2.5")), ExactNumber.decimal(BigDecimal("7.25"))))), savedValues)
         }
     }
 
@@ -622,22 +631,32 @@ class CardEditorTest {
         }
     }
 
-    @Test fun numberEntryControlsUseTwoRowsWithInputAndArrowsAboveAddAndRemove() {
-        open("existing", entryFixture("NUMBER", "3"))
-        val input = compose.onNodeWithTag("cardInput-entries").getBoundsInRoot()
-        val up = compose.onNodeWithTag("entryUp-entries-0").getBoundsInRoot()
-        val down = compose.onNodeWithTag("entryDown-entries-0").getBoundsInRoot()
-        val add = compose.onNodeWithTag("entryAdd-entries-0").getBoundsInRoot()
-        val remove = compose.onNodeWithTag("entryRemove-entries-0").getBoundsInRoot()
-        assertTrue(input.right <= up.left && up.right <= down.left)
-        assertTrue(input.top < up.bottom && up.top < input.bottom)
-        assertTrue(up.top == down.top && up.bottom == down.bottom)
-        assertTrue(add.top >= maxOf(input.bottom, up.bottom, down.bottom))
-        assertTrue(add.right <= remove.left && add.top < remove.bottom && remove.top < add.bottom)
-        assertTrue(remove.right == down.right)
+    @Test fun numberEntryControlsUseCompactRowsAndSingleAdd() {
+        open("existing", entryFixture("NUMBER", "3,2/4"))
+        compose.onAllNodesWithTag("entryAdd-entries").assertCountEquals(1)
+        compose.onNodeWithTag("entryAdd-entries-0").assertDoesNotExist()
+        compose.onNodeWithTag("entryAdd-entries-1").assertDoesNotExist()
+        val add = compose.onNodeWithTag("entryAdd-entries").assertIsEnabled().getBoundsInRoot()
+        for (index in 0..1) {
+            val input = compose.onNodeWithTag(if (index == 0) "cardInput-entries" else "cardInput-entries-$index").getBoundsInRoot()
+            val up = compose.onNodeWithTag("entryUp-entries-$index").getBoundsInRoot()
+            val down = compose.onNodeWithTag("entryDown-entries-$index").getBoundsInRoot()
+            val remove = compose.onNodeWithTag("entryRemove-entries-$index").assertIsEnabled().getBoundsInRoot()
+            assertTrue(input.right <= up.left && up.right <= down.left && down.right <= remove.left)
+            assertEquals(up.top, down.top)
+            assertEquals(down.top, remove.top)
+            assertEquals(up.bottom, remove.bottom)
+            assertEquals(input.top, up.top)
+            assertEquals(input.bottom, up.bottom)
+            assertEquals(48f, (input.bottom - input.top).value, 1f)
+            assertTrue(add.top >= maxOf(input.bottom, remove.bottom))
+            assertEquals(input.left, add.left)
+            assertEquals(remove.right, add.right)
+        }
         compose.onNodeWithTag("entryUp-entries-0").assertIsNotEnabled()
-        compose.onNodeWithTag("entryDown-entries-0").assertIsNotEnabled()
-        compose.onNodeWithTag("entryAdd-entries-0").assertIsEnabled()
+        compose.onNodeWithTag("entryDown-entries-0").assertIsEnabled()
+        compose.onNodeWithTag("entryUp-entries-1").assertIsEnabled()
+        compose.onNodeWithTag("entryDown-entries-1").assertIsNotEnabled()
     }
 
     @Test fun numberEntryRemovalIsConfirmedAndRemovesOnlyTheSelectedOccurrence() {
@@ -658,24 +677,128 @@ class CardEditorTest {
         }
     }
 
-    @Test fun dateEditorAllowsRepeatedDateAndKeepsEntryOrder() {
-        val year = Year.now().value
-        open("existing", entryFixture("DATE", "$year,1999"))
-        compose.onNodeWithTag("entryAdd-entries-0").performScrollTo().clickWhenStable()
-        compose.onNodeWithTag("confirmDateEntry").assertExists()
-        compose.onNodeWithTag("cancelDateEntry").clickWhenStable()
-        compose.onNodeWithTag("entrySelect-entries-1").performScrollTo().assertTextContains("Select").clickWhenStable()
-        compose.onNodeWithTag("dateComponent-entries-1-YEAR").performScrollTo().clickWhenStable()
-        compose.onNodeWithTag("yearChoice-$year").clickWhenStable()
-        compose.onNodeWithText("Month").assertExists()
-        compose.onNodeWithTag("cancelValueChoice").clickWhenStable()
-        compose.onNodeWithTag("confirmDateEntry").clickWhenStable()
-        compose.onNodeWithTag("entrySelect-entries-1").assertTextContains(year.toString())
+    /** Same single-row geometry as Tags, with one full-width Add after the list. */
+    private fun assertCompactDialogRows() {
+        compose.onAllNodesWithTag("entryAdd-entries").assertCountEquals(1)
+        compose.onNodeWithTag("entryAdd-entries-0").assertDoesNotExist()
+        compose.onNodeWithTag("entryAdd-entries-1").assertDoesNotExist()
+        val add = compose.onNodeWithTag("entryAdd-entries").assertIsEnabled().getBoundsInRoot()
+        for (index in 0..1) {
+            val entry = compose.onNodeWithTag("entrySelect-entries-$index").getBoundsInRoot()
+            val up = compose.onNodeWithTag("entryUp-entries-$index").getBoundsInRoot()
+            val down = compose.onNodeWithTag("entryDown-entries-$index").getBoundsInRoot()
+            val remove = compose.onNodeWithTag("entryRemove-entries-$index").assertIsEnabled().getBoundsInRoot()
+            assertTrue(entry.right <= up.left && up.right <= down.left && down.right <= remove.left)
+            assertTrue(entry.top < up.bottom && up.top < entry.bottom)
+            assertEquals(up.top, down.top)
+            assertEquals(down.top, remove.top)
+            assertEquals(up.bottom, remove.bottom)
+            assertEquals(48f, (remove.right - remove.left).value, 1f)
+            assertEquals(48f, (remove.bottom - remove.top).value, 1f)
+            assertTrue(add.top >= maxOf(entry.bottom, remove.bottom))
+            assertEquals(entry.left, add.left)
+            assertEquals(remove.right, add.right)
+        }
+        compose.onNodeWithTag("entryUp-entries-0").assertIsNotEnabled()
+        compose.onNodeWithTag("entryDown-entries-0").assertIsEnabled()
+        compose.onNodeWithTag("entryUp-entries-1").assertIsEnabled()
+        compose.onNodeWithTag("entryDown-entries-1").assertIsNotEnabled()
+    }
+
+    @Test fun dateEntriesUseCompactRowsAndSingleAddAndSupportReordering() {
+        open("existing", entryFixture("DATE", "2025,1999"))
+        assertCompactDialogRows()
+        compose.onNodeWithTag("entryDown-entries-0").clickWhenStable()
+        compose.onNodeWithTag("entrySelect-entries-0").assertTextContains("1999")
+        compose.onNodeWithTag("entrySelect-entries-1").assertTextContains("2025")
         compose.onNodeWithTag("confirmCard").clickWhenStable()
         compose.onNodeWithTag("confirmCardChanges").clickWhenStable()
         compose.runOnIdle {
             assertEquals(1, saves)
-            assertEquals(CardValueDraft.parse(FieldType.DATE, "$year,$year,1999"), savedValues["entries"])
+            assertEquals(CardValueDraft.parse(FieldType.DATE, "1999,2025"), savedValues["entries"])
+        }
+    }
+
+    @Test fun periodEntriesUseCompactRowsAndSingleAddAndSupportRemoval() {
+        open("existing", entryFixture("PERIOD", "2024:2025,1999:2000"))
+        assertCompactDialogRows()
+        compose.onNodeWithTag("entryUp-entries-1").clickWhenStable()
+        compose.onNodeWithTag("entrySelect-entries-0").assertTextContains("1999", substring = true)
+        compose.onNodeWithTag("entryRemove-entries-1").clickWhenStable()
+        compose.onNodeWithTag("cancelRemoveEntry").clickWhenStable()
+        compose.onNodeWithTag("entrySelect-entries-1").assertTextContains("2024", substring = true)
+        compose.onNodeWithTag("entryRemove-entries-1").clickWhenStable()
+        compose.onNodeWithTag("confirmRemoveEntry").clickWhenStable()
+        compose.onNodeWithTag("entrySelect-entries-1").assertDoesNotExist()
+        compose.onNodeWithTag("entryAdd-entries").assertIsEnabled()
+        compose.onNodeWithTag("confirmCard").clickWhenStable()
+        compose.onNodeWithTag("confirmCardChanges").clickWhenStable()
+        compose.runOnIdle {
+            assertEquals(1, saves)
+            assertEquals(CardValueDraft.parse(FieldType.PERIOD, "1999:2000"), savedValues["entries"])
+        }
+    }
+
+    @Test fun emptyDateFieldStartsWithOnlyAddAndCanCreateItsFirstValue() {
+        open(data = entryFixture("DATE"))
+        val add = compose.onNodeWithTag("entryAdd-entries")
+        compose.onNodeWithTag("entrySelect-entries-0").assertDoesNotExist()
+        compose.onNodeWithTag("entryRemove-entries-0").assertDoesNotExist()
+        compose.onNodeWithTag("confirmCard").assertIsNotEnabled()
+        add.assertIsEnabled().clickWhenStable()
+        compose.onNodeWithTag("cancelDateEntry").clickWhenStable()
+        compose.onNodeWithTag("entrySelect-entries-0").assertDoesNotExist()
+        add.clickWhenStable()
+        compose.onNodeWithTag("dateNow-entries-0").clickWhenStable()
+        compose.onNodeWithTag("confirmDateEntry").clickWhenStable()
+        compose.onNodeWithTag("entrySelect-entries-0").assertExists()
+        compose.onNodeWithTag("entryUp-entries-0").assertIsNotEnabled()
+        compose.onNodeWithTag("entryDown-entries-0").assertIsNotEnabled()
+        compose.onNodeWithTag("confirmCard").assertIsEnabled().clickWhenStable()
+        compose.runOnIdle {
+            assertEquals(1, saves)
+            assertEquals(DateComponent.SECOND, (savedValues["entries"] as FieldValue.Dates).values.single().lastComponent)
+        }
+    }
+
+    @Test fun removingLastPeriodLeavesOnlyAddAndKeepsEmptyCardDecision() {
+        open("existing", entryFixture("PERIOD", "2024:2025"))
+        compose.onNodeWithTag("entryRemove-entries-0").clickWhenStable()
+        compose.onNodeWithTag("confirmRemoveEntry").clickWhenStable()
+        compose.onNodeWithTag("entrySelect-entries-0").assertDoesNotExist()
+        compose.onNodeWithTag("entryRemove-entries-0").assertDoesNotExist()
+        compose.onNodeWithTag("entryAdd-entries").assertIsEnabled().clickWhenStable()
+        compose.onNodeWithTag("confirmPeriodEntry").assertIsEnabled().clickWhenStable()
+        compose.onNodeWithTag("entrySelect-entries-0").assertDoesNotExist()
+        compose.onNodeWithTag("confirmCard").clickWhenStable()
+        compose.onNodeWithTag("deleteEmptiedCard").assertExists().clickWhenStable()
+        compose.runOnIdle { assertEquals(1, deletes); assertEquals(0, saves) }
+    }
+
+    @Test fun dateEditorAllowsRepeatedDateAndKeepsEntryOrder() {
+        val year = Year.now().value
+        open("existing", entryFixture("DATE", "$year,1999"))
+        compose.onNodeWithTag("entryAdd-entries").performScrollTo().clickWhenStable()
+        compose.onNodeWithTag("confirmDateEntry").assertExists()
+        compose.onNodeWithTag("cancelDateEntry").clickWhenStable()
+        compose.onNodeWithTag("entrySelect-entries-2").assertDoesNotExist()
+        compose.onNodeWithTag("entryAdd-entries").assertIsEnabled().clickWhenStable()
+        // Confirming an empty new selection also adds no placeholder.
+        compose.onNodeWithTag("confirmDateEntry").clickWhenStable()
+        compose.onNodeWithTag("entrySelect-entries-2").assertDoesNotExist()
+        compose.onNodeWithTag("entryAdd-entries").clickWhenStable()
+        compose.onNodeWithTag("dateComponent-entries-2-YEAR").performScrollTo().clickWhenStable()
+        compose.onNodeWithTag("yearChoice-$year").clickWhenStable()
+        compose.onNodeWithText("Month").assertExists()
+        compose.onNodeWithTag("cancelValueChoice").clickWhenStable()
+        compose.onNodeWithTag("confirmDateEntry").clickWhenStable()
+        compose.onNodeWithTag("entrySelect-entries-1").assertTextContains("1999")
+        compose.onNodeWithTag("entrySelect-entries-2").assertTextContains(year.toString())
+        compose.onNodeWithTag("confirmCard").clickWhenStable()
+        compose.onNodeWithTag("confirmCardChanges").clickWhenStable()
+        compose.runOnIdle {
+            assertEquals(1, saves)
+            assertEquals(CardValueDraft.parse(FieldType.DATE, "$year,1999,$year"), savedValues["entries"])
         }
     }
 
@@ -712,7 +835,7 @@ class CardEditorTest {
     @Test fun selectingDateValuesAutomaticallyAdvancesThroughFinerComponents() {
         val year = Year.now().value
         open("existing", entryFixture("DATE", "1999"))
-        compose.onNodeWithTag("entryAdd-entries-0").clickWhenStable()
+        compose.onNodeWithTag("entryAdd-entries").clickWhenStable()
         compose.onNodeWithTag("confirmDateEntry").assertExists()
         compose.onNodeWithTag("dateComponent-entries-1-YEAR").clickWhenStable()
         compose.onNodeWithTag("yearChoice-$year").clickWhenStable()
@@ -826,8 +949,9 @@ class CardEditorTest {
             compose.onNodeWithTag("dateClear-entries-0-${part.name}").assertIsNotEnabled()
         }
         compose.onNodeWithTag("confirmDateEntry").clickWhenStable()
-        first.assertTextContains("Select")
-        compose.onNodeWithTag("entrySelect-entries-1").assertTextContains("1999")
+        first.assertTextContains("1999")
+        compose.onNodeWithTag("entrySelect-entries-1").assertDoesNotExist()
+        compose.onNodeWithTag("entryAdd-entries").assertIsEnabled()
         compose.onNodeWithTag("confirmCard").clickWhenStable()
         compose.onNodeWithTag("confirmCardChanges").clickWhenStable()
         compose.runOnIdle {
@@ -1043,34 +1167,36 @@ class CardEditorTest {
 
     @Test fun periodSelectionCancellationDoesNotStorePartialRangeAndRepeatedRangesAreAllowed() {
         val year = Year.now().value
-        open("existing", entryFixture("PERIOD", "$year:$year"))
-        compose.onNodeWithTag("entryAdd-entries-0").clickWhenStable()
-        val entry = compose.onNodeWithTag("entrySelect-entries-1")
+        open("existing", entryFixture("PERIOD", "$year:$year,1999:2000"))
+        compose.onNodeWithTag("entryAdd-entries").clickWhenStable()
+        val entry = compose.onNodeWithTag("entrySelect-entries-2")
         fun selectYear(endpoint: String) {
-            compose.onNodeWithTag("periodComponent-entries-1-$endpoint-YEAR").performScrollTo().clickWhenStable()
+            compose.onNodeWithTag("periodComponent-entries-2-$endpoint-YEAR").performScrollTo().clickWhenStable()
             compose.onNodeWithTag("yearChoice-$year").clickWhenStable()
             compose.onNodeWithTag("valueChoice-1").assertIsDisplayed().assertIsNotSelected()
             compose.onNodeWithTag("confirmValueChoice").assertIsNotEnabled()
             compose.onNodeWithTag("cancelValueChoice").clickWhenStable()
         }
         compose.onNodeWithTag("confirmPeriodEntry").assertExists()
-        compose.onNodeWithTag("periodEnd-entries-1").assertIsNotEnabled()
+        compose.onNodeWithTag("periodEnd-entries-2").assertIsNotEnabled()
         selectYear("start")
         compose.onNodeWithTag("confirmPeriodEntry").assertIsNotEnabled()
-        compose.onNodeWithTag("periodEnd-entries-1").clickWhenStable()
+        compose.onNodeWithTag("periodEnd-entries-2").clickWhenStable()
         compose.onNodeWithTag("cancelPeriodEntry").clickWhenStable()
-        entry.assertTextContains("Select")
-        entry.performScrollTo().clickWhenStable()
+        entry.assertDoesNotExist()
+        compose.onNodeWithTag("entryAdd-entries").assertIsEnabled().clickWhenStable()
         selectYear("start")
-        compose.onNodeWithTag("periodEnd-entries-1").clickWhenStable()
-        compose.onNodeWithTag("periodComponent-entries-1-end-MONTH").assertIsNotEnabled()
+        compose.onNodeWithTag("periodEnd-entries-2").clickWhenStable()
+        compose.onNodeWithTag("periodComponent-entries-2-end-MONTH").assertIsNotEnabled()
         selectYear("end")
         compose.onNodeWithTag("confirmPeriodEntry").assertIsEnabled().clickWhenStable()
+        compose.onNodeWithTag("entrySelect-entries-1").assertTextContains("1999", substring = true)
+        entry.assertTextContains(year.toString(), substring = true)
         compose.onNodeWithTag("confirmCard").clickWhenStable()
         compose.onNodeWithTag("confirmCardChanges").clickWhenStable()
         compose.runOnIdle {
             assertEquals(1, saves)
-            assertEquals(CardValueDraft.parse(FieldType.PERIOD, "$year:$year,$year:$year"), savedValues["entries"])
+            assertEquals(CardValueDraft.parse(FieldType.PERIOD, "$year:$year,1999:2000,$year:$year"), savedValues["entries"])
         }
     }
 
@@ -1126,8 +1252,10 @@ class CardEditorTest {
         compose.onNodeWithTag("periodEnd-entries-0").clickWhenStable()
         assertFixedEntryActions("periodComponents-entries-0-end", "periodComponent-entries-0-end-YEAR",
             "periodComponent-entries-0-end-SECOND", "confirmPeriodEntry", "periodNow-entries-0-end", "periodPresent-entries-0")
-        compose.onNodeWithTag("periodPresent-entries-0").assertIsDisplayed().assertIsNotEnabled()
-        compose.onNodeWithTag("periodNow-entries-0-end").assertIsDisplayed().clickWhenStable()
+        val present = compose.onNodeWithTag("periodPresent-entries-0").assertIsDisplayed().assertIsNotEnabled()
+        val now = compose.onNodeWithTag("periodNow-entries-0-end").assertIsDisplayed()
+        assertTrue(present.getBoundsInRoot().bottom <= now.getBoundsInRoot().top)
+        now.clickWhenStable()
         compose.onNodeWithTag("periodComponent-entries-0-end-YEAR").performScrollTo().assertTextContains("-", substring = true)
         compose.onNodeWithTag("periodComponent-entries-0-end-HOUR").performScrollTo().assertTextContains("8 AM", substring = true)
         compose.onNodeWithTag("periodStart-entries-0").clickWhenStable()
@@ -1136,8 +1264,9 @@ class CardEditorTest {
         compose.onNodeWithTag("confirmPeriodEntry").assertIsNotEnabled()
         compose.onNodeWithTag("periodPresent-entries-0").assertIsDisplayed().assertIsEnabled().clickWhenStable()
         compose.onNodeWithTag("periodEnd-entries-0").assertTextContains("Present", substring = true)
-        compose.onNodeWithTag("periodNow-entries-0-end").assertIsDisplayed().assertIsEnabled()
-        compose.onNodeWithTag("periodPresent-entries-0").assertIsDisplayed().assertIsNotEnabled()
+        now.assertIsDisplayed().assertIsEnabled()
+        present.assertIsDisplayed().assertIsNotEnabled()
+        assertTrue(present.getBoundsInRoot().bottom <= now.getBoundsInRoot().top)
         compose.onNodeWithTag("confirmPeriodEntry").assertIsEnabled().clickWhenStable()
         compose.runOnIdle { assertEquals(PartialPeriod(PartialDate.now(clock), PeriodEnd.Present), result) }
     }
@@ -1159,16 +1288,23 @@ class CardEditorTest {
         compose.onNodeWithTag("periodViewEntry-entries-4").assertTextContains("Présent", substring = true)
     }
 
-    @Test fun removingLastNumberLeavesOneEmptyEntryAndRequestsCardDeletion() {
+    @Test fun removingLastNumberLeavesOnlyAddAndRequestsCardDeletion() {
         open("existing", entryFixture("NUMBER", "3"))
         compose.onNodeWithTag("entryRemove-entries-0").clickWhenStable()
         compose.onNodeWithTag("confirmRemoveEntry").clickWhenStable()
-        compose.onNodeWithTag("cardInput-entries").assertEditedTitle("")
+        compose.onNodeWithTag("cardInput-entries").assertDoesNotExist()
         compose.onNodeWithTag("cardInput-entries-1").assertDoesNotExist()
-        compose.onNodeWithTag("entryAdd-entries-0").assertIsNotEnabled()
+        val add = compose.onNodeWithTag("entryAdd-entries").assertIsEnabled()
+        add.clickWhenStable()
+        compose.onNodeWithTag("cardInput-entries").assertIsFocused().assertEditedTitle("")
+        compose.onNodeWithTag("entryRemove-entries-0").performScrollTo().clickWhenStable()
+        compose.onNodeWithTag("confirmRemoveEntry").clickWhenStable()
+        compose.onNodeWithTag("cardInput-entries").assertDoesNotExist()
+        add.assertIsEnabled()
         compose.onNodeWithTag("confirmCard").clickWhenStable()
         compose.onNodeWithTag("cancelEmptyCard").clickWhenStable()
-        compose.onNodeWithTag("cardInput-entries").assertEditedTitle("")
+        compose.onNodeWithTag("cardInput-entries").assertDoesNotExist()
+        add.assertIsEnabled()
         compose.onNodeWithTag("confirmCard").clickWhenStable()
         compose.onNodeWithTag("deleteEmptiedCard").clickWhenStable()
         compose.runOnIdle { assertEquals(1, deletes); assertEquals(0, saves) }
@@ -1204,27 +1340,120 @@ class CardEditorTest {
         }
     }
 
-    @Test fun durationEditorAllowsIndependentInputsAndAddBelowOpensNewEntry() {
+    @Test fun durationEntriesUseCompactRowsAndSingleAddAndSupportReordering() {
         open("existing", entryFixture("DURATION", "::::90:,:::::15"))
-        compose.onNodeWithTag("entryAdd-entries-0").clickWhenStable()
-        compose.onNodeWithTag("confirmDurationEntry").assertExists()
-        compose.onNodeWithTag("normalizeDuration").assertIsDisplayed().assertIsNotEnabled()
-        compose.onNodeWithTag("cancelDurationEntry").clickWhenStable()
-        val inserted = compose.onNodeWithTag("entrySelect-entries-1")
-        inserted.performScrollTo().assertTextContains("Select")
-        inserted.clickWhenStable()
-        val minutes = compose.onNodeWithTag("durationInput-4").performScrollTo()
-        minutes.clickWhenStable().performTextInput("90")
-        minutes.assertEditedTitle("90")
-        compose.onNodeWithTag("confirmDurationEntry").assertIsEnabled().clickWhenStable()
-        inserted.performScrollTo().assertTextContains("90 minutes")
-        compose.onNodeWithTag("entrySelect-entries-2").performScrollTo().assertTextContains("15 seconds")
+        assertCompactDialogRows()
+        compose.onNodeWithTag("entryDown-entries-0").clickWhenStable()
+        compose.onNodeWithTag("entrySelect-entries-0").assertTextContains("15 seconds")
+        compose.onNodeWithTag("entrySelect-entries-1").assertTextContains("90 minutes")
+        compose.onNodeWithTag("entryRemove-entries-0").clickWhenStable()
+        compose.onNodeWithTag("cancelRemoveEntry").clickWhenStable()
+        compose.onNodeWithTag("entrySelect-entries-0").assertTextContains("15 seconds")
+        compose.onNodeWithTag("entryRemove-entries-1").clickWhenStable()
+        compose.onNodeWithTag("confirmRemoveEntry").clickWhenStable()
+        compose.onNodeWithTag("entrySelect-entries-1").assertDoesNotExist()
+        compose.onNodeWithTag("entryAdd-entries").assertIsEnabled()
         compose.onNodeWithTag("confirmCard").clickWhenStable()
         compose.onNodeWithTag("confirmCardChanges").clickWhenStable()
         compose.runOnIdle {
             assertEquals(1, saves)
-            assertEquals(CardValueDraft.parse(FieldType.DURATION, "::::90:,::::90:,:::::15"), savedValues["entries"])
+            assertEquals(CardValueDraft.parse(FieldType.DURATION, ":::::15"), savedValues["entries"])
         }
+    }
+
+    @Test fun durationEditorAllowsIndependentInputsAndAppendsOnlyConfirmedEntries() {
+        open("existing", entryFixture("DURATION", "::::90:,:::::15"))
+        val add = compose.onNodeWithTag("entryAdd-entries")
+        add.performScrollTo().clickWhenStable()
+        compose.onNodeWithTag("confirmDurationEntry").assertExists()
+        compose.onNodeWithTag("normalizeDuration").assertIsDisplayed().assertIsNotEnabled()
+        compose.onNodeWithTag("cancelDurationEntry").clickWhenStable()
+        compose.onNodeWithTag("entrySelect-entries-2").assertDoesNotExist()
+        add.performScrollTo().clickWhenStable()
+        compose.onNodeWithTag("confirmDurationEntry").assertIsEnabled().clickWhenStable()
+        compose.onNodeWithTag("entrySelect-entries-2").assertDoesNotExist()
+        add.performScrollTo().clickWhenStable()
+        val minutes = compose.onNodeWithTag("durationInput-4").performScrollTo()
+        minutes.clickWhenStable().performTextInput("90")
+        minutes.assertEditedTitle("90")
+        compose.onNodeWithTag("confirmDurationEntry").assertIsEnabled().clickWhenStable()
+        compose.onNodeWithTag("entrySelect-entries-0").performScrollTo().assertTextContains("90 minutes")
+        compose.onNodeWithTag("entrySelect-entries-1").performScrollTo().assertTextContains("15 seconds")
+        compose.onNodeWithTag("entrySelect-entries-2").performScrollTo().assertTextContains("90 minutes")
+        compose.onNodeWithTag("confirmCard").clickWhenStable()
+        compose.onNodeWithTag("confirmCardChanges").clickWhenStable()
+        compose.runOnIdle {
+            assertEquals(1, saves)
+            assertEquals(CardValueDraft.parse(FieldType.DURATION, "::::90:,:::::15,::::90:"), savedValues["entries"])
+        }
+    }
+
+    @Test fun emptyDurationFieldStartsWithOnlyAddAndCanCreateItsFirstValue() {
+        open(data = entryFixture("DURATION"))
+        val add = compose.onNodeWithTag("entryAdd-entries")
+        compose.onNodeWithTag("entrySelect-entries-0").assertDoesNotExist()
+        compose.onNodeWithTag("entryRemove-entries-0").assertDoesNotExist()
+        compose.onNodeWithTag("confirmCard").assertIsNotEnabled()
+        add.assertIsEnabled().clickWhenStable()
+        compose.onNodeWithTag("cancelDurationEntry").clickWhenStable()
+        compose.onNodeWithTag("entrySelect-entries-0").assertDoesNotExist()
+        add.clickWhenStable()
+        compose.onNodeWithTag("durationInput-5").performScrollTo().clickWhenStable().performTextInput("0")
+        compose.onNodeWithTag("confirmDurationEntry").clickWhenStable()
+        compose.onNodeWithTag("entrySelect-entries-0").assertTextContains("0 seconds")
+        compose.onNodeWithTag("entryUp-entries-0").assertIsNotEnabled()
+        compose.onNodeWithTag("entryDown-entries-0").assertIsNotEnabled()
+        compose.onNodeWithTag("confirmCard").assertIsEnabled().clickWhenStable()
+        compose.runOnIdle {
+            assertEquals(1, saves)
+            assertEquals(CardValueDraft.parse(FieldType.DURATION, ":::::0"), savedValues["entries"])
+        }
+    }
+
+    @Test fun clearingLastDurationLeavesOnlyAddAndKeepsEmptyCardDecision() {
+        open("existing", entryFixture("DURATION", ":::::0"))
+        compose.onNodeWithTag("entrySelect-entries-0").clickWhenStable()
+        compose.onNodeWithTag("durationClear-5").performScrollTo().assertIsEnabled().clickWhenStable()
+        compose.onNodeWithTag("confirmDurationEntry").assertIsEnabled().clickWhenStable()
+        compose.onNodeWithTag("entrySelect-entries-0").assertDoesNotExist()
+        compose.onNodeWithTag("entryRemove-entries-0").assertDoesNotExist()
+        compose.onNodeWithTag("entryAdd-entries").assertIsEnabled()
+        compose.onNodeWithTag("confirmCard").clickWhenStable()
+        compose.onNodeWithTag("deleteEmptiedCard").assertExists().clickWhenStable()
+        compose.runOnIdle { assertEquals(1, deletes); assertEquals(0, saves) }
+    }
+
+    @Test fun durationInputsAlignWithClearButtonsAndKeepImeActions() {
+        open("existing", entryFixture("DURATION", "::::90:"))
+        compose.onNodeWithTag("entrySelect-entries-0").clickWhenStable()
+        val fontScale = compose.runOnIdle { editorView!!.resources.configuration.fontScale }
+        for (index in 0..5) {
+            val input = compose.onNodeWithTag("durationInput-$index").performScrollTo().getBoundsInRoot()
+            val clear = compose.onNodeWithTag("durationClear-$index").getBoundsInRoot()
+            assertEquals(48f, (clear.bottom - clear.top).value, 1f)
+            assertEquals(48f, (clear.right - clear.left).value, 1f)
+            assertTrue(input.right <= clear.left)
+            assertTrue((input.bottom - input.top).value >= 47f)
+            if (fontScale <= 1f) {
+                assertEquals(input.top.value, clear.top.value, 1f)
+                assertEquals(input.bottom.value, clear.bottom.value, 1f)
+            }
+        }
+        val years = compose.onNodeWithTag("durationInput-0").performScrollTo()
+        years.clickWhenStable().performTextInput("2")
+        years.performImeAction()
+        val months = compose.onNodeWithTag("durationInput-1").assertIsFocused()
+        months.performTextInput("3")
+        val seconds = compose.onNodeWithTag("durationInput-5").performScrollTo()
+        seconds.clickWhenStable().performTextInput("7")
+        seconds.performImeAction()
+        seconds.assertIsNotFocused()
+        compose.onNodeWithTag("durationInput-0").performScrollTo().assertEditedTitle("2")
+        compose.onNodeWithTag("durationInput-1").performScrollTo().assertEditedTitle("3")
+        compose.onNodeWithTag("durationInput-4").performScrollTo().assertEditedTitle("90")
+        seconds.performScrollTo().assertEditedTitle("7")
+        compose.onNodeWithTag("confirmDurationEntry").assertIsEnabled().clickWhenStable()
+        compose.onNodeWithTag("entrySelect-entries-0").assertTextContains("2 years, 3 months, 90 minutes, 7 seconds")
     }
 
     @Test fun durationInputsKeepExplicitZeroAndRejectInvalidQuantities() {

@@ -93,7 +93,7 @@ private fun CollectionSnapshot.browseEntries(sort: FieldEntity, primaryDisplay: 
         val raw = primaryStored[card.id]?.rawValue(primaryType).orEmpty()
         val primaryValue = if (sort.id == primary.id) value else CardValueDraft.parse(primaryType, raw)
         val search = primaryDisplay?.invoke(raw) ?: if (primaryType == FieldType.CHOICE) labels[raw].orEmpty() else if (primaryType == FieldType.TAGS) TagValues.decode(raw).joinToString(", ") else raw
-        BrowsableCard(card.id, search, value, primaryValue)
+        BrowsableCard(card.id, search, value, primaryValue, card.creationOrder)
     }
 }
 
@@ -110,4 +110,64 @@ fun CollectionSnapshot.browseCards(query: String, sort: FieldEntity = sortField(
     val byId = cards.associateBy { it.id }
     return CardBrowsing.ordered(browseEntries(sort, primaryDisplay), query, descending, choicePositions(), choiceFilter,
         FieldType.valueOf(primaryField().type), tagFilter, requireAllTags).map { byId.getValue(it.id) }
+}
+
+
+/** Added is not a real field; the Primary is the quick-search target in that mode. */
+fun CollectionSnapshot.sortTargetId(): String = if (collection.sortFieldId == ADDED_SORT) ADDED_SORT else sortField().id
+fun CollectionSnapshot.targetType(target: String): FieldType = if (target == ADDED_SORT) FieldType.TEXT
+    else FieldType.valueOf(activeFields().single { it.id == target }.type)
+fun CollectionSnapshot.targetDescending(): Boolean = if (sortTargetId() == ADDED_SORT) collection.descending else sortDescending()
+
+fun CollectionSnapshot.sanitizedSearch(criteria: Map<String, SearchCriterion>): Map<String, SearchCriterion> {
+    val active = activeFields().associateBy { it.id }
+    return criteria.mapNotNull { (id, criterion) ->
+        val field = active[id] ?: return@mapNotNull null
+        if (!criterion.accepts(FieldType.valueOf(field.type))) return@mapNotNull null
+        val retained = when (criterion) {
+            is SearchCriterion.Choices -> criterion.copy(ids = criterion.ids.intersect(choiceOptions.filter { it.fieldId == id }.map { it.id }.toSet()))
+            is SearchCriterion.Tags -> criterion.copy(keys = criterion.keys.intersect(tagVocabulary(id).map(TagValues::key).toSet()))
+            else -> criterion
+        }
+        if (retained.active) id to retained else null
+    }.toMap()
+}
+
+fun CollectionSnapshot.savedSearch(): Map<String, SearchCriterion> {
+    val token = collection.searchCriteria
+    if (token != null) return sanitizedSearch(SearchCodec.decode(token))
+    // Existing internal filter APIs remain isolated from the new UI. Project their
+    // effective values into the same shared search state if present.
+    val field = sortField()
+    val choice = choiceFilter(field)
+    val tags = tagFilter(field)
+    return when {
+        choice != null -> mapOf(field.id to SearchCriterion.Choices(setOf(choice)))
+        tags.isNotEmpty() -> mapOf(field.id to SearchCriterion.Tags(tags, tagFilterRequiresAll(field)))
+        else -> emptyMap()
+    }
+}
+
+data class BrowsingResult(val cards: List<CardEntity>, val filledIds: Set<String>) {
+    val randomCandidates: List<CardEntity> get() = cards.filter { it.id in filledIds }
+}
+
+fun CollectionSnapshot.advancedBrowse(target: String, descending: Boolean, options: SortOptions,
+    criteria: Map<String, SearchCriterion>, now: java.time.LocalDateTime): BrowsingResult {
+    val active = activeFields().associateBy { it.id }
+    val sort = if (target == ADDED_SORT) primaryField() else active.getValue(target)
+    val checked = sanitizedSearch(criteria)
+    val indexed = values.associateBy { it.cardId to it.fieldId }
+    val entries = browseEntries(sort)
+    val filled = if (target == ADDED_SORT) cards.filter { it.creationOrder != null }.map { it.id }.toSet()
+        else entries.filter { it.value != null }.map { it.id }.toSet()
+    val matching = entries.filter { entry -> checked.all { (id, criterion) ->
+        val type = FieldType.valueOf(active.getValue(id).type)
+        val value = indexed[entry.id to id]?.let { CardValueDraft.parse(type, it.rawValue(type)) }
+        criterion.matches(value, now)
+    } }
+    val byId = cards.associateBy { it.id }
+    val ordered = CardBrowsing.ordered(matching, "", descending, choicePositions(),
+        primaryType = FieldType.valueOf(primaryField().type), options = options, now = now, added = target == ADDED_SORT)
+    return BrowsingResult(ordered.map { byId.getValue(it.id) }, filled)
 }
