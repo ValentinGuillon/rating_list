@@ -1,5 +1,16 @@
 # Changelog
 
+## Field-system redesign 9 — Period(s), Present and duration ranges
+
+- R3: separate calendar and time portions with a comma; retain the period endpoint dash. + Date and + Period insert below and immediately open the new entry dialog. Remove year-list decade jumps. Preselect saved values and an empty Year only; other empty component lists open unselected at the top with Confirm disabled. Update shared picker and entry regression tests and current documentation. No storage, schema or fixture changes.
+- R2: correct the existing Date component-layout regression expectation to stop progression at an already filled Day.
+
+- Reuse the six-component Date(s) picker for both endpoints in one staged Start/End editor. Preserve incompatible End values until repaired, and advance only into an empty finer component in both date and period editors.
+- Support all contiguous precisions and arbitrary BC/AD years. Fixed Now and dynamic Present are distinct. Minimum finer components, exact Gregorian arithmetic, one-cycle yearless wrap, and valid-context duration ranges replace the old inclusive-end convention.
+- Display localized calendar durations or natural elapsed ranges beneath each period in Card View; no redundant day equivalents. Earliest-Start sorting uses fixed coarsest-component groups. Identity remains exact and independent of elapsed duration.
+- Advance semantic Room schema to 11 (unchanged physical tables) and current-only profile format to 13. Explicit debug reset is needed; no migrations or destructive fallback. Extend the synthetic fixture to 85 cards and add domain, repository, backup, reopen and Compose regression tests. Android build and device validation pending.
+
+
 ## Field-system redesign 8 — Date(s), flexible precision and time format
 - R9: distinguish decimal and unreduced fraction representations in duplicate detection. Compare numerical values exactly, then order equal fractions by larger denominator first, before decimals in ascending order. Preserve existing storage and profile format.
 - R8: suppress inline duplicate Primary warnings and amber outlines for already accepted values in existing cards. Apply the same typed comparison to inline feedback and save confirmation for every field type.

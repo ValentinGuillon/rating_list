@@ -26,7 +26,6 @@ import com.valenting.ratinglist.domain.DateDisplay
 import com.valenting.ratinglist.ui.components.RatingListButton
 import com.valenting.ratinglist.ui.components.RatingListDialogButton
 import com.valenting.ratinglist.ui.components.RatingListLazyColumn
-import kotlinx.coroutines.launch
 import java.math.BigInteger
 
 /** Direct magnitude and era selection live in the same dialog as the existing scrolling list.
@@ -55,7 +54,6 @@ internal fun DateYearSelectorDialog(title: String, initialYear: BigInteger,
     }
     val count = 9999
     val list = rememberLazyListState(initialFirstVisibleItemIndex = (max - initial).toInt())
-    val scope = rememberCoroutineScope()
     val era = stringResource(if (bc) R.string.date_era_bc else R.string.date_era_ad)
     val eraDescription = stringResource(R.string.date_era_toggle, era)
     AlertDialog(onDismissRequest = onClose, title = { Text(title) }, text = {
@@ -74,10 +72,6 @@ internal fun DateYearSelectorDialog(title: String, initialYear: BigInteger,
             }
             if (input.isNotEmpty() && !valid) {
                 Text(stringResource(if (candidate == null) R.string.date_year_invalid else R.string.date_year_calendar_invalid))
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                RatingListButton("+10", { scope.launch { list.scrollToItem((list.firstVisibleItemIndex - 10).coerceAtLeast(0)) } }, Modifier.weight(1f))
-                RatingListButton("\u221210", { scope.launch { list.scrollToItem((list.firstVisibleItemIndex + 10).coerceAtMost(count - 1)) } }, Modifier.weight(1f))
             }
             RatingListLazyColumn(Modifier.fillMaxWidth().weight(1f, fill = false).heightIn(max = 260.dp), state = list) {
                 items(count, key = { index -> index }) { index ->

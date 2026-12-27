@@ -37,13 +37,13 @@ object DateDisplay {
         val hour = date.hour
         val time = if (hour != null) {
             if (date.minute == null) {
-                if (use24HourClock) "${two(hour)} h" else DateDisplay.hour(hour, locale, false)
+                if (use24HourClock) "${two(hour)} h" else hour(hour, locale, false)
             } else {
                 val h = if (use24HourClock) two(hour) else (hour % 12).let { if (it == 0) 12 else it }.toString()
                 "$h:${two(date.minute)}" + (date.second?.let { ":${two(it)}" } ?: "") +
                     if (use24HourClock) "" else " ${meridiem(hour, locale)}"
             }
         } else listOfNotNull(date.minute?.let { "$it min" }, date.second?.let { "$it s" }).joinToString(" ")
-        return listOf(calendar, time).filter { it.isNotBlank() }.joinToString(" — ")
+        return listOf(calendar, time).filter { it.isNotBlank() }.joinToString(", ")
     }
 }

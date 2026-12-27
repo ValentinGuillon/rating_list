@@ -15,38 +15,6 @@ enum class FieldType {
     }
 }
 
-/** Endpoints retain their independent precision. An imprecise end includes its entire month/year. */
-data class PartialPeriod(val first: PartialDate, val latest: PartialDate) : Comparable<PartialPeriod> {
-    init {
-        require(canEnd(first, latest)) { "Period ends before it starts" }
-    }
-    override fun compareTo(other: PartialPeriod): Int = compareValuesBy(this, other, { it.first }, { it.latest })
-    fun encode(): String = "${first.encode()}:${latest.encode()}"
-    companion object {
-        fun canEnd(first: PartialDate, latest: PartialDate): Boolean {
-            if (!first.isCalendarEndpoint || !latest.isCalendarEndpoint) return false
-            val start = java.time.LocalDate.of(requireNotNull(first.year).toInt(), first.month ?: 1, first.day ?: 1)
-            val endMonth = latest.month ?: 12
-            val endYear = requireNotNull(latest.year).toInt()
-            val end = java.time.LocalDate.of(endYear, endMonth,
-                latest.day ?: java.time.YearMonth.of(endYear, endMonth).lengthOfMonth())
-            return !end.isBefore(start)
-        }
-        fun decode(raw: String): PartialPeriod {
-            val parts = raw.split(':')
-            require(parts.size == 2) { "Expected two endpoints" }
-            return PartialPeriod(PartialDate.decode(parts[0]), PartialDate.decode(parts[1]))
-        }
-        fun encodeList(values: List<PartialPeriod>): String = values.joinToString(",") { it.encode() }
-        fun decodeList(raw: String): List<PartialPeriod> {
-            if (raw.isEmpty()) return emptyList()
-            val values = raw.split(',').map(::decode)
-            require(encodeList(values) == raw) { "Invalid periods" }
-            return values
-        }
-    }
-}
-
 object CollectionRules {
     val defaultRatings = listOf("S", "A+", "A", "A-", "B+", "B", "B-", "C+", "C", "C-", "D+", "D", "D-", "E+", "E", "E-")
 

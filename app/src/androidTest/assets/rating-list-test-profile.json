@@ -1,6 +1,6 @@
 {
   "format": "rating-list-profile",
-  "version": 12,
+  "version": 13,
   "preferences": {
     "language": "en",
     "darkTheme": null,
@@ -199,6 +199,9 @@
         },
         {
           "id": "2566e07e-6400-5a9a-b495-f596aa6dfa49"
+        },
+        {
+          "id": "266ab92c-8d59-5eff-a1cd-50b8a53cf966"
         },
         {
           "id": "2da72999-37ce-52c4-b36e-e25154000b49"
@@ -583,6 +586,42 @@
           "cardId": "2566e07e-6400-5a9a-b495-f596aa6dfa49",
           "fieldId": "d804c512-171a-5614-a005-28c87651c811",
           "text": "Élodie",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "choiceOptionId": null
+        },
+        {
+          "cardId": "266ab92c-8d59-5eff-a1cd-50b8a53cf966",
+          "fieldId": "55dcc79e-b726-542b-ad81-f294dd4953ff",
+          "text": "@1/2/1:@1/3,@3/23/0:@3/2/0,2000:PRESENT",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "choiceOptionId": null
+        },
+        {
+          "cardId": "266ab92c-8d59-5eff-a1cd-50b8a53cf966",
+          "fieldId": "60025f6e-d3c4-56d2-8333-72286e21eed5",
+          "text": "Mixed period precision, duration ranges, fixed and dynamic ends.",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "choiceOptionId": null
+        },
+        {
+          "cardId": "266ab92c-8d59-5eff-a1cd-50b8a53cf966",
+          "fieldId": "82fd74d9-00bb-5615-9c6c-529ca3f944e4",
+          "text": "Period component lab",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "choiceOptionId": null
+        },
+        {
+          "cardId": "266ab92c-8d59-5eff-a1cd-50b8a53cf966",
+          "fieldId": "8b9d64e9-098a-55c1-9527-d5ca48f4f794",
+          "text": "@2/25:@2/5,2025-01-31:2025-02-28",
           "number": null,
           "firstYear": null,
           "latestYear": null,
@@ -2021,7 +2060,25 @@
       ],
       "cards": [
         {
+          "id": "0e5f3df2-6099-54f6-837f-ab3ab08d010a"
+        },
+        {
+          "id": "226dd138-19cb-515a-804f-b8776c7b097f"
+        },
+        {
           "id": "483a7a3c-3074-56c1-a114-9c093c40c782"
+        },
+        {
+          "id": "5f243c14-ca44-5c4a-b8ea-109c307559b1"
+        },
+        {
+          "id": "6a9b7f2c-76fe-57e2-a6f1-6564760cbff6"
+        },
+        {
+          "id": "6c88b784-2f6d-5599-9fb4-d8a06dc462fa"
+        },
+        {
+          "id": "6fa39f7c-622d-506a-bca5-1d27da75a560"
         },
         {
           "id": "933e7e1c-0605-58dc-a53a-2f1062f719d4"
@@ -2036,6 +2093,18 @@
           "id": "c68e4f24-1092-5672-85e5-8ab647f5e7da"
         },
         {
+          "id": "d74d5e52-71e7-5ee8-8e4a-06c3207bf601"
+        },
+        {
+          "id": "e08f463c-75a9-52b0-b9ce-777025ac0306"
+        },
+        {
+          "id": "e5caa04a-fafa-5411-ac0f-09c5185d747f"
+        },
+        {
+          "id": "ebcbf366-5209-5001-8093-5eb2174fda20"
+        },
+        {
           "id": "ee94ae0f-8673-5fd2-9689-ab4a3de98b6e"
         },
         {
@@ -2044,6 +2113,42 @@
       ],
       "choiceOptions": [],
       "values": [
+        {
+          "cardId": "0e5f3df2-6099-54f6-837f-ab3ab08d010a",
+          "fieldId": "78921706-f07c-5640-8ad1-28195e1e6eed",
+          "text": "@3/15/30:@3/15/30/0",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "choiceOptionId": null
+        },
+        {
+          "cardId": "0e5f3df2-6099-54f6-837f-ab3ab08d010a",
+          "fieldId": "a4718ce1-d5d2-59a4-9b87-f737a74a181f",
+          "text": "Different precisions, zero duration.",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "choiceOptionId": null
+        },
+        {
+          "cardId": "226dd138-19cb-515a-804f-b8776c7b097f",
+          "fieldId": "78921706-f07c-5640-8ad1-28195e1e6eed",
+          "text": "@0/0/12/31/23/59/59:@0/1/1/1/0/0/0",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "choiceOptionId": null
+        },
+        {
+          "cardId": "226dd138-19cb-515a-804f-b8776c7b097f",
+          "fieldId": "a4718ce1-d5d2-59a4-9b87-f737a74a181f",
+          "text": "One second across the BC/AD boundary.",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "choiceOptionId": null
+        },
         {
           "cardId": "483a7a3c-3074-56c1-a114-9c093c40c782",
           "fieldId": "78921706-f07c-5640-8ad1-28195e1e6eed",
@@ -2057,6 +2162,78 @@
           "cardId": "483a7a3c-3074-56c1-a114-9c093c40c782",
           "fieldId": "a4718ce1-d5d2-59a4-9b87-f737a74a181f",
           "text": "Years",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "choiceOptionId": null
+        },
+        {
+          "cardId": "5f243c14-ca44-5c4a-b8ea-109c307559b1",
+          "fieldId": "78921706-f07c-5640-8ad1-28195e1e6eed",
+          "text": "@1/2/28:@1/3/1,@1/2/29:@1/3/1",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "choiceOptionId": null
+        },
+        {
+          "cardId": "5f243c14-ca44-5c4a-b8ea-109c307559b1",
+          "fieldId": "a4718ce1-d5d2-59a4-9b87-f737a74a181f",
+          "text": "One to two days, then exactly one day.",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "choiceOptionId": null
+        },
+        {
+          "cardId": "6a9b7f2c-76fe-57e2-a6f1-6564760cbff6",
+          "fieldId": "78921706-f07c-5640-8ad1-28195e1e6eed",
+          "text": "@1/2/1:@1/3",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "choiceOptionId": null
+        },
+        {
+          "cardId": "6a9b7f2c-76fe-57e2-a6f1-6564760cbff6",
+          "fieldId": "a4718ce1-d5d2-59a4-9b87-f737a74a181f",
+          "text": "February 1 to March: 28 to 29 days.",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "choiceOptionId": null
+        },
+        {
+          "cardId": "6c88b784-2f6d-5599-9fb4-d8a06dc462fa",
+          "fieldId": "78921706-f07c-5640-8ad1-28195e1e6eed",
+          "text": "@1/2:@1/3",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "choiceOptionId": null
+        },
+        {
+          "cardId": "6c88b784-2f6d-5599-9fb4-d8a06dc462fa",
+          "fieldId": "a4718ce1-d5d2-59a4-9b87-f737a74a181f",
+          "text": "February to March: one month, without a day equivalent.",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "choiceOptionId": null
+        },
+        {
+          "cardId": "6fa39f7c-622d-506a-bca5-1d27da75a560",
+          "fieldId": "78921706-f07c-5640-8ad1-28195e1e6eed",
+          "text": "2025-01-31:2025-02-28",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "choiceOptionId": null
+        },
+        {
+          "cardId": "6fa39f7c-622d-506a-bca5-1d27da75a560",
+          "fieldId": "a4718ce1-d5d2-59a4-9b87-f737a74a181f",
+          "text": "One complete clamped calendar month.",
           "number": null,
           "firstYear": null,
           "latestYear": null,
@@ -2120,6 +2297,78 @@
           "cardId": "c68e4f24-1092-5672-85e5-8ab647f5e7da",
           "fieldId": "a4718ce1-d5d2-59a4-9b87-f737a74a181f",
           "text": "Missing primary",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "choiceOptionId": null
+        },
+        {
+          "cardId": "d74d5e52-71e7-5ee8-8e4a-06c3207bf601",
+          "fieldId": "78921706-f07c-5640-8ad1-28195e1e6eed",
+          "text": "@3/23/0:@3/2/0,@4/50:@4/10,@5/59:@5/0",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "choiceOptionId": null
+        },
+        {
+          "cardId": "d74d5e52-71e7-5ee8-8e4a-06c3207bf601",
+          "fieldId": "a4718ce1-d5d2-59a4-9b87-f737a74a181f",
+          "text": "Midnight, hour and minute wrapping.",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "choiceOptionId": null
+        },
+        {
+          "cardId": "e08f463c-75a9-52b0-b9ce-777025ac0306",
+          "fieldId": "78921706-f07c-5640-8ad1-28195e1e6eed",
+          "text": "@0/-64999999:@0/1000000000000000000000000000000000000000",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "choiceOptionId": null
+        },
+        {
+          "cardId": "e08f463c-75a9-52b0-b9ce-777025ac0306",
+          "fieldId": "a4718ce1-d5d2-59a4-9b87-f737a74a181f",
+          "text": "Arbitrary-precision years.",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "choiceOptionId": null
+        },
+        {
+          "cardId": "e5caa04a-fafa-5411-ac0f-09c5185d747f",
+          "fieldId": "78921706-f07c-5640-8ad1-28195e1e6eed",
+          "text": "@2/25:@2/5,@2/31:@2/1",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "choiceOptionId": null
+        },
+        {
+          "cardId": "e5caa04a-fafa-5411-ac0f-09c5185d747f",
+          "fieldId": "a4718ce1-d5d2-59a4-9b87-f737a74a181f",
+          "text": "8 to 11 days; exactly one day.",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "choiceOptionId": null
+        },
+        {
+          "cardId": "ebcbf366-5209-5001-8093-5eb2174fda20",
+          "fieldId": "78921706-f07c-5640-8ad1-28195e1e6eed",
+          "text": "2000:PRESENT",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "choiceOptionId": null
+        },
+        {
+          "cardId": "ebcbf366-5209-5001-8093-5eb2174fda20",
+          "fieldId": "a4718ce1-d5d2-59a4-9b87-f737a74a181f",
+          "text": "Dynamic Present; no stored inferred end.",
           "number": null,
           "firstYear": null,
           "latestYear": null,

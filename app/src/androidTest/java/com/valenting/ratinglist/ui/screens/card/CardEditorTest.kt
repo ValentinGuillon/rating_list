@@ -17,6 +17,8 @@ import com.valenting.ratinglist.domain.FieldType
 import com.valenting.ratinglist.domain.CardValueDraft
 import com.valenting.ratinglist.domain.ExactNumber
 import com.valenting.ratinglist.domain.PartialDate
+import com.valenting.ratinglist.domain.PartialPeriod
+import com.valenting.ratinglist.domain.PeriodEnd
 import com.valenting.ratinglist.domain.DateComponent
 import java.math.BigDecimal
 import java.math.BigInteger
@@ -329,7 +331,7 @@ class CardEditorTest {
         assertTrue(kotlin.math.abs((topGap - bottomGap).value) <= 2f)
     }
 
-    @Test fun multiDateAndPeriodValuesUseOneLinePerEntryInCardView() {
+    @Test fun multiDateAndPeriodValuesPreserveOrderAndShowPeriodDurationsInCardView() {
         val dates = FieldEntity("dates", "films", "Releases", "releases", "DATE", 2, true)
         val periods = FieldEntity("periods", "films", "Runs", "runs", "PERIOD", 3, true)
         val numbers = FieldEntity("numbers", "films", "Numbers", "numbers", "NUMBER", 4, true)
@@ -347,7 +349,10 @@ class CardEditorTest {
         compose.onNodeWithTag("cardViewFields").performScrollToNode(hasTestTag("cardViewField-dates"))
         compose.onNodeWithText("April 5, 2024\n2001\nApril 5, 2024").assertExists()
         compose.onNodeWithTag("cardViewFields").performScrollToNode(hasTestTag("cardViewField-periods"))
-        compose.onNodeWithText("February 29, 2024 – March 2025\n2001 – 2004\nFebruary 29, 2024 – March 2025").assertExists()
+        for ((index, label) in listOf("February 29, 2024 – March 2025", "2001 – 2004", "February 29, 2024 – March 2025").withIndex()) {
+            compose.onNodeWithTag("periodViewEntry-periods-$index").assertTextEquals(label)
+            compose.onNodeWithTag("periodViewDuration-periods-$index").assertTextEquals(if (index == 1) "3 years" else "1 year, 1 day")
+        }
         compose.onNodeWithTag("cardViewFields").performScrollToNode(hasTestTag("cardViewField-numbers"))
         compose.onNodeWithText("3\n-2.5\n3").assertExists()
     }
@@ -368,7 +373,7 @@ class CardEditorTest {
     @Test fun timePreferenceChangesDisplayWithoutChangingStoredValues() {
         val field = FieldEntity("time", "films", "Time", "time", "DATE", 2, true)
         val clock = androidx.compose.runtime.mutableStateOf(true)
-        val raw = "@3/0/0,,@3/12/0,@3/15/30/45,"
+        val raw = "@3/0/0,,@3/12/0,@3/15/30/45,@0/2026/12/24/15/30,"
         compose.setContent {
             RatingListTheme(darkTheme = false) {
                 RatingListLanguage(AppLanguage.ENGLISH, clock.value) {
@@ -376,9 +381,17 @@ class CardEditorTest {
                 }
             }
         }
-        compose.onNodeWithText("00:00\n12:00\n15:30:45").assertExists()
+        compose.onNodeWithText("00:00\n12:00\n15:30:45\nDecember 24, 2026, 15:30").assertExists()
         compose.runOnIdle { clock.value = false }
-        compose.onNodeWithText("12:00 AM\n12:00 PM\n3:30:45 PM").assertExists()
+        compose.onNodeWithText("12:00 AM\n12:00 PM\n3:30:45 PM\nDecember 24, 2026, 3:30 PM").assertExists()
+        val periodField = field.copy(type = "PERIOD")
+        val period = "@0/2026/12/24/15/30:@0/2026/12/25/8/15"
+        assertEquals("December 24, 2026, 15:30 – December 25, 2026, 08:15",
+            formatCardValue(periodField, period, emptyList(), java.util.Locale.ENGLISH))
+        assertEquals("24 Décembre 2026, 15:30 – 25 Décembre 2026, 08:15",
+            formatCardValue(periodField, period, emptyList(), java.util.Locale.FRENCH))
+        assertEquals("December 24, 2026, 3:30 PM – December 25, 2026, 8:15 AM",
+            formatCardValue(periodField, period, emptyList(), java.util.Locale.ENGLISH, use24HourClock = false))
     }
 
     @Test fun emptyCardCreationDisabledButEmptyPrimaryCanBeSaved() {
@@ -618,6 +631,8 @@ class CardEditorTest {
         val year = Year.now().value
         open("existing", entryFixture("DATE", "$year,1999"))
         compose.onNodeWithTag("entryAdd-entries-0").performScrollTo().clickWhenStable()
+        compose.onNodeWithTag("confirmDateEntry").assertExists()
+        compose.onNodeWithTag("cancelDateEntry").clickWhenStable()
         compose.onNodeWithTag("entrySelect-entries-1").performScrollTo().assertTextContains("Select").clickWhenStable()
         compose.onNodeWithTag("dateComponent-entries-1-YEAR").performScrollTo().clickWhenStable()
         compose.onNodeWithTag("yearChoice-$year").clickWhenStable()
@@ -667,7 +682,7 @@ class CardEditorTest {
         val year = Year.now().value
         open("existing", entryFixture("DATE", "1999"))
         compose.onNodeWithTag("entryAdd-entries-0").clickWhenStable()
-        compose.onNodeWithTag("entrySelect-entries-1").performScrollTo().clickWhenStable()
+        compose.onNodeWithTag("confirmDateEntry").assertExists()
         compose.onNodeWithTag("dateComponent-entries-1-YEAR").clickWhenStable()
         compose.onNodeWithTag("yearChoice-$year").clickWhenStable()
         for ((label, value) in listOf("Month" to 1, "Day" to 2, "Hour" to 3, "Minute" to 4, "Second" to 5)) {
@@ -698,12 +713,12 @@ class CardEditorTest {
         compose.onNodeWithTag("valueChoice-1").assertIsEnabled()
         compose.onNodeWithTag("cancelValueChoice").clickWhenStable()
         compose.onNodeWithTag("dateComponent-entries-0-DAY").assertTextContains("31", substring = true)
-        val before = java.time.LocalDateTime.now().withNano(0)
+        val before = LocalDateTime.now().withNano(0)
         compose.onNodeWithTag("dateNow-entries-0").performScrollTo().clickWhenStable()
         compose.onNodeWithTag("confirmDateEntry").clickWhenStable()
         compose.onNodeWithTag("confirmCard").clickWhenStable()
         compose.onNodeWithTag("confirmCardChanges").clickWhenStable()
-        val after = java.time.LocalDateTime.now().withNano(0)
+        val after = LocalDateTime.now().withNano(0)
         compose.runOnIdle {
             assertEquals(1, saves)
             val date = (savedValues["entries"] as FieldValue.Dates).values.single()
@@ -753,10 +768,11 @@ class CardEditorTest {
         component("MONTH").performScrollTo().clickWhenStable()
         compose.onNodeWithTag("valueChoices").performScrollToNode(hasTestTag("valueChoice-11"))
         compose.onNodeWithTag("valueChoice-11").clickWhenStable()
-        compose.onNodeWithText("Day").assertExists()
-        compose.onNodeWithTag("cancelValueChoice").clickWhenStable()
-        component("MONTH").assertTextContains("November", substring = true)
-        component("DAY").assertTextContains("24", substring = true)
+        // Day is already populated: changing Month must return to the overview.
+        compose.onNodeWithTag("confirmDateEntry").assertExists()
+        compose.onNodeWithTag("cancelValueChoice").assertDoesNotExist()
+        component("MONTH").performScrollTo().assertTextContains("November", substring = true)
+        component("DAY").performScrollTo().assertTextContains("24", substring = true)
         compose.onNodeWithTag("cancelDateEntry").clickWhenStable()
         entry.assertTextContains("December 24, 2026")
         entry.clickWhenStable()
@@ -788,7 +804,7 @@ class CardEditorTest {
     }
 
 
-    @Test fun emptyDatePickersStartAtLocalClockWithoutFillingComponents() {
+    @Test fun emptyDatePickersSelectOnlyYearAndStartOtherListsAtTop() {
         val clock = LocalDateTime.of(2026, 12, 24, 21, 48, 55)
         var confirmed = false
         var result: PartialDate? = PartialDate(1999)
@@ -808,11 +824,14 @@ class CardEditorTest {
             if (component == DateComponent.YEAR) {
                 compose.onNodeWithTag("dateYearInput").assertEditedTitle(current.toString())
                 compose.onNodeWithTag("yearChoice-$current").assertIsDisplayed().assertIsSelected()
+                compose.onNodeWithText("+10").assertDoesNotExist()
+                compose.onNodeWithText("−10").assertDoesNotExist()
                 compose.onNodeWithTag("cancelYearSelector").clickWhenStable()
             } else {
-                // No explicit scrolling or tapping: the current value must be selected and visible.
-                compose.onNodeWithTag("valueChoice-$current").assertIsDisplayed().assertIsEnabled().assertIsSelected()
-                compose.onNodeWithTag("confirmValueChoice").assertIsEnabled()
+                // No explicit scrolling: the first option is visible but nothing is selected.
+                val first = requireNotNull(component.range).first
+                compose.onNodeWithTag("valueChoice-$first").assertIsDisplayed().assertIsEnabled().assertIsNotSelected()
+                compose.onNodeWithTag("confirmValueChoice").assertIsNotEnabled()
                 compose.onNodeWithTag("cancelValueChoice").clickWhenStable()
             }
             row.performScrollTo().assertTextContains("-", substring = true)
@@ -842,6 +861,8 @@ class CardEditorTest {
             if (component == DateComponent.YEAR) {
                 compose.onNodeWithTag("dateYearInput").assertEditedTitle(current.toString())
                 compose.onNodeWithTag("yearChoice-$current").assertIsDisplayed().assertIsSelected()
+                compose.onNodeWithText("+10").assertDoesNotExist()
+                compose.onNodeWithText("−10").assertDoesNotExist()
                 compose.onNodeWithTag("cancelYearSelector").clickWhenStable()
             } else {
                 compose.onNodeWithTag("valueChoice-$current").assertIsDisplayed().assertIsEnabled().assertIsSelected()
@@ -853,7 +874,7 @@ class CardEditorTest {
         compose.runOnIdle { assertTrue(confirmed); assertEquals(original, result) }
     }
 
-    @Test fun preselectedDateValuesCanBeConfirmedThroughAllComponents() {
+    @Test fun preselectedYearCanBeConfirmedAndOtherComponentsRequireExplicitSelection() {
         val clock = LocalDateTime.of(2026, 12, 24, 21, 48, 55)
         val expected = PartialDate.now(clock)
         var result: PartialDate? = null
@@ -872,15 +893,18 @@ class CardEditorTest {
         compose.onNodeWithTag("confirmYearInput").assertIsEnabled().clickWhenStable()
         for (component in DateComponent.entries.drop(1)) {
             val value = requireNotNull(expected[component])
-            compose.onNodeWithTag("valueChoice-$value").assertIsDisplayed().assertIsSelected()
-            compose.onNodeWithTag("confirmValueChoice").assertIsEnabled().clickWhenStable()
+            val first = requireNotNull(component.range).first
+            compose.onNodeWithTag("valueChoice-$first").assertIsDisplayed().assertIsNotSelected()
+            compose.onNodeWithTag("confirmValueChoice").assertIsNotEnabled()
+            compose.onNodeWithTag("valueChoices").performScrollToNode(hasTestTag("valueChoice-$value"))
+            compose.onNodeWithTag("valueChoice-$value").assertIsEnabled().assertIsNotSelected().clickWhenStable()
         }
         compose.runOnIdle { assertFalse(confirmed); assertNull(result) }
         compose.onNodeWithTag("confirmDateEntry").clickWhenStable()
         compose.runOnIdle { assertTrue(confirmed); assertEquals(expected, result) }
     }
 
-    @Test fun nearestLegalDateDefaultIsSelectedAndCanBeConfirmed() {
+    @Test fun emptyDayStartsUnselectedAndInvalidCalendarDaysRemainDisabled() {
         val clock = LocalDateTime.of(2026, 1, 31, 12, 0, 0)
         var result: PartialDate? = null
         compose.setContent {
@@ -893,11 +917,13 @@ class CardEditorTest {
             }
         }
         compose.onNodeWithTag("dateComponent-entries-0-DAY").performScrollTo().clickWhenStable()
-        compose.onNodeWithTag("valueChoice-28").assertIsDisplayed().assertIsEnabled().assertIsSelected()
+        compose.onNodeWithTag("valueChoice-1").assertIsDisplayed().assertIsEnabled().assertIsNotSelected()
+        compose.onNodeWithTag("confirmValueChoice").assertIsNotEnabled()
         compose.onNodeWithTag("valueChoices").performScrollToNode(hasTestTag("valueChoice-31"))
         compose.onNodeWithTag("valueChoice-31").assertIsNotEnabled().assertIsNotSelected()
-        compose.onNodeWithTag("confirmValueChoice").clickWhenStable()
-        // Stop automatic progression at Hour; accepting a default must not fill it.
+        compose.onNodeWithTag("valueChoices").performScrollToNode(hasTestTag("valueChoice-28"))
+        compose.onNodeWithTag("valueChoice-28").assertIsEnabled().assertIsNotSelected().clickWhenStable()
+        // Stop automatic progression at Hour; choosing a day must not fill it.
         compose.onNodeWithTag("cancelValueChoice").clickWhenStable()
         compose.onNodeWithTag("dateComponent-entries-0-HOUR").performScrollTo()
             .assertTextContains("-", substring = true)
@@ -950,7 +976,8 @@ class CardEditorTest {
         compose.onNodeWithTag("dateYearEra").clickWhenStable()
         confirm.assertIsEnabled() // 1 BC is astronomical year zero, a Gregorian leap year.
         confirm.clickWhenStable()
-        compose.onNodeWithTag("cancelValueChoice").clickWhenStable()
+        // Month already exists: accepting Year returns directly to the overview.
+        compose.onNodeWithTag("valueChoices").assertDoesNotExist()
         compose.onNodeWithTag("confirmDateEntry").clickWhenStable()
         entry.assertTextContains("February 29, 1 BC")
         compose.onNodeWithTag("confirmCard").clickWhenStable()
@@ -961,20 +988,51 @@ class CardEditorTest {
         }
     }
 
+    @Test fun dateProgressionStopsBeforeAnAlreadyFilledFinerComponent() {
+        open("existing", entryFixture("DATE", "@2/5/12"))
+        compose.onNodeWithTag("entrySelect-entries-0").clickWhenStable()
+        compose.onNodeWithTag("dateComponent-entries-0-MONTH").performScrollTo().clickWhenStable()
+        compose.onNodeWithTag("valueChoices").performScrollToNode(hasTestTag("valueChoice-3"))
+        compose.onNodeWithTag("valueChoice-3").clickWhenStable()
+        compose.onNodeWithTag("confirmDateEntry").assertExists()
+        compose.onNodeWithTag("dateComponent-entries-0-DAY").assertTextContains("5", substring = true)
+        compose.onNodeWithTag("dateComponent-entries-0-MONTH").clickWhenStable()
+        compose.onNodeWithTag("valueChoice-3").assertIsSelected()
+        compose.onNodeWithTag("confirmValueChoice").clickWhenStable()
+        compose.onNodeWithTag("confirmDateEntry").assertExists().clickWhenStable()
+        compose.onNodeWithTag("confirmCard").clickWhenStable()
+        compose.onNodeWithTag("confirmCardChanges").clickWhenStable()
+        compose.runOnIdle {
+            assertEquals(1, saves)
+            assertEquals(CardValueDraft.parse(FieldType.DATE, "@1/3/5/12"), savedValues["entries"])
+        }
+    }
+
     @Test fun periodSelectionCancellationDoesNotStorePartialRangeAndRepeatedRangesAreAllowed() {
         val year = Year.now().value
         open("existing", entryFixture("PERIOD", "$year:$year"))
         compose.onNodeWithTag("entryAdd-entries-0").clickWhenStable()
-        compose.onNodeWithTag("entrySelect-entries-1").performScrollTo().clickWhenStable()
-        compose.onNodeWithTag("yearChoice-$year").clickWhenStable()
-        compose.onNodeWithTag("valueChoice-none").clickWhenStable()
-        compose.onNodeWithTag("cancelYearSelector").clickWhenStable()
-        compose.onNodeWithTag("entrySelect-entries-1").assertTextContains("Select")
-        compose.onNodeWithTag("entrySelect-entries-1").performScrollTo().clickWhenStable()
-        repeat(2) {
+        val entry = compose.onNodeWithTag("entrySelect-entries-1")
+        fun selectYear(endpoint: String) {
+            compose.onNodeWithTag("periodComponent-entries-1-$endpoint-YEAR").performScrollTo().clickWhenStable()
             compose.onNodeWithTag("yearChoice-$year").clickWhenStable()
-            compose.onNodeWithTag("valueChoice-none").clickWhenStable()
+            compose.onNodeWithTag("valueChoice-1").assertIsDisplayed().assertIsNotSelected()
+            compose.onNodeWithTag("confirmValueChoice").assertIsNotEnabled()
+            compose.onNodeWithTag("cancelValueChoice").clickWhenStable()
         }
+        compose.onNodeWithTag("confirmPeriodEntry").assertExists()
+        compose.onNodeWithTag("periodEnd-entries-1").assertIsNotEnabled()
+        selectYear("start")
+        compose.onNodeWithTag("confirmPeriodEntry").assertIsNotEnabled()
+        compose.onNodeWithTag("periodEnd-entries-1").clickWhenStable()
+        compose.onNodeWithTag("cancelPeriodEntry").clickWhenStable()
+        entry.assertTextContains("Select")
+        entry.performScrollTo().clickWhenStable()
+        selectYear("start")
+        compose.onNodeWithTag("periodEnd-entries-1").clickWhenStable()
+        compose.onNodeWithTag("periodComponent-entries-1-end-MONTH").assertIsNotEnabled()
+        selectYear("end")
+        compose.onNodeWithTag("confirmPeriodEntry").assertIsEnabled().clickWhenStable()
         compose.onNodeWithTag("confirmCard").clickWhenStable()
         compose.onNodeWithTag("confirmCardChanges").clickWhenStable()
         compose.runOnIdle {
@@ -982,6 +1040,85 @@ class CardEditorTest {
             assertEquals(CardValueDraft.parse(FieldType.PERIOD, "$year:$year,$year:$year"), savedValues["entries"])
         }
     }
+
+    @Test fun periodStartPrecisionChangesPreserveEndUntilRepaired() {
+        val clock = LocalDateTime.of(2026, 12, 27, 8, 21, 30)
+        var result: PartialPeriod? = null
+        compose.setContent {
+            RatingListTheme(darkTheme = false) {
+                RatingListLanguage(AppLanguage.ENGLISH) {
+                    editorView = LocalView.current
+                    PeriodEntryDialog("Period", PartialPeriod.decode("@1/3:@1/6/5/12"), "entries", 0,
+                        clock = { clock }, onClose = {}, onConfirm = { result = it })
+                }
+            }
+        }
+        compose.onNodeWithTag("periodComponent-entries-0-start-YEAR").clickWhenStable()
+        compose.onNodeWithTag("confirmYearInput").clickWhenStable()
+        // Existing Month is not opened automatically.
+        compose.onNodeWithTag("confirmPeriodEntry").assertIsNotEnabled()
+        compose.onNodeWithTag("periodEnd-entries-0").assertTextContains("June 5", substring = true).clickWhenStable()
+        compose.onNodeWithTag("periodComponent-entries-0-end-MONTH").assertIsNotEnabled()
+        compose.onNodeWithTag("periodComponent-entries-0-end-DAY").assertTextContains("5", substring = true)
+        compose.onNodeWithTag("periodComponent-entries-0-end-YEAR").assertIsEnabled().clickWhenStable()
+        compose.onNodeWithTag("confirmYearInput").clickWhenStable()
+        compose.onNodeWithTag("confirmPeriodEntry").assertIsEnabled()
+        // Removing the Start year again preserves the complete End until explicit repair.
+        compose.onNodeWithTag("periodStart-entries-0").clickWhenStable()
+        compose.onNodeWithTag("periodClear-entries-0-start-YEAR").clickWhenStable()
+        compose.onNodeWithTag("confirmPeriodEntry").assertIsNotEnabled()
+        compose.onNodeWithTag("periodEnd-entries-0").clickWhenStable()
+        compose.onNodeWithTag("periodComponent-entries-0-end-YEAR").assertIsNotEnabled()
+        compose.onNodeWithTag("periodClear-entries-0-end-YEAR").clickWhenStable()
+        compose.onNodeWithTag("periodComponent-entries-0-end-HOUR").performScrollTo().assertTextContains("12", substring = true)
+        compose.onNodeWithTag("confirmPeriodEntry").assertIsEnabled().clickWhenStable()
+        compose.runOnIdle { assertEquals(PartialPeriod.decode("@1/3:@1/6/5/12"), result) }
+    }
+
+    @Test fun periodNowAndPresentAreDistinctAndPresentRequiresYear() {
+        val clock = LocalDateTime.of(2026, 12, 27, 8, 21, 30)
+        var result: PartialPeriod? = null
+        compose.setContent {
+            RatingListTheme(darkTheme = false) {
+                RatingListLanguage(AppLanguage.ENGLISH, false) {
+                    editorView = LocalView.current
+                    PeriodEntryDialog("Period", PartialPeriod.decode("@3/23:@3/2"), "entries", 0,
+                        clock = { clock }, onClose = {}, onConfirm = { result = it })
+                }
+            }
+        }
+        compose.onNodeWithTag("periodEnd-entries-0").clickWhenStable()
+        compose.onNodeWithTag("periodPresent-entries-0").performScrollTo().assertIsNotEnabled()
+        compose.onNodeWithTag("periodNow-entries-0-end").performScrollTo().clickWhenStable()
+        compose.onNodeWithTag("periodComponent-entries-0-end-YEAR").performScrollTo().assertTextContains("-", substring = true)
+        compose.onNodeWithTag("periodComponent-entries-0-end-HOUR").performScrollTo().assertTextContains("8 AM", substring = true)
+        compose.onNodeWithTag("periodStart-entries-0").clickWhenStable()
+        compose.onNodeWithTag("periodNow-entries-0-start").performScrollTo().clickWhenStable()
+        compose.onNodeWithTag("periodEnd-entries-0").clickWhenStable()
+        compose.onNodeWithTag("confirmPeriodEntry").assertIsNotEnabled()
+        compose.onNodeWithTag("periodPresent-entries-0").performScrollTo().assertIsEnabled().clickWhenStable()
+        compose.onNodeWithTag("periodEnd-entries-0").assertTextContains("Present", substring = true)
+        compose.onNodeWithTag("confirmPeriodEntry").assertIsEnabled().clickWhenStable()
+        compose.runOnIdle { assertEquals(PartialPeriod(PartialDate.now(clock), PeriodEnd.Present), result) }
+    }
+
+    @Test fun periodViewShowsLocalizedRangesWithoutRedundantDayEquivalents() {
+        val data = entryFixture("PERIOD", "@1/2:@1/3,@1/2/1:@1/3,@2/25:@2/5,@3/23/0:@3/2/0,2024:PRESENT")
+        val clock = LocalDateTime.of(2025, 1, 1, 0, 0)
+        compose.setContent {
+            RatingListTheme(darkTheme = false) {
+                RatingListLanguage(AppLanguage.FRENCH, false) {
+                    CardViewScreen(data, data.cards.single(), onBack = {}, onEdit = {}, onDelete = {}, onDeleted = {}, clock = { clock })
+                }
+            }
+        }
+        for ((index, expected) in listOf("1 mois", "28 à 29 jours", "8 à 11 jours", "3 heures", "1 an").withIndex()) {
+            compose.onNodeWithTag("periodViewDuration-entries-$index").assertTextEquals(expected)
+        }
+        compose.onNodeWithTag("periodViewEntry-entries-3").assertTextEquals(periodLabel(PartialPeriod.decode("@3/23/0:@3/2/0"), java.util.Locale.FRENCH, false, "Jour", "Présent"))
+        compose.onNodeWithTag("periodViewEntry-entries-4").assertTextContains("Présent", substring = true)
+    }
+
     @Test fun removingLastNumberLeavesOneEmptyEntryAndRequestsCardDeletion() {
         open("existing", entryFixture("NUMBER", "3"))
         compose.onNodeWithTag("entryRemove-entries-0").clickWhenStable()

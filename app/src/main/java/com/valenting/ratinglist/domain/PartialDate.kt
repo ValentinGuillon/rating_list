@@ -37,7 +37,7 @@ object CalendarYear {
 /** A nonempty contiguous span, with no inferred components or timezone. */
 data class PartialDate(val year: BigInteger? = null, val month: Int? = null, val day: Int? = null,
     val hour: Int? = null, val minute: Int? = null, val second: Int? = null) : Comparable<PartialDate> {
-    // Convenient construction for device dates and the still-bounded Period editor.
+    // Convenient construction for device dates and other calendar dates.
     constructor(year: Int?, month: Int? = null, day: Int? = null, hour: Int? = null,
         minute: Int? = null, second: Int? = null) : this(year?.toBigInteger(), month, day, hour, minute, second)
 
@@ -45,8 +45,8 @@ data class PartialDate(val year: BigInteger? = null, val month: Int? = null, val
         hour?.toBigInteger(), minute?.toBigInteger(), second?.toBigInteger())
     val firstComponent: DateComponent get() = DateComponent.entries[components.indexOfFirst { it != null }]
     val lastComponent: DateComponent get() = DateComponent.entries[components.indexOfLast { it != null }]
-    // Period(s) keeps the former positive 1..9999 calendar endpoints until its own redesign.
-    val isCalendarEndpoint: Boolean get() = year != null && year >= BigInteger.ONE &&
+    // Keep the canonical compact encoding of positive 1..9999 calendar-only dates.
+    private val usesCompactEncoding: Boolean get() = year != null && year >= BigInteger.ONE &&
         year <= 9999.toBigInteger() && hour == null
     init {
         require(year == null || CalendarYear.magnitude(year).toString().length <= CalendarYear.MAX_DIGITS) { "Year is too long" }
@@ -63,12 +63,6 @@ data class PartialDate(val year: BigInteger? = null, val month: Int? = null, val
         if (day != null && month != null) {
             require(day <= CalendarYear.daysInMonth(year, month)) { "Invalid day" }
         }
-    }
-
-    /** Historical calendar-only key used only by the still-bounded Period(s). */
-    val orderKey: Int get() {
-        require(isCalendarEndpoint)
-        return requireNotNull(year).toInt() * 10000 + (month ?: 0) * 100 + (day ?: 0)
     }
 
     operator fun get(component: DateComponent): BigInteger? = components[component.ordinal]
@@ -104,7 +98,7 @@ data class PartialDate(val year: BigInteger? = null, val month: Int? = null, val
     /** Existing 1..9999 calendar-only date tokens stay valid. Other spans use
      * @start/value/...; only a year may be signed. Neither comma nor colon is a token character. */
     fun encode(): String {
-        if (isCalendarEndpoint) {
+        if (usesCompactEncoding) {
             val y = requireNotNull(year).toInt()
             return if (month == null) y.toString() else CollectionRules.encodeMonthYear(y, month) +
                 if (day == null) "" else String.format(Locale.ROOT, "-%02d", day)
@@ -125,7 +119,6 @@ data class PartialDate(val year: BigInteger? = null, val month: Int? = null, val
         }
         fun startingAt(component: DateComponent, value: BigInteger): PartialDate =
             fromComponents(List(DateComponent.entries.size) { if (it == component.ordinal) value else null })
-        fun startingAt(component: DateComponent, value: Int): PartialDate = startingAt(component, value.toBigInteger())
         fun now(time: LocalDateTime = LocalDateTime.now()): PartialDate =
             PartialDate(time.year, time.monthValue, time.dayOfMonth, time.hour, time.minute, time.second)
         fun decode(raw: String): PartialDate {
@@ -160,20 +153,17 @@ data class PartialDate(val year: BigInteger? = null, val month: Int? = null, val
     }
 }
 
-/** The picker starts at the saved value or the corresponding local clock component.
- * This is only a navigation/input default, never a stored date component. When
- * today is incompatible with the staged precision, use the nearest valid value.
+/** Saved values remain selected. Only an empty Year gets a default (the
+ * current or nearest legal year). All other empty pickers start unselected
+ * at the top; these defaults never change the staged date by themselves.
  */
 internal fun datePickerStartValue(date: PartialDate?, component: DateComponent,
-    now: LocalDateTime = LocalDateTime.now()): BigInteger {
+    now: LocalDateTime = LocalDateTime.now()): BigInteger? {
     date?.get(component)?.let { return it }
     require(date == null || date.canSelect(component)) { "Would leave a gap" }
-    val today = requireNotNull(PartialDate.now(now)[component])
+    if (component != DateComponent.YEAR) return null
+    val today = now.year.toBigInteger()
     if (date == null || date.allows(component, today)) return today
-    component.range?.let { range ->
-        return range.filter { date.allows(component, it) }
-            .minBy { kotlin.math.abs(it - today.toInt()) }.toBigInteger()
-    }
     // The only calendar restriction on an adjacent year is February 29.
     // Eight years suffice even across a non-leap Gregorian century.
     return (1..8).asSequence().flatMap { offset ->
@@ -181,3 +171,8 @@ internal fun datePickerStartValue(date: PartialDate?, component: DateComponent,
         sequenceOf(today - step, today + step)
     }.first { date.allows(component, it) }
 }
+
+/** Advance only into an empty adjacent finer component, never an existing value. */
+internal fun nextEmptyDateComponent(date: PartialDate?, selected: DateComponent,
+    selectable: (DateComponent) -> Boolean = { date?.canSelect(it) == true }): DateComponent? =
+    DateComponent.entries.getOrNull(selected.ordinal + 1)?.takeIf { date?.get(it) == null && selectable(it) }
