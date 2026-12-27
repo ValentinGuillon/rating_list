@@ -506,6 +506,7 @@ class CollectionRepositoryTest {
                 FieldType.NUMBER -> FieldValue.Numbers(BigDecimal("12345678901234567890.25"))
                 FieldType.DATE -> FieldValue.Dates(PartialDate.decodeList("2001,2024-02-29"))
                 FieldType.PERIOD -> FieldValue.Periods(PartialPeriod.decodeList("2001:2004,2024-02-29:2025-03"))
+                FieldType.DURATION -> FieldValue.Durations(StandaloneDuration.decodeList("::::135:,:::::0,::::135:"))
                 FieldType.CHOICE -> FieldValue.Choice(start.choiceOptions.first().id)
                 FieldType.TAGS -> FieldValue.Tags(listOf("Horror", "Comedy"))
                 else -> error("Unexpected selectable type")
@@ -883,6 +884,42 @@ class CollectionRepositoryTest {
         val restored = repo.snapshot(id)!!
         assertEquals("2000:PRESENT,$wrapped,2000:PRESENT", restored.cardDraft(times)[archived])
         assertEquals("2000:PRESENT", restored.primaryRaw(present))
+    }
+
+    @Test fun standaloneDurationsPreserveRepresentationAcrossSortingArchivesAndBackup() = runBlocking<Unit> {
+        val id = repo.createCollection("Durations", listOf(FieldDraft("Duration", FieldType.DURATION, isPrimary = true),
+            FieldDraft("Other durations", FieldType.DURATION), FieldDraft("Note", FieldType.TEXT)), secondaryFieldIndex = 1)
+        val fields = repo.snapshot(id)!!.activeFields()
+        val primary = fields[0].id; val archived = fields[1].id; val note = fields[2].id
+        fun value(raw: String) = CardValueDraft.parse(FieldType.DURATION, raw)
+        val repeated = "::::90:,:::::0,::::90:"
+        val a = repo.createCard(id, mapOf(primary to value("::::90:"), archived to value(repeated)))
+        val b = repo.createCard(id, mapOf(primary to value(":::1:30:")))
+        val c = repo.createCard(id, mapOf(primary to value(":::::0")))
+        val missing = repo.createCard(id, mapOf(note to FieldValue.Text("No primary")))
+        val snapshot = repo.snapshot(id)!!
+        assertEquals(setOf(a, b), snapshot.browseCards("").take(2).map { it.id }.toSet())
+        assertEquals(listOf(c, missing), snapshot.browseCards("").takeLast(2).map { it.id })
+        assertEquals(c, snapshot.browseCards("", descending = false).first().id)
+        assertEquals(missing, snapshot.browseCards("", descending = false).last().id)
+        assertEquals(1, snapshot.primaryDuplicateCount(null, value("::::90:")))
+        assertEquals(1, snapshot.primaryDuplicateCount(null, value(":::1:30:")))
+        assertEquals(0, snapshot.newPrimaryDuplicateCount(a, value("::::90:")))
+        assertEquals(1, snapshot.newPrimaryDuplicateCount(a, value(":::1:30:")))
+        assertEquals(repeated, snapshot.cardDraft(a)[archived])
+        assertTrue(runCatching { repo.updateCard(a, mapOf(note to value(":::::1"))) }.isFailure)
+        assertEquals(snapshot, repo.snapshot(id))
+        repo.setFieldArchived(id, archived, true)
+        assertTrue(repo.updateCard(a, mapOf(primary to FieldValue.Durations(emptyList()))))
+        assertEquals(repeated, repo.snapshot(id)!!.values.single { it.cardId == a }.textValue)
+        val profile = repo.exportProfile(com.valenting.ratinglist.data.preferences.AppPreferences())
+        val decoded = com.valenting.ratinglist.data.backup.ProfileBackupCodec.decode(
+            com.valenting.ratinglist.data.backup.ProfileBackupCodec.encode(profile))
+        assertEquals(profile, decoded)
+        repo.replaceProfile(decoded)
+        repo.setFieldArchived(id, archived, false)
+        assertEquals(repeated, repo.snapshot(id)!!.cardDraft(a)[archived])
+        assertEquals(":::1:30:", repo.snapshot(id)!!.primaryRaw(b))
     }
 
 }

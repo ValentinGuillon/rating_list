@@ -106,12 +106,6 @@ internal fun PeriodEntryDialog(title: String, period: PartialPeriod?, fieldId: S
                         DateComponentRows(current, "period", tagKey, selectable = ::selectable,
                             onChoose = { choosing = it.name }, onClear = { applyDate(current?.withComponent(it, null)) })
                     }
-                    RatingListButton(stringResource(R.string.date_now), {
-                        applyDate(if (editingEnd) draft.capturedEnd(clock()) else PartialDate.now(clock()))
-                    }, Modifier.fillMaxWidth().testTag("periodNow-$tagKey"), enabled = !editingEnd || start != null)
-                    if (editingEnd) RatingListButton(presentLabel, { endToken = PeriodEnd.Present.encode() },
-                        Modifier.fillMaxWidth().testTag("periodPresent-$fieldId-$index"),
-                        enabled = end != PeriodEnd.Present && draft.canUsePresent(now))
                 }
                 if (!draft.empty) {
                     val message = when {
@@ -125,6 +119,13 @@ internal fun PeriodEntryDialog(title: String, period: PartialPeriod?, fieldId: S
                     if (message != null) Text(stringResource(message), color = colors.duplicate,
                         style = MaterialTheme.typography.bodySmall, modifier = Modifier.testTag("periodFeedback-$fieldId-$index"))
                 }
+                // These actions are fixed below the component viewport and validation feedback.
+                RatingListButton(stringResource(R.string.date_now), {
+                    applyDate(if (editingEnd) draft.capturedEnd(clock()) else PartialDate.now(clock()))
+                }, Modifier.fillMaxWidth().testTag("periodNow-$tagKey"), enabled = !editingEnd || start != null)
+                if (editingEnd) RatingListButton(presentLabel, { endToken = PeriodEnd.Present.encode() },
+                    Modifier.fillMaxWidth().testTag("periodPresent-$fieldId-$index"),
+                    enabled = end != PeriodEnd.Present && draft.canUsePresent(now))
             }
         }, confirmButton = {
             RatingListDialogButton(onClick = { if (draft.canConfirm(clock(), period)) onConfirm(draft.toPeriod()) },

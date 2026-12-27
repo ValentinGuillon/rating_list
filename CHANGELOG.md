@@ -1,6 +1,18 @@
 # Changelog
 
+## Field-system redesign 10 — Duration(s)
+
+- Add the eighth selectable type with six independent nonnegative arbitrary-precision units, ordered repeated entries and explicit-zero preservation. Use the existing typed text payload and share entry controls, localized plural resources, Primary/Secondary behavior and backup validation.
+- R5: replace the horizontal overflow markers with small outward-pointing triangles so they cannot be confused with field separators. Preserve fading edges, theme contrast and layout; verify triangle orientation across blank gaps.
+- R4: retain fading scroll edges and add passive, theme-colored edge markers to the shared scrolling modifier so overflow remains visible across blank gaps, including sorting lists and component editors. Keep viewport geometry and touch behavior unchanged; add lazy/non-lazy visual regressions.
+- R3: pin Normalize, Now and Present below the scrolling component rows and above Cancel/Confirm. Preserve their existing enablement and staged behavior; extend layout regressions.
+- R2: extend voluntary Normalize across all six units using the exact Gregorian-average comparison magnitude, decomposed largest first with no rounding. This supersedes the initial fixed-ratio-only R1 rule. Clear redundant zero units only on request; all-zero becomes zero seconds. Keep stored encoding and actual Period(s) calendar arithmetic unchanged.
+- Compare first saved durations by exact average Gregorian seconds, longest first by default. Preserve distinct representation identities and existing missing-last/Primary tie rules.
+- Retain Room schema 11, advance current-only profile to 14 and expand the deterministic test profile to 101 cards. No debug reset or dependency changes. Add domain, repository, backup, reopen and Compose regression tests; Android verification pending.
+
 ## Field-system redesign 9 — Period(s), Present and duration ranges
+
+- Approved and merged in PR #10 (`887064c`). R4 cleaned safe inspection warnings without changing behavior; the official schema 11 is committed.
 
 - R3: separate calendar and time portions with a comma; retain the period endpoint dash. + Date and + Period insert below and immediately open the new entry dialog. Remove year-list decade jumps. Preselect saved values and an empty Year only; other empty component lists open unselected at the top with Confirm disabled. Update shared picker and entry regression tests and current documentation. No storage, schema or fixture changes.
 - R2: correct the existing Date component-layout regression expectation to stop progression at an already filled Day.
@@ -8,7 +20,7 @@
 - Reuse the six-component Date(s) picker for both endpoints in one staged Start/End editor. Preserve incompatible End values until repaired, and advance only into an empty finer component in both date and period editors.
 - Support all contiguous precisions and arbitrary BC/AD years. Fixed Now and dynamic Present are distinct. Minimum finer components, exact Gregorian arithmetic, one-cycle yearless wrap, and valid-context duration ranges replace the old inclusive-end convention.
 - Display localized calendar durations or natural elapsed ranges beneath each period in Card View; no redundant day equivalents. Earliest-Start sorting uses fixed coarsest-component groups. Identity remains exact and independent of elapsed duration.
-- Advance semantic Room schema to 11 (unchanged physical tables) and current-only profile format to 13. Explicit debug reset is needed; no migrations or destructive fallback. Extend the synthetic fixture to 85 cards and add domain, repository, backup, reopen and Compose regression tests. Android build and device validation pending.
+- Advance semantic Room schema to 11 (unchanged physical tables) and current-only profile format to 13. Explicit debug reset is needed; no migrations or destructive fallback. Extend the synthetic fixture to 85 cards and add domain, repository, backup, reopen and Compose regression tests. Subsequently approved on device and merged.
 
 
 ## Field-system redesign 8 — Date(s), flexible precision and time format

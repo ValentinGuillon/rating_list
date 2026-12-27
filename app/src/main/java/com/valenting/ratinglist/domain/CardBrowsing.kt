@@ -17,7 +17,7 @@ fun browseTextKey(text: String): String {
 fun FieldType.defaultSortDescending(): Boolean = when (this) {
     FieldType.TEXT, FieldType.LONG_TEXT, FieldType.CHOICE, FieldType.TAGS -> false
     FieldType.NUMBER, FieldType.YEAR, FieldType.MONTH_YEAR, FieldType.YEARS,
-    FieldType.YEAR_PERIOD, FieldType.DATE, FieldType.DATES, FieldType.PERIOD, FieldType.PERIODS -> true
+    FieldType.YEAR_PERIOD, FieldType.DATE, FieldType.DATES, FieldType.PERIOD, FieldType.PERIODS, FieldType.DURATION -> true
 }
 
 /** The arrow represents the displayed order, not the underlying numeric rank.
@@ -54,6 +54,7 @@ object CardBrowsing {
         is FieldValue.YearPeriod -> value.first
         is FieldValue.Period -> value.value.first
         is FieldValue.Periods -> value.values.minOfOrNull { it.first }
+        is FieldValue.Durations -> value.values.firstOrNull()?.comparisonSeconds
         is FieldValue.Choice -> choicePositions[value.optionId]
         is FieldValue.Tags -> value.values.firstOrNull()?.let(::browseTextKey)
     }

@@ -48,6 +48,7 @@ class ProfileBackupTest {
             FieldType.YEAR_PERIOD -> FieldValue.YearPeriod(2001, 2025)
             FieldType.PERIOD -> FieldValue.Periods(PartialPeriod.decodeList("2001:2004,2024-02-29:2025-03"))
             FieldType.PERIODS -> FieldValue.Periods(PartialPeriod.decodeList("2001:2004,2024-02-29:2025-03"))
+            FieldType.DURATION -> FieldValue.Durations(StandaloneDuration.decodeList("::::135:,:::::0,::::135:"))
             FieldType.CHOICE -> FieldValue.Choice(options.first().id)
             FieldType.TAGS -> FieldValue.Tags(listOf("Drama", "Café, Paris"))
         } }
@@ -144,6 +145,7 @@ class ProfileBackupTest {
                 FieldType.NUMBER -> "1234567890.000000001\n0\n-2.5\n0\n2/4\n-1/3"
                 FieldType.DATE -> "2024-02-29,1999,2024-02-29"
                 FieldType.PERIOD -> "2024-02-29:2025-03,1999:2000,2024-02-29:2025-03"
+                FieldType.DURATION -> "::::135:,:::::0,::::135:"
                 FieldType.CHOICE -> snapshot.choiceOptions.first().id
                 FieldType.TAGS -> "Drama\nCafé, Paris"
                 else -> error("Unexpected type")
@@ -192,8 +194,8 @@ class ProfileBackupTest {
         // This is the exact JSON provided for manual testing, not production seed data.
         val profile = InstrumentationRegistry.getInstrumentation().context.assets
             .open("rating-list-test-profile.json").use(ProfileBackupCodec::read)
-        assertEquals(10, profile.collections.size)
-        assertEquals(85, profile.cardCount)
+        assertEquals(11, profile.collections.size)
+        assertEquals(101, profile.cardCount)
         assertEquals(1, profile.archivedCount)
         assertEquals(3, profile.collections.count { it.collection.name == "Test lab" })
         val lab = profile.collections.single { it.collection.creationOrder == 1L }

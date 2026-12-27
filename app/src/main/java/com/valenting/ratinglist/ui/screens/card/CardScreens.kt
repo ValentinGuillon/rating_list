@@ -1,5 +1,6 @@
 package com.valenting.ratinglist.ui.screens.card
 
+import android.content.res.Resources
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.layout.*
@@ -52,13 +53,14 @@ private val CardDraftSaver = listSaver<Map<String, String>, String>(
 /** Choice IDs are resolved through the current ordered options; other values use their typed display format. */
 @Composable
 fun cardValueDisplay(field: FieldEntity, raw: String, options: List<ChoiceOptionEntity>, multiline: Boolean = false): String {
-    val locale = LocalResources.current.configuration.locales[0]
-    return formatCardValue(field, raw, options, locale, multiline, LocalUse24HourClock.current,
+    val resources = LocalResources.current
+    val locale = resources.configuration.locales[0]
+    return formatCardValue(field, raw, options, resources, locale, multiline, LocalUse24HourClock.current,
         stringResource(R.string.date_component_day), stringResource(R.string.period_present))
 }
 
 internal fun formatCardValue(field: FieldEntity, raw: String, options: List<ChoiceOptionEntity>,
-    locale: java.util.Locale, multiline: Boolean = false, use24HourClock: Boolean = true, dayLabel: String = "Day",
+    resources: Resources, locale: java.util.Locale, multiline: Boolean = false, use24HourClock: Boolean = true, dayLabel: String = "Day",
     presentLabel: String = "Present"): String {
     if (raw.isBlank()) return ""
     return when (FieldType.valueOf(field.type)) {
@@ -71,6 +73,7 @@ internal fun formatCardValue(field: FieldEntity, raw: String, options: List<Choi
         FieldType.YEARS -> CollectionRules.decodeYears(raw).joinToString(if (multiline) "\n" else ", ")
         FieldType.DATE, FieldType.DATES -> MultipleEntryDraft.filledRows(FieldType.DATE, raw).map { DateDisplay.format(PartialDate.decode(it), locale, use24HourClock, dayLabel) }.joinToString(if (multiline) "\n" else "; ")
         FieldType.PERIOD, FieldType.PERIODS -> MultipleEntryDraft.filledRows(FieldType.PERIOD, raw).map { periodLabel(PartialPeriod.decode(it), locale, use24HourClock, dayLabel, presentLabel) }.joinToString(if (multiline) "\n" else "; ")
+        FieldType.DURATION -> MultipleEntryDraft.filledRows(FieldType.DURATION, raw).map { standaloneDurationLabel(StandaloneDuration.decode(it), resources) }.joinToString(if (multiline) "\n" else "; ")
         FieldType.YEAR_PERIOD -> raw.replace(":", "–")
         else -> raw
     }
@@ -279,7 +282,7 @@ fun CardEditorScreen(snapshot: CollectionSnapshot, cardId: String?, onBack: () -
     }
     fun select(id: String, mode: String) {
         dismissInput(); pendingMonthYear = null
-        pendingEntryIndex = if (mode.startsWith("periodEntry:") || mode.startsWith("dateEntry:"))
+        pendingEntryIndex = if (mode.startsWith("periodEntry:") || mode.startsWith("dateEntry:") || mode.startsWith("durationEntry:"))
             mode.substringAfter(':').substringBefore(':').toIntOrNull() else null
         selectorMode = mode
         selectorId = id
@@ -344,7 +347,7 @@ fun CardEditorScreen(snapshot: CollectionSnapshot, cardId: String?, onBack: () -
                             }
                             RatingListButton(stringResource(R.string.action_add_year), { select(field.id, "add") }, Modifier.fillMaxWidth(), enabled = !busy)
                         }
-                        FieldType.NUMBER, FieldType.DATE, FieldType.DATES, FieldType.PERIOD, FieldType.PERIODS -> {
+                        FieldType.NUMBER, FieldType.DATE, FieldType.DATES, FieldType.PERIOD, FieldType.PERIODS, FieldType.DURATION -> {
                             val rows = MultipleEntryDraft.rows(type, raw)
                             MultipleEntryEditor(field.id, rows, type, enabled = !busy && !leaving,
                                 onStructureChange = { next -> dismissInput(); change(field.id, MultipleEntryDraft.join(type, next)) },
@@ -353,6 +356,7 @@ fun CardEditorScreen(snapshot: CollectionSnapshot, cardId: String?, onBack: () -
                                     when (type) {
                                         FieldType.DATE, FieldType.DATES -> select(field.id, "dateEntry:${index + 1}")
                                         FieldType.PERIOD, FieldType.PERIODS -> select(field.id, "periodEntry:${index + 1}")
+                                        FieldType.DURATION -> select(field.id, "durationEntry:${index + 1}")
                                         else -> dismissInput()
                                     }
                                 },
@@ -376,16 +380,15 @@ fun CardEditorScreen(snapshot: CollectionSnapshot, cardId: String?, onBack: () -
                                     if (field.isPrimary && cardId == null && index == 0) LaunchedEffect(Unit) {
                                         if (!requested) { withFrameNanos { }; primaryRequester.requestFocus(); requested = true }
                                     }
-                                } else if (type == FieldType.DATE || type == FieldType.DATES) {
-                                    val display = cardValueDisplay(field, entry, choices[field.id].orEmpty())
-                                        .ifBlank { stringResource(R.string.action_select_value) }
-                                    RatingListButton(display, { select(field.id, "dateEntry:$index") },
-                                        modifier.testTag("entrySelect-${field.id}-$index"), enabled = !busy && !leaving,
-                                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp))
                                 } else {
                                     val display = cardValueDisplay(field, entry, choices[field.id].orEmpty())
                                         .ifBlank { stringResource(R.string.action_select_value) }
-                                    RatingListButton(display, { select(field.id, "periodEntry:$index") },
+                                    val mode = when (type) {
+                                        FieldType.DATE, FieldType.DATES -> "dateEntry"
+                                        FieldType.DURATION -> "durationEntry"
+                                        else -> "periodEntry"
+                                    }
+                                    RatingListButton(display, { select(field.id, "$mode:$index") },
                                         modifier.testTag("entrySelect-${field.id}-$index"), enabled = !busy && !leaving,
                                         contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp))
                                 }
@@ -457,6 +460,19 @@ fun CardEditorScreen(snapshot: CollectionSnapshot, cardId: String?, onBack: () -
                 if (index != null) {
                     val existing = rows[index].takeIf { it.isNotBlank() }?.let(PartialPeriod::decode)
                     PeriodEntryDialog(selecting.name, existing, selecting.id, index, onClose = close, onConfirm = { next ->
+                        change(selecting.id, MultipleEntryDraft.join(type,
+                            MultipleEntryDraft.replace(rows, index, next?.encode().orEmpty())))
+                        if (selecting.id !in checkedFields) checkedFields = checkedFields + selecting.id
+                        close()
+                    })
+                }
+            }
+            FieldType.DURATION -> {
+                val rows = MultipleEntryDraft.rows(type, raw)
+                val index = pendingEntryIndex?.takeIf { it in rows.indices }
+                if (index != null) {
+                    val existing = rows[index].takeIf { it.isNotBlank() }?.let(StandaloneDuration::decode)
+                    DurationEntryDialog(selecting.name, existing, selecting.id, index, onClose = close, onConfirm = { next ->
                         change(selecting.id, MultipleEntryDraft.join(type,
                             MultipleEntryDraft.replace(rows, index, next?.encode().orEmpty())))
                         if (selecting.id !in checkedFields) checkedFields = checkedFields + selecting.id

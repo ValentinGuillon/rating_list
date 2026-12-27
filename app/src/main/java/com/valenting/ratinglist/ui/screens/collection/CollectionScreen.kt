@@ -99,13 +99,14 @@ fun CollectionScreen(snapshot: CollectionSnapshot, onBack: () -> Unit,
         if (pendingSort == Triple(storedSort.id, storedDescending, storedFilter)) pendingSort = null
     }
     val primary = fields.single { it.isPrimary }
-    val locale = LocalResources.current.configuration.locales[0]
+    val resources = LocalResources.current
+    val locale = resources.configuration.locales[0]
     val use24HourClock = LocalUse24HourClock.current
     val dayLabel = stringResource(R.string.date_component_day)
     val presentLabel = stringResource(R.string.period_present)
-    val visibleCards = remember(snapshot, query, sort.id, descending, filter, locale, use24HourClock, dayLabel, presentLabel) {
+    val visibleCards = remember(snapshot, query, sort.id, descending, filter, resources, locale, use24HourClock, dayLabel, presentLabel) {
         snapshot.browseCards(query, sort, descending, choice, tags, requireAllTags) { raw ->
-            formatCardValue(primary, raw, snapshot.choiceOptions, locale, use24HourClock = use24HourClock, dayLabel = dayLabel, presentLabel = presentLabel)
+            formatCardValue(primary, raw, snapshot.choiceOptions, resources, locale, use24HourClock = use24HourClock, dayLabel = dayLabel, presentLabel = presentLabel)
         }
     }
     val filledCount = remember(snapshot, sort.id) { if (sort.isPrimary) null else snapshot.sortValueCount(sort) }

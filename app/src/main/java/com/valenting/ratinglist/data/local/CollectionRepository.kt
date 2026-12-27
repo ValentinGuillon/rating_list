@@ -7,6 +7,7 @@ import com.valenting.ratinglist.data.preferences.AppPreferences
 import com.valenting.ratinglist.domain.CollectionRules as Rules
 import com.valenting.ratinglist.domain.FieldDraft
 import com.valenting.ratinglist.domain.PartialDate
+import com.valenting.ratinglist.domain.StandaloneDuration
 import com.valenting.ratinglist.domain.PartialPeriod
 import com.valenting.ratinglist.domain.FieldType
 import com.valenting.ratinglist.domain.defaultSortDescending
@@ -353,6 +354,11 @@ class CollectionRepository(private val db: RatingListDatabase) {
                 dao.clearValue(card.id, fieldId)
                 continue
             }
+            if (value is FieldValue.Durations && value.values.isEmpty()) {
+                require(field.type == FieldType.DURATION.name)
+                dao.clearValue(card.id, fieldId)
+                continue
+            }
             if (value is FieldValue.Tags && value.values.isEmpty()) {
                 require(field.type == FieldType.TAGS.name)
                 dao.clearValue(card.id, fieldId)
@@ -390,6 +396,10 @@ class CollectionRepository(private val db: RatingListDatabase) {
                 is FieldValue.Periods -> {
                     require(field.type in listOf(FieldType.PERIOD.name, FieldType.PERIODS.name))
                     empty.copy(textValue = PartialPeriod.encodeList(value.values))
+                }
+                is FieldValue.Durations -> {
+                    require(field.type == FieldType.DURATION.name)
+                    empty.copy(textValue = StandaloneDuration.encodeList(value.values))
                 }
                 is FieldValue.YearPeriod -> {
                     require(field.type == FieldType.YEAR_PERIOD.name && value.latest >= value.first)

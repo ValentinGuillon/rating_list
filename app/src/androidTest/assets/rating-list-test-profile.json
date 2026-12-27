@@ -1,6 +1,6 @@
 {
   "format": "rating-list-profile",
-  "version": 13,
+  "version": 14,
   "preferences": {
     "language": "en",
     "darkTheme": null,
@@ -188,6 +188,24 @@
           "sortable": true,
           "primary": false,
           "archived": true
+        },
+        {
+          "id": "1c315344-5791-5580-ae73-5852e464cbe5",
+          "name": "Runtime",
+          "type": "DURATION",
+          "position": 19,
+          "sortable": true,
+          "primary": false,
+          "archived": false
+        },
+        {
+          "id": "ee6b2f2b-4878-597f-a76f-e314127e25cd",
+          "name": "Other durations",
+          "type": "DURATION",
+          "position": 20,
+          "sortable": true,
+          "primary": false,
+          "archived": false
         }
       ],
       "cards": [
@@ -211,6 +229,9 @@
         },
         {
           "id": "889028fd-80bf-573f-ae7b-e7d8466b0ffc"
+        },
+        {
+          "id": "a1c61a55-e37c-573f-89ac-a42b8baaf500"
         },
         {
           "id": "a2f2a077-e522-5bd4-807e-149fdc724654"
@@ -838,6 +859,42 @@
           "cardId": "889028fd-80bf-573f-ae7b-e7d8466b0ffc",
           "fieldId": "f88f5563-999b-59d5-a0c6-ff0c795073ff",
           "text": "Unknown title",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "choiceOptionId": null
+        },
+        {
+          "cardId": "a1c61a55-e37c-573f-89ac-a42b8baaf500",
+          "fieldId": "1c315344-5791-5580-ae73-5852e464cbe5",
+          "text": "::::135:",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "choiceOptionId": null
+        },
+        {
+          "cardId": "a1c61a55-e37c-573f-89ac-a42b8baaf500",
+          "fieldId": "60025f6e-d3c4-56d2-8333-72286e21eed5",
+          "text": "Normalize individual entries using exact Gregorian averages.",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "choiceOptionId": null
+        },
+        {
+          "cardId": "a1c61a55-e37c-573f-89ac-a42b8baaf500",
+          "fieldId": "82fd74d9-00bb-5615-9c6c-529ca3f944e4",
+          "text": "Duration component lab",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "choiceOptionId": null
+        },
+        {
+          "cardId": "a1c61a55-e37c-573f-89ac-a42b8baaf500",
+          "fieldId": "ee6b2f2b-4878-597f-a76f-e314127e25cd",
+          "text": "2::3:::,1:0::::,::::90:,::::90:,:::::0",
           "number": null,
           "firstYear": null,
           "latestYear": null,
@@ -3204,6 +3261,339 @@
       "cards": [],
       "choiceOptions": [],
       "values": []
+    },
+    {
+      "id": "13262948-11f2-5b52-bf8f-994d418b875c",
+      "name": "Duration primary",
+      "archived": false,
+      "creationOrder": 11,
+      "sortFieldId": "db585aba-7fa4-5b32-9778-8c098bbc91ad",
+      "descending": true,
+      "secondaryFieldId": "69025914-765c-55d1-845e-36cf5234dee2",
+      "sortChoiceId": null,
+      "sortTagKeys": null,
+      "fields": [
+        {
+          "id": "db585aba-7fa4-5b32-9778-8c098bbc91ad",
+          "name": "Durations",
+          "type": "DURATION",
+          "position": 0,
+          "sortable": true,
+          "primary": true,
+          "archived": false
+        },
+        {
+          "id": "69025914-765c-55d1-845e-36cf5234dee2",
+          "name": "Description",
+          "type": "TEXT",
+          "position": 1,
+          "sortable": true,
+          "primary": false,
+          "archived": false
+        }
+      ],
+      "cards": [
+        {
+          "id": "012f41d4-bc95-57db-bfea-de4e6c521bd2"
+        },
+        {
+          "id": "18fee685-f735-5fd6-ba3b-24035e7c3dcb"
+        },
+        {
+          "id": "208910a6-1dda-55b3-bd6c-47e415f6dc58"
+        },
+        {
+          "id": "212aad83-53dd-5b90-a845-990a29c3cce0"
+        },
+        {
+          "id": "2438de0e-d66a-5fd3-a2ac-8ba4ade5c40b"
+        },
+        {
+          "id": "2eeb8665-a9a4-53a1-a738-fec54133c4a0"
+        },
+        {
+          "id": "3d8163c3-ca8c-5dee-9cd7-62ddd652ef11"
+        },
+        {
+          "id": "40a75a98-3255-569f-b67f-b575b36e12fc"
+        },
+        {
+          "id": "548504a5-219b-5fe3-8e0a-02c9fcb941b2"
+        },
+        {
+          "id": "5968d337-edba-57f2-92b4-6f7c19738e75"
+        },
+        {
+          "id": "5c5801e6-2202-5f1f-b41c-ab23cac8ef87"
+        },
+        {
+          "id": "6bfecb41-7637-50a4-b330-c23edced8390"
+        },
+        {
+          "id": "7f8c6cf5-6d7d-57d9-8c7f-a57dcf679590"
+        },
+        {
+          "id": "91ae1b95-c8e7-540f-a9f3-1e5902ed627c"
+        },
+        {
+          "id": "b12542df-1a40-5e3e-9b2c-eee9f740f175"
+        }
+      ],
+      "choiceOptions": [],
+      "values": [
+        {
+          "cardId": "012f41d4-bc95-57db-bfea-de4e6c521bd2",
+          "fieldId": "69025914-765c-55d1-845e-36cf5234dee2",
+          "text": "Explicit zero seconds",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "choiceOptionId": null
+        },
+        {
+          "cardId": "012f41d4-bc95-57db-bfea-de4e6c521bd2",
+          "fieldId": "db585aba-7fa4-5b32-9778-8c098bbc91ad",
+          "text": ":::::0",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "choiceOptionId": null
+        },
+        {
+          "cardId": "18fee685-f735-5fd6-ba3b-24035e7c3dcb",
+          "fieldId": "db585aba-7fa4-5b32-9778-8c098bbc91ad",
+          "text": ":::::1",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "choiceOptionId": null
+        },
+        {
+          "cardId": "208910a6-1dda-55b3-bd6c-47e415f6dc58",
+          "fieldId": "69025914-765c-55d1-845e-36cf5234dee2",
+          "text": "One Gregorian average year",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "choiceOptionId": null
+        },
+        {
+          "cardId": "208910a6-1dda-55b3-bd6c-47e415f6dc58",
+          "fieldId": "db585aba-7fa4-5b32-9778-8c098bbc91ad",
+          "text": "1:::::",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "choiceOptionId": null
+        },
+        {
+          "cardId": "212aad83-53dd-5b90-a845-990a29c3cce0",
+          "fieldId": "69025914-765c-55d1-845e-36cf5234dee2",
+          "text": "Exact duplicate of 135 minutes",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "choiceOptionId": null
+        },
+        {
+          "cardId": "212aad83-53dd-5b90-a845-990a29c3cce0",
+          "fieldId": "db585aba-7fa4-5b32-9778-8c098bbc91ad",
+          "text": "::::135:",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "choiceOptionId": null
+        },
+        {
+          "cardId": "2438de0e-d66a-5fd3-a2ac-8ba4ade5c40b",
+          "fieldId": "69025914-765c-55d1-845e-36cf5234dee2",
+          "text": "Explicit zero hours and minutes",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "choiceOptionId": null
+        },
+        {
+          "cardId": "2438de0e-d66a-5fd3-a2ac-8ba4ade5c40b",
+          "fieldId": "db585aba-7fa4-5b32-9778-8c098bbc91ad",
+          "text": ":::0:0:",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "choiceOptionId": null
+        },
+        {
+          "cardId": "2eeb8665-a9a4-53a1-a738-fec54133c4a0",
+          "fieldId": "69025914-765c-55d1-845e-36cf5234dee2",
+          "text": "135 minutes; normalize voluntarily",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "choiceOptionId": null
+        },
+        {
+          "cardId": "2eeb8665-a9a4-53a1-a738-fec54133c4a0",
+          "fieldId": "db585aba-7fa4-5b32-9778-8c098bbc91ad",
+          "text": "::::135:",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "choiceOptionId": null
+        },
+        {
+          "cardId": "3d8163c3-ca8c-5dee-9cd7-62ddd652ef11",
+          "fieldId": "69025914-765c-55d1-845e-36cf5234dee2",
+          "text": "One average Gregorian month",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "choiceOptionId": null
+        },
+        {
+          "cardId": "3d8163c3-ca8c-5dee-9cd7-62ddd652ef11",
+          "fieldId": "db585aba-7fa4-5b32-9778-8c098bbc91ad",
+          "text": ":1::::",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "choiceOptionId": null
+        },
+        {
+          "cardId": "40a75a98-3255-569f-b67f-b575b36e12fc",
+          "fieldId": "69025914-765c-55d1-845e-36cf5234dee2",
+          "text": "30 days, shorter than an average month",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "choiceOptionId": null
+        },
+        {
+          "cardId": "40a75a98-3255-569f-b67f-b575b36e12fc",
+          "fieldId": "db585aba-7fa4-5b32-9778-8c098bbc91ad",
+          "text": "::30:::",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "choiceOptionId": null
+        },
+        {
+          "cardId": "548504a5-219b-5fe3-8e0a-02c9fcb941b2",
+          "fieldId": "69025914-765c-55d1-845e-36cf5234dee2",
+          "text": "Normalize across all six units using Gregorian averages",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "choiceOptionId": null
+        },
+        {
+          "cardId": "548504a5-219b-5fe3-8e0a-02c9fcb941b2",
+          "fieldId": "db585aba-7fa4-5b32-9778-8c098bbc91ad",
+          "text": ":25:400:49:90:",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "choiceOptionId": null
+        },
+        {
+          "cardId": "5968d337-edba-57f2-92b4-6f7c19738e75",
+          "fieldId": "69025914-765c-55d1-845e-36cf5234dee2",
+          "text": "31 days, longer than an average month",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "choiceOptionId": null
+        },
+        {
+          "cardId": "5968d337-edba-57f2-92b4-6f7c19738e75",
+          "fieldId": "db585aba-7fa4-5b32-9778-8c098bbc91ad",
+          "text": "::31:::",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "choiceOptionId": null
+        },
+        {
+          "cardId": "5c5801e6-2202-5f1f-b41c-ab23cac8ef87",
+          "fieldId": "69025914-765c-55d1-845e-36cf5234dee2",
+          "text": "Missing primary, other field filled",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "choiceOptionId": null
+        },
+        {
+          "cardId": "6bfecb41-7637-50a4-b330-c23edced8390",
+          "fieldId": "69025914-765c-55d1-845e-36cf5234dee2",
+          "text": "12 months, equal magnitude but distinct identity",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "choiceOptionId": null
+        },
+        {
+          "cardId": "6bfecb41-7637-50a4-b330-c23edced8390",
+          "fieldId": "db585aba-7fa4-5b32-9778-8c098bbc91ad",
+          "text": ":12::::",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "choiceOptionId": null
+        },
+        {
+          "cardId": "7f8c6cf5-6d7d-57d9-8c7f-a57dcf679590",
+          "fieldId": "69025914-765c-55d1-845e-36cf5234dee2",
+          "text": "Repeated entries; sort by first saved duration",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "choiceOptionId": null
+        },
+        {
+          "cardId": "7f8c6cf5-6d7d-57d9-8c7f-a57dcf679590",
+          "fieldId": "db585aba-7fa4-5b32-9778-8c098bbc91ad",
+          "text": "::::90:,:::::15,::::90:",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "choiceOptionId": null
+        },
+        {
+          "cardId": "91ae1b95-c8e7-540f-a9f3-1e5902ed627c",
+          "fieldId": "69025914-765c-55d1-845e-36cf5234dee2",
+          "text": "Arbitrary-precision years",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "choiceOptionId": null
+        },
+        {
+          "cardId": "91ae1b95-c8e7-540f-a9f3-1e5902ed627c",
+          "fieldId": "db585aba-7fa4-5b32-9778-8c098bbc91ad",
+          "text": "1000000000000000000000000000000000000000:::::",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "choiceOptionId": null
+        },
+        {
+          "cardId": "b12542df-1a40-5e3e-9b2c-eee9f740f175",
+          "fieldId": "69025914-765c-55d1-845e-36cf5234dee2",
+          "text": "2 hours, 15 minutes; same magnitude, different identity",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "choiceOptionId": null
+        },
+        {
+          "cardId": "b12542df-1a40-5e3e-9b2c-eee9f740f175",
+          "fieldId": "db585aba-7fa4-5b32-9778-8c098bbc91ad",
+          "text": ":::2:15:",
+          "number": null,
+          "firstYear": null,
+          "latestYear": null,
+          "choiceOptionId": null
+        }
+      ]
     }
   ]
 }

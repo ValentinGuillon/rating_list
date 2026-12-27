@@ -96,4 +96,29 @@ class CollectionSchemaTest {
         } finally { context.deleteDatabase(file) }
     }
 
+    @Test fun currentSchemaReopensWithIndependentDurationUnitsAndExplicitZero() = runBlocking<Unit> {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val file = "duration-schema-test-${CollectionRules.newId()}.db"
+        fun open() = Room.databaseBuilder(context, RatingListDatabase::class.java, file).build()
+        val raw = "::::135:,1:0::::,2::3:::,:::::0,::::135:"
+        try {
+            val db = open()
+            val saved = try {
+                val repo = CollectionRepository(db)
+                val id = repo.createCollection("Durations", listOf(FieldDraft("Duration", FieldType.DURATION, isPrimary = true)))
+                val field = repo.snapshot(id)!!.primaryField()
+                repo.createCard(id, mapOf(field.id to CardValueDraft.parse(FieldType.DURATION, raw)))
+                repo.snapshot(id)!!
+            } finally { db.close() }
+            val reopened = open()
+            try {
+                val actual = CollectionRepository(reopened).snapshot(saved.collection.id)!!
+                assertEquals(saved, actual)
+                assertEquals(raw, actual.primaryRaw(actual.cards.single().id))
+                reopened.openHelper.readableDatabase.query("PRAGMA user_version").use { assertTrue(it.moveToFirst()); assertEquals(11, it.getInt(0)) }
+                reopened.openHelper.readableDatabase.query("PRAGMA foreign_key_check").use { assertFalse(it.moveToFirst()) }
+            } finally { reopened.close() }
+        } finally { context.deleteDatabase(file) }
+    }
+
 }

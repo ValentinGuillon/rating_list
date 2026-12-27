@@ -5,6 +5,7 @@ import com.valenting.ratinglist.data.preferences.AppPreferences
 import com.valenting.ratinglist.domain.CollectionRules as Rules
 import com.valenting.ratinglist.domain.FieldType
 import com.valenting.ratinglist.domain.PartialDate
+import com.valenting.ratinglist.domain.StandaloneDuration
 import com.valenting.ratinglist.domain.PartialPeriod
 import com.valenting.ratinglist.domain.TagValues
 import com.valenting.ratinglist.domain.NumberValues
@@ -101,6 +102,10 @@ object ProfileBackupValidation {
                 FieldType.PERIOD, FieldType.PERIODS -> {
                     val raw = requireNotNull(v.textValue)
                     require(PartialPeriod.decodeList(raw).isNotEmpty()); empty.copy(textValue = raw)
+                }
+                FieldType.DURATION -> {
+                    val raw = requireNotNull(v.textValue)
+                    require(StandaloneDuration.decodeList(raw).isNotEmpty()); empty.copy(textValue = raw)
                 }
                 FieldType.YEAR_PERIOD -> {
                     val first = Rules.year(requireNotNull(v.firstYear)); val latest = Rules.year(requireNotNull(v.latestYear))
