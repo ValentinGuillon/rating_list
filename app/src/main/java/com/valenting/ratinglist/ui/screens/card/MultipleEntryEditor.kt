@@ -27,6 +27,7 @@ internal fun MultipleEntryEditor(fieldId: String, rows: List<String>, type: Fiel
     val add = stringResource(when (type) {
         FieldType.NUMBER -> R.string.entry_add_number
         FieldType.DATE, FieldType.DATES -> R.string.action_add_date
+        FieldType.DURATION -> R.string.action_add_duration
         else -> R.string.action_add_period
     })
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {

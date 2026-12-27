@@ -37,7 +37,7 @@ class PartialDateTest {
         assertTrue(CardValueDraft.valid(FieldType.DATE, "2024-04,2024"))
         assertFalse(CardValueDraft.valid(FieldType.DATE, "2024-02-30"))
         assertNull(CardValueDraft.parse(FieldType.DATE, ""))
-        assertEquals(7, FieldType.selectable.size)
+        assertEquals(8, FieldType.selectable.size)
         assertTrue(FieldType.PERIOD in FieldType.selectable && FieldType.DATE in FieldType.selectable)
         assertFalse(FieldType.PERIODS in FieldType.selectable || FieldType.DATES in FieldType.selectable)
         assertFalse(FieldType.YEAR_PERIOD in FieldType.selectable)

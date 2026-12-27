@@ -22,6 +22,8 @@ object CardValueDraft {
                 .takeIf { it.isNotEmpty() }?.let { FieldValue.Dates(it) }
             FieldType.PERIOD, FieldType.PERIODS -> MultipleEntryDraft.filledRows(type, raw).map(PartialPeriod::decode)
                 .takeIf { it.isNotEmpty() }?.let { FieldValue.Periods(it) }
+            FieldType.DURATION -> MultipleEntryDraft.filledRows(type, raw).map(StandaloneDuration::decode)
+                .takeIf { it.isNotEmpty() }?.let { FieldValue.Durations(it) }
             FieldType.YEAR_PERIOD -> {
                 val parts = raw.split(':')
                 require(parts.size == 2)
@@ -67,6 +69,7 @@ fun primaryEqualityKey(value: FieldValue?): Any? = when (value) {
     is FieldValue.Dates -> value.values.sorted().takeIf { it.isNotEmpty() }?.let { FieldValue.Dates(it) }
     is FieldValue.Period -> FieldValue.Periods(listOf(value.value))
     is FieldValue.Periods -> value.values.sorted().takeIf { it.isNotEmpty() }?.let { FieldValue.Periods(it) }
+    is FieldValue.Durations -> value.values.map(StandaloneDuration::encode).sorted().takeIf { it.isNotEmpty() }
     is FieldValue.Tags -> value.values.map(TagValues::key).toSet().takeIf { it.isNotEmpty() }
     else -> value
 }

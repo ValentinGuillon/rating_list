@@ -1,10 +1,12 @@
 package com.valenting.ratinglist.ui.screens.card
 
+import android.content.res.Resources
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import com.valenting.ratinglist.R
 import com.valenting.ratinglist.domain.DateDisplay
+import com.valenting.ratinglist.domain.StandaloneDuration
 import com.valenting.ratinglist.domain.DurationParts
 import com.valenting.ratinglist.domain.PartialPeriod
 import com.valenting.ratinglist.domain.PeriodDurationRange
@@ -25,12 +27,20 @@ internal fun periodLabel(period: PartialPeriod, locale: Locale, use24HourClock: 
 private val unitResources = listOf(R.plurals.duration_years, R.plurals.duration_months, R.plurals.duration_days,
     R.plurals.duration_hours, R.plurals.duration_minutes, R.plurals.duration_seconds)
 
-@Composable
-private fun durationUnit(index: Int, quantity: BigInteger, label: String = quantity.toString()): String {
+private fun formatDurationUnit(resources: Resources, index: Int, quantity: BigInteger, label: String = quantity.toString()): String {
     // Never narrow a huge year/day count to Int. Only its plural category is needed.
     val count = if (quantity <= Int.MAX_VALUE.toBigInteger()) quantity.toInt() else 2
-    return pluralStringResource(unitResources[index], count, label)
+    return resources.getQuantityString(unitResources[index], count, label)
 }
+
+@Composable
+private fun durationUnit(index: Int, quantity: BigInteger, label: String = quantity.toString()): String =
+    formatDurationUnit(LocalResources.current, index, quantity, label)
+
+internal fun standaloneDurationLabel(value: StandaloneDuration, resources: Resources): String =
+    value.quantities.mapIndexedNotNull { index, quantity ->
+        quantity?.let { formatDurationUnit(resources, index, it) }
+    }.joinToString(", ")
 
 @Composable
 private fun durationLabel(parts: DurationParts): String {

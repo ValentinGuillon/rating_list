@@ -75,6 +75,7 @@ class InterchangeablePrimaryTest {
         assertNull(primaryEqualityKey(FieldValue.Text(" \n ")))
         assertNull(primaryEqualityKey(FieldValue.Dates(emptyList())))
         assertNull(primaryEqualityKey(FieldValue.Periods(emptyList())))
+        assertNull(primaryEqualityKey(FieldValue.Durations(emptyList())))
     }
 
     @Test fun acceptedPrimaryDuplicatesStayNeutralUntilTheTypedValueChanges() {
@@ -86,6 +87,7 @@ class InterchangeablePrimaryTest {
             Example(FieldType.NUMBER, "1/2\n3", "3\n1/2", "2", "7/9"),
             Example(FieldType.DATE, "2026,2025", "2025,2026", "@3/15/30", "@5/42"),
             Example(FieldType.PERIOD, "2020:2021,2022:2023", "2022:2023,2020:2021", "2024:2025", "2027:2028"),
+            Example(FieldType.DURATION, "::::90:,:::::0", ":::::0,::::90:", ":::1:30:", "::5:::"),
             Example(FieldType.CHOICE, "a", "a", "b", "c"),
             Example(FieldType.TAGS, "Com\ncom", "com\nCom", "Comedy", "Unique"))
         assertEquals(FieldType.selectable.toSet(), examples.map { it.type }.toSet())

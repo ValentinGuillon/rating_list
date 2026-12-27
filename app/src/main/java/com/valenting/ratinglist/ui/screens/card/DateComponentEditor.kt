@@ -75,13 +75,16 @@ internal fun DateEntryDialog(title: String, date: PartialDate?, fieldId: String,
         }
     } else {
         AlertDialog(onDismissRequest = onClose, title = { Text(title) }, text = {
-            Column(Modifier.fillMaxWidth().heightIn(max = 420.dp).testTag("dateComponents-$fieldId-$index")
-                .scrollDirectionHints(scroll).verticalScroll(scroll), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                DateComponentRows(current, "date", "$fieldId-$index",
-                    selectable = { current == null || current.canSelect(it) },
-                    onChoose = { choosing = it.name }, onClear = { part ->
-                        pending = current?.withComponent(part, null)?.encode().orEmpty()
-                    })
+            Column(Modifier.fillMaxWidth().heightIn(max = 420.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Column(Modifier.fillMaxWidth().weight(1f, fill = false).testTag("dateComponents-$fieldId-$index")
+                    .scrollDirectionHints(scroll).verticalScroll(scroll), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    DateComponentRows(current, "date", "$fieldId-$index",
+                        selectable = { current == null || current.canSelect(it) },
+                        onChoose = { choosing = it.name }, onClear = { part ->
+                            pending = current?.withComponent(part, null)?.encode().orEmpty()
+                        })
+                }
+                // Keep the shortcut outside the scrolling component list.
                 RatingListButton(stringResource(R.string.date_now), { pending = PartialDate.now(clock()).encode() },
                     Modifier.fillMaxWidth().testTag("dateNow-$fieldId-$index"))
             }

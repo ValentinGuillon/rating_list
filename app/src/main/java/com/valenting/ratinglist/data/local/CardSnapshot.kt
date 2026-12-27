@@ -5,7 +5,7 @@ import com.valenting.ratinglist.domain.*
 fun CollectionSnapshot.activeFields(): List<FieldEntity> = fields.filterNot { it.archived }.sortedBy { it.position }
 
 fun FieldValueEntity.rawValue(type: FieldType): String = when (type) {
-    FieldType.TEXT, FieldType.LONG_TEXT, FieldType.YEARS, FieldType.MONTH_YEAR, FieldType.DATE, FieldType.DATES, FieldType.PERIOD, FieldType.PERIODS -> textValue.orEmpty()
+    FieldType.TEXT, FieldType.LONG_TEXT, FieldType.YEARS, FieldType.MONTH_YEAR, FieldType.DATE, FieldType.DATES, FieldType.PERIOD, FieldType.PERIODS, FieldType.DURATION -> textValue.orEmpty()
     FieldType.NUMBER -> NumberValues.decode(numberValue.orEmpty()).joinToString("\n") { it.toPlainString() }
     FieldType.YEAR -> firstYear?.toString().orEmpty()
     FieldType.YEAR_PERIOD -> CardValueDraft.period(firstYear, latestYear)

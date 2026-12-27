@@ -30,6 +30,7 @@ class ProfileBackupValidationTest {
                 FieldType.YEAR_PERIOD -> row.copy(firstYear = 2000, latestYear = 2024)
                 FieldType.PERIOD -> row.copy(textValue = "2024-02-29:2025-03")
                 FieldType.PERIODS -> row.copy(textValue = "2000:2024,2025-03-01:2026")
+                FieldType.DURATION -> row.copy(textValue = "2::3:::,:::::0,2::3:::")
                 FieldType.CHOICE -> row.copy(choiceOptionId = option.id)
                 FieldType.TAGS -> row.copy(textValue = "Drama\nScience fiction")
                 FieldType.TEXT -> row.copy(textValue = "Été")
@@ -177,6 +178,20 @@ class ProfileBackupValidationTest {
         }
         // A Present marker remains readable regardless of a changed clock.
         ProfileBackupValidation.validate(replace(period.id, "@0/100000000000000000000000:PRESENT"))
+    }
+
+    @Test fun standaloneDurationsAcceptExplicitZerosAndRejectMixedOrNoncanonicalStorage() {
+        val original = fixture()
+        val source = original.collections.single()
+        val field = source.fields.single { it.type == FieldType.DURATION.name }
+        fun replace(raw: String, number: String? = null) = original.copy(collections = listOf(source.copy(values = source.values.map {
+            if (it.fieldId == field.id) it.copy(textValue = raw, numberValue = number) else it
+        })))
+        ProfileBackupValidation.validate(replace("2::3:::,:::::0,::::90:,::::90:"))
+        for (raw in listOf("", ":::::", ":::::0,", "::::90:,,::::90:", "01:::::", "-1:::::", "1.5:::::", "1/2:::::", "1::::")) {
+            rejected(replace(raw))
+        }
+        rejected(replace(":::::0", "0"))
     }
 
 }

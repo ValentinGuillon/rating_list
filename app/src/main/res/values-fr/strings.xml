@@ -308,4 +308,15 @@
         <item quantity="many">%s secondes</item>
         <item quantity="other">%s secondes</item>
     </plurals>
+    <string name="type_duration">Durée(s)</string>
+    <string name="action_add_duration">+ Durée</string>
+    <string name="duration_normalize">Normaliser</string>
+    <string name="duration_invalid">Saisissez un entier positif ou nul (100 000 chiffres maximum).</string>
+    <string name="duration_normalize_limit">La valeur normalisée dépasse la limite de saisie.</string>
+    <string name="duration_component_years">Années</string>
+    <string name="duration_component_months">Mois</string>
+    <string name="duration_component_days">Jours</string>
+    <string name="duration_component_hours">Heures</string>
+    <string name="duration_component_minutes">Minutes</string>
+    <string name="duration_component_seconds">Secondes</string>
 </resources>

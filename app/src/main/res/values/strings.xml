@@ -300,4 +300,15 @@
         <item quantity="one">%s second</item>
         <item quantity="other">%s seconds</item>
     </plurals>
+    <string name="type_duration">Duration(s)</string>
+    <string name="action_add_duration">+ Duration</string>
+    <string name="duration_normalize">Normalize</string>
+    <string name="duration_invalid">Enter a nonnegative whole number (up to 100,000 digits).</string>
+    <string name="duration_normalize_limit">The normalized value exceeds the input limit.</string>
+    <string name="duration_component_years">Years</string>
+    <string name="duration_component_months">Months</string>
+    <string name="duration_component_days">Days</string>
+    <string name="duration_component_hours">Hours</string>
+    <string name="duration_component_minutes">Minutes</string>
+    <string name="duration_component_seconds">Seconds</string>
 </resources>

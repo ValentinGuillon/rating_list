@@ -580,4 +580,22 @@ class CollectionBrowsingTest {
         compose.runOnIdle { assertEquals(Triple("title", false, null), savedSort) }
     }
 
+    @Test fun durationPrimarySearchUsesVisibleUnitsAndRandomRespectsResults() {
+        val data = initial.copy(fields = initial.fields + FieldEntity("duration", "films", "Duration", "duration", "DURATION", 6, true),
+            values = initial.values + listOf(FieldValueEntity("ete", "duration", "films", textValue = "::::135:"),
+                FieldValueEntity("alpha", "duration", "films", textValue = ":::2:15:")))
+        openBrowser(data.withPrimary("duration"))
+        compose.onNodeWithTag("primaryPreview-ete", useUnmergedTree = true).assertTextEquals("135 minutes")
+        compose.onNodeWithTag("primaryPreview-alpha", useUnmergedTree = true).assertTextEquals("2 hours, 15 minutes")
+        compose.onNodeWithTag("primaryPreview-none", useUnmergedTree = true).assertTextEquals("-")
+        compose.onNodeWithTag("toggleSearch").performClick()
+        compose.onNodeWithTag("searchCards").performTextInput("hours")
+        compose.onNodeWithTag("preview-alpha").assertExists()
+        compose.onNodeWithTag("preview-ete").assertDoesNotExist()
+        compose.onNodeWithTag("randomCard").performClick()
+        compose.runOnIdle { assertEquals("alpha", opened) }
+        compose.onNodeWithTag("resetBrowsing").performClick()
+        compose.onNodeWithTag("preview-none").assertExists()
+    }
+
 }

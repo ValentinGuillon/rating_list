@@ -746,6 +746,7 @@ fun FieldType.labelResource(): Int = when (this) {
     FieldType.YEAR_PERIOD -> R.string.type_year_period
     FieldType.PERIOD -> R.string.type_period
     FieldType.PERIODS -> R.string.type_periods
+    FieldType.DURATION -> R.string.type_duration
     FieldType.CHOICE -> R.string.type_choice
     FieldType.TAGS -> R.string.type_tags
 }

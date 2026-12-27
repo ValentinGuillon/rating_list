@@ -20,7 +20,7 @@ class MultipleEntryDraftTest {
     }
 
     @Test fun blankDraftRowsDoNotCreateValuesOrCountAsCardContent() {
-        for (type in listOf(FieldType.NUMBER, FieldType.DATE, FieldType.PERIOD)) {
+        for (type in listOf(FieldType.NUMBER, FieldType.DATE, FieldType.PERIOD, FieldType.DURATION)) {
             val raw = MultipleEntryDraft.join(type, listOf("", " ", ""))
             assertEquals(listOf("", " ", ""), MultipleEntryDraft.rows(type, raw))
             assertFalse(MultipleEntryDraft.hasContent(type, raw))

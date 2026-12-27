@@ -23,7 +23,7 @@ class Fixture:
                 o={'id':uid(f'{key}/field/{fk}/option/{i}'),'fieldId':id,'label':r,'position':i};opts.append(o);self.options[fk,r]=o['id']
         primary=fields[0][0]; sort=sort or primary
         self.data={'id':uid(f'{key}/collection'),'name':name,'archived':archived,'creationOrder':len(collections)+1,
-            'sortFieldId':self.fields[sort]['id'],'descending':self.fields[sort]['type'] in ['NUMBER','DATE','PERIOD'] if descending is None else descending,
+            'sortFieldId':self.fields[sort]['id'],'descending':self.fields[sort]['type'] in ['NUMBER','DATE','PERIOD','DURATION'] if descending is None else descending,
             'secondaryFieldId':self.fields[secondary]['id'] if secondary else None,'sortChoiceId':self.options[sort,choice_filter] if choice_filter is not None else None,'sortTagKeys':None,
             'fields':list(self.fields.values()),'cards':[],'choiceOptions':opts,'values':[]}
         collections.append(self.data)
@@ -46,7 +46,8 @@ lab=Fixture('lab','Test lab',[
  f('run','Run','PERIOD'),f('periods','Other periods','PERIOD'),f('rating','Rating','CHOICE',ratings=('S','A','B','C')),
  f('spare','Spare rating','CHOICE',ratings=('High','Medium','Low')),f('status','Status','CHOICE',ratings=('Canceled','Completed','Ongoing')),f('progress','Progress','CHOICE',ratings=('Canceled','Completed','Ongoing')),
  f('genres','Genres','TAGS'),f('actors','Actors','TAGS'),
- f('old_release','Release','DATE',archive=True),f('old_notes','Old notes','LONG_TEXT',archive=True),f('old_text','Old notes','TEXT',archive=True)
+ f('old_release','Release','DATE',archive=True),f('old_notes','Old notes','LONG_TEXT',archive=True),f('old_text','Old notes','TEXT',archive=True),
+ f('runtime','Runtime','DURATION'),f('durations','Other durations','DURATION')
 ],secondary='notes')
 lab.card('full',genres=['Drama','Science fiction'],actors=['Alex','Morgan'],title='Éclair',alt='Alternate title',notes='First line\nSecond line\nThird line',review='A detailed review with accents: été, Noël, résumé.',score='1234567890.0000000000000001,-2.5,0,-2.5,2/4,-1/3',episodes='12,24,12',release='2024-02-29,1998,2024-02-29',dates='2026-12-25,@1/2/29,@3/15/30,@4/30/15,2001-04,@3/15/30',run='2024-02-29:2025-03,1998:2001,2024-02-29:2025-03',periods='2020-12:2021-02',rating='S',status='Completed',progress='Ongoing',old_release='1998',old_notes='Preserved first note\nStill here.',old_text='Archived text')
 lab.card('duplicate',genres=['Horror','Drama'],actors=['Morgan','Sam'],title='éclair',alt='Different content, same primary',notes='Duplicate title; independent card.',score='1234567890.0000000000000002',episodes='24',release='2024',dates='2024-02',run='2024:2024-02',rating='A',status='Ongoing',progress='Completed',old_release='2024-02',old_notes='Second preserved note')
@@ -116,9 +117,29 @@ tags.card('6',p=['Horror','Com'],old_tags=['Archived label'])
 archive=Fixture('archive','Test lab',[f('p','Title','TEXT'),f('note','Old notes','LONG_TEXT'),f('rate','Rating','CHOICE',ratings=('A','B'))],archived=True,secondary='note')
 archive.card('0',p='Archived card',note='This entire collection is archived.',rate='A');archive.card('1',p='Archived card',note='Independent duplicate.',rate='B');archive.card('2',note='Archived collection, missing primary.')
 Fixture('empty','Empty collection',[f('p','Title','TEXT')])
+# Redesign 10: independent units, explicit zero, repeated values and exact comparison.
+lab.card('duration-components',title='Duration component lab',runtime='::::135:',durations='2::3:::,1:0::::,::::90:,::::90:,:::::0',notes='Normalize individual entries using exact Gregorian averages.')
+duration=Fixture('duration','Duration primary',[f('p','Durations','DURATION'),f('note','Description','TEXT')],secondary='note')
+for key,value,label in [
+    ('minutes','::::135:','135 minutes; normalize voluntarily'),
+    ('hours',':::2:15:','2 hours, 15 minutes; same magnitude, different identity'),
+    ('duplicate','::::135:','Exact duplicate of 135 minutes'),
+    ('zero',':::::0','Explicit zero seconds'),
+    ('zero-parts',':::0:0:','Explicit zero hours and minutes'),
+    ('month',':1::::','One average Gregorian month'),
+    ('thirty','::30:::','30 days, shorter than an average month'),
+    ('thirty-one','::31:::','31 days, longer than an average month'),
+    ('year','1:::::','One Gregorian average year'),
+    ('months',':12::::','12 months, equal magnitude but distinct identity'),
+    ('huge','1000000000000000000000000000000000000000:::::','Arbitrary-precision years'),
+    ('repeated','::::90:,:::::15,::::90:','Repeated entries; sort by first saved duration'),
+    ('gaps',':25:400:49:90:','Normalize across all six units using Gregorian averages'),
+    ('missing',None,'Missing primary, other field filled'),
+]:duration.card(key,p=value,note=label)
+duration.card('duration-only',p=':::::1')
 for c in collections:
     c['cards'].sort(key=lambda x:x['id']);c['values'].sort(key=lambda x:(x['cardId'],x['fieldId']));c['choiceOptions'].sort(key=lambda x:(x['fieldId'],x['position'],x['id']))
-profile={'format':'rating-list-profile','version':13,'preferences':{'language':'en','darkTheme':None,'use24HourClock':True},'collections':collections}
+profile={'format':'rating-list-profile','version':14,'preferences':{'language':'en','darkTheme':None,'use24HourClock':True},'collections':collections}
 p=Path(__file__).resolve().parents[1] / 'app/src/androidTest/assets/rating-list-test-profile.json'
 p.parent.mkdir(parents=True, exist_ok=True)
 p.write_text(json.dumps(profile,ensure_ascii=False,indent=2)+'\n', encoding='utf-8')

@@ -27,6 +27,7 @@ class FieldLabelsTest {
             Triple(FieldType.NUMBER, "Number(s)", "Nombre(s)"),
             Triple(FieldType.DATE, "Date(s)", "Date(s)"),
             Triple(FieldType.PERIOD, "Period(s)", "Période(s)"),
+            Triple(FieldType.DURATION, "Duration(s)", "Durée(s)"),
             Triple(FieldType.CHOICE, "Choice", "Choix"),
             Triple(FieldType.TAGS, "Tags", "Étiquettes"),
         )
