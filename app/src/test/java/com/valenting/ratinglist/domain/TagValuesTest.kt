@@ -53,14 +53,15 @@ class TagValuesTest {
         assertNull(primaryEqualityKey(FieldValue.Tags(emptyList())))
     }
 
-    @Test fun sortingUsesFirstTagAndFiltersUseAnySelectedTagWithMissingLast() {
+    @Test fun sortingDefaultsToAlphabeticallyFirstTagAndSupportsEnteredFirstWithMissingLast() {
         val rows = listOf(BrowsableCard("one", "Zulu", FieldValue.Tags(listOf("Horror", "Action"))),
             BrowsableCard("two", "Alpha", FieldValue.Tags(listOf("Comedy", "Drama"))),
             BrowsableCard("three", "Beta", null), BrowsableCard("four", "Other", FieldValue.Tags(listOf("Thriller"))))
-        assertEquals(listOf("two", "one", "four", "three"), CardBrowsing.ordered(rows, "", false).map { it.id })
-        assertEquals(listOf("four", "one", "two", "three"), CardBrowsing.ordered(rows, "", true).map { it.id })
+        assertEquals(listOf("one", "two", "four", "three"), CardBrowsing.ordered(rows, "", false).map { it.id })
+        assertEquals(listOf("two", "one", "four", "three"), CardBrowsing.ordered(rows, "", false, options = SortOptions(EntryOrder.FIRST)).map { it.id })
+        assertEquals(listOf("four", "two", "one", "three"), CardBrowsing.ordered(rows, "", true).map { it.id })
         assertEquals(3, CardBrowsing.filledCount(rows))
-        assertEquals(listOf("two", "one"), CardBrowsing.ordered(rows, "", false, tagFilter = setOf("Action", "Drama")).map { it.id })
+        assertEquals(listOf("one", "two"), CardBrowsing.ordered(rows, "", false, tagFilter = setOf("Action", "Drama")).map { it.id })
         assertEquals(listOf("one"), CardBrowsing.ordered(rows, "zulu", false, tagFilter = setOf("Action", "Drama")).map { it.id })
     }
 

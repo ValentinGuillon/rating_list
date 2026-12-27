@@ -194,8 +194,8 @@ class ProfileBackupTest {
         // This is the exact JSON provided for manual testing, not production seed data.
         val profile = InstrumentationRegistry.getInstrumentation().context.assets
             .open("rating-list-test-profile.json").use(ProfileBackupCodec::read)
-        assertEquals(11, profile.collections.size)
-        assertEquals(101, profile.cardCount)
+        assertEquals(12, profile.collections.size)
+        assertEquals(115, profile.cardCount)
         assertEquals(1, profile.archivedCount)
         assertEquals(3, profile.collections.count { it.collection.name == "Test lab" })
         val lab = profile.collections.single { it.collection.creationOrder == 1L }
@@ -230,6 +230,15 @@ class ProfileBackupTest {
                 assertTrue(ordered.take(filled).all { snapshot.primaryRaw(it.id).isNotBlank() })
                 assertTrue(ordered.drop(filled).all { snapshot.primaryRaw(it.id).isBlank() })
             }
+        }
+        val advanced = restored.collections.single { it.collection.name == "Advanced search lab" }
+        assertEquals(2, advanced.cards.count { it.creationOrder == null })
+        for (reverse in listOf(false, true)) {
+            val added = advanced.advancedBrowse(ADDED_SORT, reverse, SortOptions.initial(FieldType.TEXT), emptyMap(),
+                java.time.LocalDateTime.of(2026, 1, 1, 0, 0))
+            assertEquals(12, added.randomCandidates.size)
+            assertTrue(added.cards.take(12).all { it.creationOrder != null })
+            assertTrue(added.cards.takeLast(2).all { it.creationOrder == null })
         }
         val periods = restored.collections.single { it.collection.name == "Period primary" }
         assertEquals(17, periods.cards.size)

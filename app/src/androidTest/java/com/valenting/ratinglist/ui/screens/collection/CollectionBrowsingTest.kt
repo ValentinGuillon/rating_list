@@ -4,16 +4,17 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.*
 import androidx.compose.ui.test.*
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.DpRect
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.valenting.ratinglist.data.local.*
 import com.valenting.ratinglist.data.preferences.AppLanguage
-import com.valenting.ratinglist.domain.FieldType
+import com.valenting.ratinglist.domain.*
 import com.valenting.ratinglist.domain.NumberValues
 import com.valenting.ratinglist.domain.ExactNumber
-import com.valenting.ratinglist.domain.TagValues
 import com.valenting.ratinglist.domain.defaultSortDescending
 import com.valenting.ratinglist.ui.localization.RatingListLanguage
 import com.valenting.ratinglist.ui.theme.RatingListTheme
@@ -29,9 +30,11 @@ class CollectionBrowsingTest {
     @get:Rule val compose = createComposeRule()
     private var opened: String? = null
     private var savedSort: Triple<String, Boolean, String?>? = null
+    private var savedStrategy = "DEFAULT"
     private var sortRequests = 0
     private var backRequests = 0
     private var addRequests = 0
+    private var fontScale = 1f
     private val initial = CollectionSnapshot(
         CollectionEntity("films", "Films", "films", sortFieldId = "title", secondaryFieldId = "rating"),
         listOf(FieldEntity("title", "films", "Title", "title", "TEXT", 0, true, true),
@@ -40,7 +43,7 @@ class CollectionBrowsingTest {
             FieldEntity("review", "films", "Review", "review", "LONG_TEXT", 3, false),
             FieldEntity("status", "films", "Status", "status", "CHOICE", 4, true),
             FieldEntity("number", "films", "Number", "number", "NUMBER", 5, true)),
-        listOf(CardEntity("ete", "films"), CardEntity("alpha", "films"), CardEntity("none", "films")),
+        listOf(CardEntity("ete", "films", 1), CardEntity("alpha", "films", 2), CardEntity("none", "films", 3)),
         listOf(FieldValueEntity("ete", "title", "films", textValue = "Été"),
             FieldValueEntity("alpha", "title", "films", textValue = "Alpha"),
             FieldValueEntity("none", "title", "films", textValue = "No date"),
@@ -62,26 +65,114 @@ class CollectionBrowsingTest {
         compose.setContent {
             RatingListTheme(darkTheme = false) {
                 RatingListLanguage(AppLanguage.ENGLISH) {
+                    val currentFontScale = LocalDensity.current.fontScale
+                    SideEffect { fontScale = currentFontScale }
                     var data by remember { mutableStateOf(start) }
-                    var query by remember { mutableStateOf("") }
+                    var searchToken by remember { mutableStateOf<String?>(null) }
                     var expanded by remember { mutableStateOf(false) }
                     CollectionScreen(data, onBack = { backRequests++ }, onArchive = {}, onDelete = {}, onRemoved = {},
                         collections = emptyList(), onEdit = {}, onRename = {}, onRenamed = {},
                         onAddCard = { addRequests++ }, onOpenCard = { opened = it },
-                        query = query, onQueryChange = { query = it },
+                        searchToken = searchToken, onSearchChange = { searchToken = it },
                         listState = rememberLazyListState(), searchExpanded = expanded,
-                        onSearchExpandedChange = { expanded = it }, onSort = { field, reverse, status ->
+                        onSearchExpandedChange = { expanded = it }, onSort = { field, reverse, strategy, criteria ->
                             sortRequests++
                             beforeSortSave()
-                            savedSort = Triple(field, reverse, status)
-                            val tagSort = data.fields.single { it.id == field }.type == FieldType.TAGS.name
+                            savedSort = Triple(field, reverse, null)
+                            savedStrategy = strategy
                             data = data.copy(collection = data.collection.copy(sortFieldId = field, descending = reverse,
-                                sortChoiceId = status.takeUnless { tagSort }, sortTagKeys = status.takeIf { tagSort }))
+                                sortStrategy = strategy, searchCriteria = criteria, sortChoiceId = null, sortTagKeys = null))
                         }, onSorted = {})
                 }
             }
         }
         compose.waitForIdle()
+    }
+
+    private fun assertCompactSearchHeight(bounds: DpRect) {
+        val height = bounds.bottom.value - bounds.top.value
+        assertTrue(height >= 47f)
+        // Larger accessibility fonts may expand a labelled input instead of clipping it.
+        if (fontScale <= 1f) assertEquals(48f, height, 1f)
+    }
+
+    private fun assertExpandedSearchLayout(quickTag: String) {
+        val normal = compose.onNodeWithTag("toggleSearch").assertHasClickAction().getUnclippedBoundsInRoot()
+        val advanced = compose.onNodeWithTag("openAdvancedSearch").assertHasClickAction()
+            .assertIsDisplayed().getUnclippedBoundsInRoot()
+        val quick = compose.onNodeWithTag(quickTag).assertIsDisplayed().getUnclippedBoundsInRoot()
+        for (bounds in listOf(normal, advanced)) {
+            assertEquals(48f, bounds.right.value - bounds.left.value, 1f)
+            assertEquals(48f, bounds.bottom.value - bounds.top.value, 1f)
+        }
+        assertEquals(normal.left.value, advanced.left.value, 1f)
+        assertTrue(normal.bottom <= advanced.top)
+        assertTrue(advanced.right <= quick.left)
+        assertTrue(advanced.top < quick.bottom && quick.top < advanced.bottom)
+        if (quickTag == "searchCards") {
+            assertCompactSearchHeight(quick)
+            val clear = compose.onNodeWithTag("clearSearch").assertIsDisplayed().getUnclippedBoundsInRoot()
+            assertEquals(48f, clear.right.value - clear.left.value, 1f)
+            assertEquals(48f, clear.bottom.value - clear.top.value, 1f)
+            assertTrue(quick.right <= clear.left)
+            assertEquals((quick.top.value + quick.bottom.value) / 2f,
+                (clear.top.value + clear.bottom.value) / 2f, 1f)
+        }
+    }
+
+    @Test fun squareSearchControlsAndAlignedAdvancedTextClearActions() {
+        openBrowser()
+        val toggle = compose.onNodeWithTag("toggleSearch")
+        val field = compose.onNodeWithTag("searchCards")
+        val activeCount = { count: String ->
+            toggle.assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, count))
+                .assertHasClickAction()
+        }
+        compose.onNodeWithTag("openAdvancedSearch").assertDoesNotExist()
+        activeCount("0").performClick()
+        field.assertIsFocused()
+        assertExpandedSearchLayout("searchCards")
+        val clear = compose.onNodeWithTag("clearSearch").assertIsNotEnabled()
+        val emptyFieldBounds = field.getUnclippedBoundsInRoot()
+        val emptyClearBounds = clear.getUnclippedBoundsInRoot()
+        field.performTextInput("ETE")
+        clear.assertIsEnabled().assertHasClickAction()
+        assertEquals(emptyFieldBounds, field.getUnclippedBoundsInRoot())
+        assertEquals(emptyClearBounds, clear.getUnclippedBoundsInRoot())
+        activeCount("1").assertTextEquals("1")
+        assertExpandedSearchLayout("searchCards")
+        activeCount("1").performClick()
+        field.assertDoesNotExist()
+        compose.onNodeWithTag("openAdvancedSearch").assertDoesNotExist()
+        activeCount("1").performClick()
+        assertExpandedSearchLayout("searchCards")
+        compose.onNodeWithTag("openAdvancedSearch").assertContentDescriptionEquals("Advanced search").performClick()
+
+        val text = compose.onNodeWithTag("advancedText-title").performScrollTo().assertIsDisplayed()
+        val textClear = compose.onNodeWithTag("clear-advancedText-title").assertIsEnabled().assertHasClickAction()
+        val select = compose.onNodeWithTag("advancedField-rating").performScrollTo().assertIsDisplayed()
+            .assertTextEquals("Rating")
+        val selectClear = compose.onNodeWithTag("clear-advancedField-rating").assertIsNotEnabled()
+        val textBounds = text.getUnclippedBoundsInRoot()
+        val selectBounds = select.getUnclippedBoundsInRoot()
+        val textClearBounds = textClear.getUnclippedBoundsInRoot()
+        val selectClearBounds = selectClear.getUnclippedBoundsInRoot()
+        assertEquals(selectBounds.left.value, textBounds.left.value, 1f)
+        assertEquals(selectBounds.right.value, textBounds.right.value, 1f)
+        assertCompactSearchHeight(textBounds)
+        if (fontScale <= 1f) assertEquals(selectBounds.bottom.value - selectBounds.top.value,
+            textBounds.bottom.value - textBounds.top.value, 1f)
+        assertEquals(selectClearBounds.left.value, textClearBounds.left.value, 1f)
+        for (bounds in listOf(textClearBounds, selectClearBounds)) {
+            assertEquals(48f, bounds.right.value - bounds.left.value, 1f)
+            assertEquals(48f, bounds.bottom.value - bounds.top.value, 1f)
+        }
+        assertTrue(textBounds.right <= textClearBounds.left)
+        textClear.performScrollTo().performClick()
+        textClear.assertIsNotEnabled()
+        compose.onNodeWithTag("confirm-advancedSearch").performClick()
+        activeCount("0")
+        compose.onNodeWithTag("preview-alpha").assertExists()
     }
 
     @Test fun liveSearchAndRandomRespectTheVisibleSet() {
@@ -99,6 +190,47 @@ class CollectionBrowsingTest {
         compose.onNodeWithText("No matching cards.").assertExists()
         compose.onNodeWithTag("clearSearch").performClick()
         compose.onNodeWithTag("randomCard").assertIsEnabled()
+    }
+
+    @Test fun quickTextAndNotepadClearPreserveOtherFieldSearches() {
+        val data = withSortableNote(note = "First line")
+        openBrowser(data.copy(collection = data.collection.copy(searchCriteria = SearchCodec.encode(
+            mapOf("rating" to SearchCriterion.Choices(setOf("s", "a")))))))
+        val toggle = compose.onNodeWithTag("toggleSearch")
+        val search = compose.onNodeWithTag("searchCards")
+        val clear = compose.onNodeWithTag("clearSearch")
+        fun assertCount(count: String) = toggle.assert(
+            SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, count))
+        assertCount("1")
+        for (query in listOf("ETE", "First line")) {
+            if (query == "First line") {
+                toggle.performClick()
+                selectField("review")
+            }
+            search.assertDoesNotExist()
+            toggle.performClick()
+            search.assertIsFocused()
+            clear.assertIsNotEnabled()
+            assertExpandedSearchLayout("searchCards")
+            search.performTextInput(query)
+            assertCount("2")
+            clear.assertIsEnabled()
+            compose.onNodeWithTag("preview-ete").assertExists()
+            compose.onNodeWithTag("preview-alpha").assertDoesNotExist()
+            compose.onNodeWithTag("preview-none").assertDoesNotExist()
+            clear.performClick()
+            search.assertIsFocused()
+            clear.assertIsNotEnabled()
+            assertCount("1")
+            compose.onNodeWithTag("preview-ete").assertExists()
+            compose.onNodeWithTag("preview-alpha").assertExists()
+            compose.onNodeWithTag("preview-none").assertDoesNotExist()
+        }
+        compose.onNodeWithTag("openAdvancedSearch").performClick()
+        compose.onNodeWithTag("clear-advancedText-title").assertIsNotEnabled()
+        compose.onNodeWithTag("clear-advancedField-rating").assertIsEnabled()
+        compose.onNodeWithTag("clear-advancedText-review").performScrollTo().assertIsNotEnabled()
+        compose.onNodeWithTag("cancel-advancedSearch").performClick()
     }
 
     @Test fun sortingHidesNonSortableFieldsAndShowsDistinctValue() {
@@ -340,16 +472,33 @@ class CollectionBrowsingTest {
         compose.runOnIdle { assertEquals(1, renameRequests); assertEquals("Anime", renamed) }
     }
 
+    private fun quickSearch() {
+        compose.onNodeWithTag("toggleSearch").performClick()
+        compose.onNodeWithTag("quickSearchField").performClick()
+    }
+
+    private fun selectChoice(vararg ids: String) {
+        ids.forEach { id ->
+            compose.onNodeWithTag("choiceSearchOptions").performScrollToNode(hasTestTag("choiceSearchOption-$id"))
+            compose.onNodeWithTag("choiceSearchOption-$id").performClick()
+        }
+        compose.onNodeWithTag("applyChoiceSearch").performClick()
+    }
+
     @Test fun resetRestoresPrimaryDefaultAndClearsSearchAndChoice() {
         openBrowser()
         compose.onNodeWithTag("resetBrowsing").assertIsNotEnabled()
         compose.onNodeWithTag("sortValueCount").assertDoesNotExist()
-        compose.onNodeWithTag("sortCards").performClick()
-        compose.onNodeWithTag("sortOptions").performScrollToNode(hasTestTag("sortChoiceId-status-ONGOING"))
-        compose.onNodeWithTag("sortChoiceId-status-ONGOING").performClick()
-        compose.onNodeWithTag("sortDirection").performClick()
+        selectField("status")
         compose.onNodeWithTag("toggleSearch").performClick()
-        compose.onNodeWithTag("searchCards").performTextInput("ETE")
+        assertExpandedSearchLayout("quickSearchField")
+        compose.onNodeWithTag("quickSearchField").performClick()
+        selectChoice("ONGOING")
+        compose.onNodeWithTag("sortDirection").performClick()
+        compose.onNodeWithTag("openAdvancedSearch").performClick()
+        compose.onNodeWithTag("advancedText-title").performTextInput("ETE")
+        compose.onNodeWithTag("confirm-advancedSearch").performClick()
+        compose.onNodeWithTag("toggleSearch").assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "2"))
         compose.onNodeWithTag("sortValueCount").assertTextEquals("With a value: 2 / 3 cards")
         compose.onNodeWithTag("searchCount").assertTextEquals("Matches: 1 / 3 cards")
         compose.onNodeWithTag("resetBrowsing").assertIsEnabled().performClick()
@@ -419,7 +568,7 @@ class CollectionBrowsingTest {
         openBrowser()
         selectField("year")
         compose.onNodeWithTag("toggleSearch").performClick()
-        compose.onNodeWithTag("searchCards").assertIsFocused()
+        compose.onNodeWithTag("quickSearchField").assertExists()
         compose.onNodeWithTag("resetBrowsing").assertIsEnabled().performClick()
         compose.onNodeWithTag("searchCards").assertDoesNotExist()
         compose.onNodeWithTag("resetBrowsing").assertIsNotEnabled()
@@ -483,27 +632,26 @@ class CollectionBrowsingTest {
         compose.onNodeWithText("Review: $completeNote").assertDoesNotExist()
     }
 
-    @Test fun choiceFilterAndClosingSearchRestoreTheExpectedSet() {
+    @Test fun choiceSearchPersistsAcrossDirectionAndClosingAndSupportsMultipleOptions() {
         openBrowser()
-        compose.onNodeWithTag("sortCards").performClick()
-        compose.onNodeWithTag("sortOptions").performScrollToNode(hasTestTag("sortChoiceId-status-ONGOING"))
-        compose.onNodeWithTag("sortChoiceId-status-ONGOING").performClick()
-        compose.runOnIdle { assertEquals(Triple("status", false, "ONGOING"), savedSort) }
+        selectField("status")
+        quickSearch(); selectChoice("ONGOING")
         compose.onNodeWithTag("preview-ete").assertExists()
         compose.onNodeWithTag("preview-alpha").assertDoesNotExist()
         compose.onNodeWithTag("preview-none").assertDoesNotExist()
         compose.onNodeWithTag("sortDirection").performClick()
-        compose.runOnIdle { assertEquals(Triple("status", true, "ONGOING"), savedSort) }
-        compose.onNodeWithTag("preview-alpha").assertDoesNotExist()
-        compose.onNodeWithTag("preview-ete").assertExists()
+        compose.runOnIdle { assertEquals(Triple("status", true, null), savedSort) }
         compose.onNodeWithTag("toggleSearch").performClick()
-        compose.onNodeWithTag("searchCards").performTextInput("none")
-        compose.onNodeWithTag("randomCard").assertIsNotEnabled()
-        compose.onNodeWithTag("toggleSearch").performClick()
-        compose.onNodeWithTag("searchCards").assertDoesNotExist()
+        compose.onNodeWithTag("quickSearchField").assertDoesNotExist()
         compose.onNodeWithTag("preview-ete").assertExists()
+        quickSearch(); selectChoice("COMPLETED")
+        compose.onNodeWithTag("preview-alpha").assertExists()
+        compose.onNodeWithTag("preview-ete").assertExists()
+        compose.onNodeWithTag("preview-none").assertDoesNotExist()
+        compose.onNodeWithTag("toggleSearch").assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "1"))
+        compose.onNodeWithTag("clear-quickSearchField").performClick()
+        compose.onNodeWithTag("preview-none").assertExists()
     }
-
 
     private fun CollectionSnapshot.withPrimary(id: String): CollectionSnapshot {
         val promoted = fields.single { it.id == id }
@@ -518,8 +666,7 @@ class CollectionBrowsingTest {
         compose.onNodeWithTag("primaryPreview-alpha", useUnmergedTree = true).assertTextEquals("Completed")
         compose.onNodeWithTag("primaryPreview-none", useUnmergedTree = true).assertTextEquals("-")
         compose.onNodeWithTag("sortValueCount").assertDoesNotExist()
-        compose.onNodeWithTag("toggleSearch").performClick()
-        compose.onNodeWithTag("searchCards").performTextInput("completed")
+        quickSearch(); selectChoice("COMPLETED")
         compose.onNodeWithTag("preview-alpha").assertExists()
         compose.onNodeWithTag("preview-ete").assertDoesNotExist()
         compose.onNodeWithTag("randomCard").performClick()
@@ -542,45 +689,40 @@ class CollectionBrowsingTest {
             FieldValueEntity("ete", tags.id, "films", textValue = "Horror\nDrama\nComedy"),
             FieldValueEntity("alpha", tags.id, "films", textValue = "Comedy\nhorror")))
         openBrowser(data)
-        compose.onNodeWithTag("sortCards").performClick()
-        compose.onNodeWithTag("sortOptions").performScrollToNode(hasTestTag("sortTagPicker-tags"))
-        compose.onNodeWithTag("sortTagPicker-tags").performClick()
+        selectField("tags")
+        quickSearch()
         compose.onNodeWithTag("tagFilterOptions").performScrollToNode(hasTestTag("tagFilterOption-Horror"))
         compose.onNodeWithTag("tagFilterOption-Horror").performClick()
         compose.onNodeWithTag("tagFilterOptions").performScrollToNode(hasTestTag("tagFilterOption-Comedy"))
         compose.onNodeWithTag("tagFilterOption-Comedy").performClick()
         compose.onNodeWithTag("applyTagFilter").performClick()
-        compose.runOnIdle { assertEquals(Triple("tags", false, TagValues.filterToken(setOf("Horror", "Comedy"))), savedSort) }
+        compose.runOnIdle { assertEquals(Triple("tags", false, null), savedSort) }
         compose.onNodeWithTag("preview-ete").assertExists()
         compose.onNodeWithTag("preview-alpha").assertExists()
         compose.onNodeWithTag("preview-none").assertDoesNotExist()
-        compose.onNodeWithTag("sortCards").performClick()
-        compose.onNodeWithTag("sortOptions").performScrollToNode(hasTestTag("sortTagPicker-tags"))
-        compose.onNodeWithTag("sortTagPicker-tags").performClick()
+        compose.onNodeWithTag("quickSearchField").performClick()
         compose.onNodeWithTag("tagFilterAny").assertIsSelected()
         compose.onNodeWithTag("tagFilterAll").performClick().assertIsSelected()
         compose.onNodeWithTag("applyTagFilter").performClick()
-        compose.runOnIdle { assertEquals(Triple("tags", false, "\nALL\nComedy\nHorror"), savedSort) }
+        compose.runOnIdle { assertEquals(Triple("tags", false, null), savedSort) }
         compose.onNodeWithTag("preview-ete").assertExists()
         compose.onNodeWithTag("preview-alpha").assertDoesNotExist()
         compose.onNodeWithTag("randomCard").performClick()
         compose.runOnIdle { assertEquals("ete", opened) }
         compose.onNodeWithTag("sortDirection").performClick()
-        compose.runOnIdle { assertEquals(Triple("tags", true, "\nALL\nComedy\nHorror"), savedSort) }
-        compose.onNodeWithTag("sortCards").performClick()
-        compose.onNodeWithTag("sortOptions").performScrollToNode(hasTestTag("sortTagPicker-tags"))
-        compose.onNodeWithTag("sortTagPicker-tags").performClick()
+        compose.runOnIdle { assertEquals(Triple("tags", true, null), savedSort) }
+        compose.onNodeWithTag("quickSearchField").performClick()
         compose.onNodeWithTag("tagFilterAll").assertIsSelected()
         compose.onNodeWithTag("tagFilterAny").performClick()
         compose.onNodeWithTag("applyTagFilter").performClick()
-        compose.runOnIdle { assertEquals(Triple("tags", true, "\nANY\nComedy\nHorror"), savedSort) }
+        compose.runOnIdle { assertEquals(Triple("tags", true, null), savedSort) }
         compose.onNodeWithTag("preview-alpha").assertExists()
         compose.onNodeWithTag("resetBrowsing").performClick()
         compose.onNodeWithTag("preview-none").assertExists()
         compose.runOnIdle { assertEquals(Triple("title", false, null), savedSort) }
     }
 
-    @Test fun durationPrimarySearchUsesVisibleUnitsAndRandomRespectsResults() {
+    @Test fun durationPrimarySearchUsesExactMagnitudeAndRandomRespectsResults() {
         val data = initial.copy(fields = initial.fields + FieldEntity("duration", "films", "Duration", "duration", "DURATION", 6, true),
             values = initial.values + listOf(FieldValueEntity("ete", "duration", "films", textValue = "::::135:"),
                 FieldValueEntity("alpha", "duration", "films", textValue = ":::2:15:")))
@@ -588,14 +730,186 @@ class CollectionBrowsingTest {
         compose.onNodeWithTag("primaryPreview-ete", useUnmergedTree = true).assertTextEquals("135 minutes")
         compose.onNodeWithTag("primaryPreview-alpha", useUnmergedTree = true).assertTextEquals("2 hours, 15 minutes")
         compose.onNodeWithTag("primaryPreview-none", useUnmergedTree = true).assertTextEquals("-")
-        compose.onNodeWithTag("toggleSearch").performClick()
-        compose.onNodeWithTag("searchCards").performTextInput("hours")
+        quickSearch()
+        compose.onNodeWithTag("durationSearchLower").performClick()
+        compose.onNodeWithTag("durationInput-4").performScrollTo().performTextInput("135")
+        compose.onNodeWithTag("confirmDurationEntry").performClick()
+        compose.onNodeWithTag("confirm-durationSearch").performClick()
         compose.onNodeWithTag("preview-alpha").assertExists()
-        compose.onNodeWithTag("preview-ete").assertDoesNotExist()
+        compose.onNodeWithTag("preview-ete").assertExists()
         compose.onNodeWithTag("randomCard").performClick()
-        compose.runOnIdle { assertEquals("alpha", opened) }
+        compose.runOnIdle { assertTrue(opened in setOf("alpha", "ete")) }
         compose.onNodeWithTag("resetBrowsing").performClick()
         compose.onNodeWithTag("preview-none").assertExists()
+    }
+
+    @Test fun addedOrderOptionsAndEmptyValueCardsStayIndependentOfSearch() {
+        openBrowser()
+        selectField(ADDED_SORT)
+        assertBefore("ete", "alpha")
+        assertBefore("alpha", "none")
+        compose.onNodeWithTag("sortValueCount").assertDoesNotExist()
+        compose.onNodeWithTag("sortStrategyButton").assertDoesNotExist()
+        compose.onNodeWithTag("sortDirection").performClick()
+        assertBefore("none", "alpha")
+        selectField("year")
+        compose.onNodeWithTag("sortStrategyButton").assertExists()
+        compose.onNodeWithTag("sortStrategyButton").performClick()
+        compose.onNodeWithTag("confirm-sortStrategy").assertDoesNotExist()
+        compose.onNodeWithTag("sortEntry-LAST").performClick()
+        compose.onNodeWithTag("sortStrategy").assertDoesNotExist()
+        compose.runOnIdle { assertEquals("START:LAST", savedStrategy) }
+        compose.onNodeWithTag("preview-none").assertIsEnabled().assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription,"Empty sorting value"))
+        repeat(5) {
+            compose.onNodeWithTag("randomCard").performClick()
+            compose.runOnIdle { assertTrue(opened in setOf("ete","alpha")) }
+        }
+        compose.onNodeWithTag("preview-none").performClick()
+        compose.runOnIdle { assertEquals("none", opened) }
+    }
+
+    @Test fun primaryOnlySearchClearsOnSortChangeButMultipleFieldSearchSurvives() {
+        openBrowser(withSortableNote())
+        compose.onNodeWithTag("toggleSearch").performClick()
+        compose.onNodeWithTag("searchCards").performTextInput("ETE")
+        compose.onNodeWithTag("toggleSearch").performClick()
+        compose.onNodeWithTag("preview-alpha").assertDoesNotExist()
+        selectField("year")
+        compose.onNodeWithTag("preview-alpha").assertExists()
+        compose.onNodeWithTag("toggleSearch").performClick()
+        compose.onNodeWithTag("openAdvancedSearch").performClick()
+        compose.onNodeWithTag("advancedText-title").performTextInput("ETE")
+        compose.onNodeWithTag("advancedText-review").performScrollTo()
+        compose.onNodeWithTag("advancedText-review").performTextInput("First line")
+        compose.onNodeWithTag("confirm-advancedSearch").performClick()
+        compose.onNodeWithTag("toggleSearch").performClick()
+        compose.onNodeWithTag("toggleSearch").assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription,"2"))
+        selectField("number")
+        compose.onNodeWithTag("preview-alpha").assertDoesNotExist()
+        compose.onNodeWithTag("preview-ete").assertExists()
+        compose.onNodeWithTag("randomCard").performClick()
+        compose.runOnIdle { assertEquals("ete", opened) }
+    }
+
+    private fun chooseSearchYear2024(rowTag: String) {
+        compose.onNodeWithTag(rowTag).performScrollTo().performClick()
+        val input = compose.onNodeWithTag("dateYearInput")
+        input.performClick()
+        input.performTextReplacement("2024")
+        input.performImeAction()
+        compose.onNodeWithTag("valueChoices").assertDoesNotExist()
+    }
+
+    @Test fun dateSearchStopsAfterEachComponentAndCombinesWithAdvancedCriteria() {
+        val extra = CardEntity("other", "films", 4)
+        val values = initial.values.filterNot { it.fieldId == "year" } + listOf(
+            FieldValueEntity("ete", "year", "films", textValue = "2024-01-02"),
+            FieldValueEntity("alpha", "year", "films", textValue = "2024-02-01"),
+            FieldValueEntity("other", "year", "films", textValue = "2024-03-01"),
+            FieldValueEntity("other", "title", "films", textValue = "Other"),
+            FieldValueEntity("other", "rating", "films", choiceOptionId = "s"),
+            FieldValueEntity("none", "rating", "films", choiceOptionId = "s"),
+            FieldValueEntity("ete", "review", "films", textValue = "Café mystery"),
+            FieldValueEntity("alpha", "review", "films", textValue = "Cafe mystery"),
+            FieldValueEntity("none", "review", "films", textValue = "Cafe mystery"),
+            FieldValueEntity("other", "review", "films", textValue = "Another note"))
+        openBrowser(initial.copy(cards = initial.cards + extra, values = values))
+        selectField("year")
+        quickSearch()
+        compose.onNodeWithTag("dateSearchLower").performScrollTo().performClick()
+        chooseSearchYear2024("dateComponent-search-date-0-YEAR")
+        compose.onNodeWithTag("confirmDateEntry").assertExists()
+        compose.onNodeWithTag("dateComponent-search-date-0-MONTH").performScrollTo().performClick()
+        compose.onNodeWithTag("valueChoice-1").performClick()
+        compose.onNodeWithTag("valueChoices").assertDoesNotExist()
+        compose.onNodeWithTag("dateComponent-search-date-0-DAY").performScrollTo()
+            .assertTextContains("-", substring = true)
+        // Confirming a preselected month must also return without opening Day.
+        compose.onNodeWithTag("dateComponent-search-date-0-MONTH").performScrollTo().performClick()
+        compose.onNodeWithTag("confirmValueChoice").performClick()
+        compose.onNodeWithTag("valueChoices").assertDoesNotExist()
+        compose.onNodeWithTag("confirmDateEntry").performClick()
+        compose.onNodeWithTag("confirm-dateSearch").performClick()
+        compose.onNodeWithTag("searchCount").assertTextEquals("Matches: 3 / 4 cards")
+        compose.onNodeWithTag("openAdvancedSearch").performClick()
+        compose.onNodeWithTag("advancedField-rating").performScrollTo().performClick()
+        selectChoice("s")
+        compose.onNodeWithTag("advancedText-review").performScrollTo().performTextInput("CAFE")
+        compose.onNodeWithTag("confirm-advancedSearch").performClick()
+        compose.onNodeWithTag("toggleSearch").assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "3"))
+        compose.onNodeWithTag("preview-ete").assertExists()
+        compose.onNodeWithTag("preview-alpha").assertDoesNotExist()
+        compose.onNodeWithTag("preview-none").assertDoesNotExist()
+        compose.onNodeWithTag("preview-other").assertDoesNotExist()
+        compose.onNodeWithTag("randomCard").performClick()
+        compose.runOnIdle { assertEquals("ete", opened) }
+    }
+
+    @Test fun periodSearchStopsAtOverviewAndTwoPartSortingStaysStaged() {
+        val filming = FieldEntity("filming", "films", "Filming", "filming", "PERIOD", 6, true)
+        openBrowser(initial.copy(fields = initial.fields + filming, values = initial.values + listOf(
+            FieldValueEntity("ete", "filming", "films", textValue = "2024-02:2024-05"),
+            FieldValueEntity("alpha", "filming", "films", textValue = "2000:2001"))))
+        selectField("filming")
+        compose.onNodeWithTag("sortStrategyButton").performClick()
+        compose.onNodeWithTag("sortAxis-END").performScrollTo().performClick()
+        compose.onNodeWithTag("cancel-sortStrategy").performClick()
+        compose.runOnIdle { assertEquals("DEFAULT", savedStrategy) }
+        compose.onNodeWithTag("sortStrategyButton").performClick()
+        compose.onNodeWithTag("sortAxis-DURATION").performScrollTo().performClick()
+        compose.onNodeWithTag("sortEntry-MAXIMUM").performScrollTo().performClick()
+        compose.onNodeWithTag("confirm-sortStrategy").assertExists()
+        compose.runOnIdle { assertEquals("DEFAULT", savedStrategy) }
+        compose.onNodeWithTag("confirm-sortStrategy").performClick()
+        compose.runOnIdle { assertEquals("DURATION:MAXIMUM", savedStrategy) }
+
+        quickSearch()
+        compose.onNodeWithTag("periodSearchInterval").performScrollTo().performClick()
+        chooseSearchYear2024("periodComponent-search-period-0-start-YEAR")
+        compose.onNodeWithTag("confirmPeriodEntry").assertIsNotEnabled()
+        compose.onNodeWithTag("periodComponent-search-period-0-start-MONTH").performScrollTo().performClick()
+        compose.onNodeWithTag("valueChoice-1").performClick()
+        compose.onNodeWithTag("valueChoices").assertDoesNotExist()
+        compose.onNodeWithTag("periodEnd-search-period-0").performClick()
+        chooseSearchYear2024("periodComponent-search-period-0-end-YEAR")
+        compose.onNodeWithTag("confirmPeriodEntry").assertIsEnabled()
+        compose.onNodeWithTag("periodComponent-search-period-0-end-MONTH").performScrollTo().performClick()
+        compose.onNodeWithTag("valueChoices").performScrollToNode(hasTestTag("valueChoice-3"))
+        compose.onNodeWithTag("valueChoice-3").performClick()
+        compose.onNodeWithTag("valueChoices").assertDoesNotExist()
+        compose.onNodeWithTag("confirmPeriodEntry").assertIsEnabled().performClick()
+        compose.onNodeWithTag("periodRelation-OVERLAPS").performScrollTo().assertIsSelected()
+        compose.onNodeWithTag("confirm-periodSearch").performClick()
+        compose.onNodeWithTag("preview-ete").assertExists()
+        compose.onNodeWithTag("preview-alpha").assertDoesNotExist()
+        compose.onNodeWithTag("preview-none").assertDoesNotExist()
+    }
+
+    @Test fun unknownAddedCardsStayMutedClickableAndOutsideRandom() {
+        openBrowser(initial.copy(cards = initial.cards.map { if (it.id == "none") it.copy(creationOrder = null) else it }))
+        selectField(ADDED_SORT)
+        val unknown = compose.onNodeWithTag("preview-none")
+        val muted = SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Empty sorting value")
+        assertBefore("ete", "alpha")
+        assertBefore("alpha", "none")
+        unknown.assertIsEnabled().assert(muted)
+        compose.onNodeWithTag("sortDirection").performClick()
+        assertBefore("alpha", "ete")
+        assertBefore("ete", "none")
+        unknown.assertIsEnabled().assert(muted)
+        repeat(5) {
+            compose.onNodeWithTag("randomCard").performClick()
+            compose.runOnIdle { assertTrue(opened in setOf("alpha", "ete")) }
+        }
+        unknown.performClick()
+        compose.runOnIdle { assertEquals("none", opened) }
+        compose.onNodeWithTag("toggleSearch").performClick()
+        compose.onNodeWithTag("searchCards").performTextInput("No date")
+        compose.onNodeWithTag("randomCard").assertIsNotEnabled()
+        unknown.assertIsEnabled().assert(muted)
+        selectField("title")
+        unknown.assertIsEnabled().assert(!muted)
+        compose.onNodeWithTag("randomCard").assertIsEnabled()
     }
 
 }

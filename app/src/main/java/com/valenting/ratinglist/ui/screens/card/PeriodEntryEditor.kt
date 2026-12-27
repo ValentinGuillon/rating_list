@@ -32,7 +32,8 @@ import java.time.LocalDateTime
  * Invalid cross-endpoint combinations stay visible until explicitly repaired. */
 @Composable
 internal fun PeriodEntryDialog(title: String, period: PartialPeriod?, fieldId: String, index: Int,
-    clock: () -> LocalDateTime = { LocalDateTime.now() }, onClose: () -> Unit,
+    clock: () -> LocalDateTime = { LocalDateTime.now() },
+    autoAdvance: Boolean = true, onClose: () -> Unit,
     onConfirm: (PartialPeriod?) -> Unit) {
     var startToken by rememberSaveable(fieldId, index, period?.encode()) { mutableStateOf(period?.first?.encode().orEmpty()) }
     var endToken by rememberSaveable(fieldId, index, period?.encode()) { mutableStateOf(period?.end?.encode().orEmpty()) }
@@ -68,10 +69,12 @@ internal fun PeriodEntryDialog(title: String, period: PartialPeriod?, fieldId: S
             DateComponentDialog(current, component, clock, onClose = { choosing = null }, onSelect = { value ->
                 val next = if (current == null) PartialDate.startingAt(component, value) else current.withComponent(component, value)
                 applyDate(next)
-                val updated = if (editingEnd) draft.copy(end = next?.let { PeriodEnd.Fixed(it) }) else draft.copy(start = next)
-                choosing = nextEmptyDateComponent(next, component) {
-                    if (editingEnd) updated.canSelectEnd(it) else next?.canSelect(it) == true
-                }?.name
+                choosing = if (autoAdvance) {
+                    val updated = if (editingEnd) draft.copy(end = next?.let { PeriodEnd.Fixed(it) }) else draft.copy(start = next)
+                    nextEmptyDateComponent(next, component) {
+                        if (editingEnd) updated.canSelectEnd(it) else next?.canSelect(it) == true
+                    }?.name
+                } else null
             })
         }
     } else {
@@ -120,12 +123,12 @@ internal fun PeriodEntryDialog(title: String, period: PartialPeriod?, fieldId: S
                         style = MaterialTheme.typography.bodySmall, modifier = Modifier.testTag("periodFeedback-$fieldId-$index"))
                 }
                 // These actions are fixed below the component viewport and validation feedback.
-                RatingListButton(stringResource(R.string.date_now), {
-                    applyDate(if (editingEnd) draft.capturedEnd(clock()) else PartialDate.now(clock()))
-                }, Modifier.fillMaxWidth().testTag("periodNow-$tagKey"), enabled = !editingEnd || start != null)
                 if (editingEnd) RatingListButton(presentLabel, { endToken = PeriodEnd.Present.encode() },
                     Modifier.fillMaxWidth().testTag("periodPresent-$fieldId-$index"),
                     enabled = end != PeriodEnd.Present && draft.canUsePresent(now))
+                RatingListButton(stringResource(R.string.date_now), {
+                    applyDate(if (editingEnd) draft.capturedEnd(clock()) else PartialDate.now(clock()))
+                }, Modifier.fillMaxWidth().testTag("periodNow-$tagKey"), enabled = !editingEnd || start != null)
             }
         }, confirmButton = {
             RatingListDialogButton(onClick = { if (draft.canConfirm(clock(), period)) onConfirm(draft.toPeriod()) },

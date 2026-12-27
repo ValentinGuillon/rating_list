@@ -41,7 +41,7 @@ internal fun DateComponent.labelResource(): Int = when (this) {
     DateComponent.SECOND -> R.string.date_component_second
 }
 
-private fun DateComponent.valueLabel(value: BigInteger, locale: Locale, use24HourClock: Boolean): String = when (this) {
+internal fun DateComponent.valueLabel(value: BigInteger, locale: Locale, use24HourClock: Boolean): String = when (this) {
     DateComponent.YEAR -> DateDisplay.year(value, locale)
     DateComponent.MONTH -> DateDisplay.month(value.toInt(), locale)
     DateComponent.HOUR -> DateDisplay.hour(value.toInt(), locale, use24HourClock)
@@ -52,11 +52,12 @@ private fun DateComponent.valueLabel(value: BigInteger, locale: Locale, use24Hou
 /** A compact card entry opens this staged editor. A component picker replaces
  * the overview temporarily, rather than stacking dialogs; Back/Cancel there
  * returns to the overview. Selecting a value advances to the next finer
- * empty component when available; only the overview's Confirm updates the card draft. */
+ * empty component when available in card editing. Search bounds return directly
+ * to the overview. Only the overview's Confirm updates the enclosing draft. */
 @Composable
 internal fun DateEntryDialog(title: String, date: PartialDate?, fieldId: String, index: Int,
     clock: () -> LocalDateTime = { LocalDateTime.now() },
-    onClose: () -> Unit, onConfirm: (PartialDate?) -> Unit) {
+    autoAdvance: Boolean = true, onClose: () -> Unit, onConfirm: (PartialDate?) -> Unit) {
     var pending by rememberSaveable(fieldId, index, date?.encode()) { mutableStateOf(date?.encode().orEmpty()) }
     var choosing by rememberSaveable(fieldId, index) { mutableStateOf<String?>(null) }
     val current = pending.takeIf { it.isNotBlank() }?.let(PartialDate::decode)
@@ -70,7 +71,7 @@ internal fun DateEntryDialog(title: String, date: PartialDate?, fieldId: String,
                 val next = if (current == null) PartialDate.startingAt(component, value)
                     else current.withComponent(component, value)
                 pending = next?.encode().orEmpty()
-                choosing = nextEmptyDateComponent(next, component)?.name
+                choosing = if (autoAdvance) nextEmptyDateComponent(next, component)?.name else null
             })
         }
     } else {

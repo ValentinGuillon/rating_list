@@ -19,6 +19,10 @@ import com.valenting.ratinglist.domain.ChoiceScaleEdit
 import com.valenting.ratinglist.domain.validChoiceLabels
 import com.valenting.ratinglist.domain.TagValues
 import com.valenting.ratinglist.domain.NumberValues
+import com.valenting.ratinglist.domain.ADDED_SORT
+import com.valenting.ratinglist.domain.SortOptions
+import com.valenting.ratinglist.domain.SearchCodec
+import com.valenting.ratinglist.domain.searchAfterSortChange
 
 /** Persist only confirmed edits. All multi-table writes and validation are atomic. */
 class CollectionRepository(private val db: RatingListDatabase) {
@@ -117,7 +121,9 @@ class CollectionRepository(private val db: RatingListDatabase) {
         val secondary = draft.secondaryId?.let { requireNotNull(resolvedIds[it]) }
         require(secondary == null || secondary != primary.id)
         dao.updateCollection(current.copy(name = Rules.name(draft.name), nameKey = Rules.nameKey(draft.name),
-            sortFieldId = sort.id, descending = retainedSortDirection(current, stored, sort), secondaryFieldId = secondary,
+            sortFieldId = if (current.sortFieldId == ADDED_SORT) ADDED_SORT else sort.id,
+            descending = if (current.sortFieldId == ADDED_SORT) current.descending else retainedSortDirection(current, stored, sort),
+            sortStrategy = current.sortStrategy.takeIf { current.sortFieldId == sort.id } ?: "DEFAULT", secondaryFieldId = secondary,
             sortChoiceId = current.sortChoiceId?.takeIf { optionId ->
                 sort.id == current.sortFieldId && sort.type == FieldType.CHOICE.name &&
                     resolved.single { resolvedIds[it.draftId] == sort.id }.field.choiceEdit?.options?.any { it.id == optionId } == true
@@ -178,7 +184,9 @@ class CollectionRepository(private val db: RatingListDatabase) {
 
     suspend fun createCard(collectionId: String, values: Map<String, FieldValue?> = emptyMap()): String = db.withTransaction {
         activeCollection(collectionId)
-        val card = CardEntity(Rules.newId(), collectionId)
+        val order = dao.nextCardOrder(collectionId)
+        require(order > 0 && order < Long.MAX_VALUE) { "Card order exhausted" }
+        val card = CardEntity(Rules.newId(), collectionId, order)
         dao.insertCard(card)
         applyValues(card, values)
         require(dao.hasCardValues(card.id)) { "A card must contain at least one value" }
@@ -218,7 +226,31 @@ class CollectionRepository(private val db: RatingListDatabase) {
         require(choice == null || dao.option(choice)?.fieldId == sortFieldId) { "Invalid choice filter" }
         if (tags != null) require(tagKeys(id, field.id).containsAll(TagValues.filterKeys(tags))) { "Unknown tag filter" }
         dao.updateCollection(collection.copy(sortFieldId = sortFieldId, descending = descending,
-            sortChoiceId = choice, sortTagKeys = tags))
+            sortChoiceId = choice, sortTagKeys = tags, sortStrategy = "DEFAULT", searchCriteria = null))
+    }
+
+    /** New browser settings are independent from field-scoped search criteria. */
+    suspend fun updateAdvancedSorting(id: String, target: String, descending: Boolean, strategy: String, searchToken: String? = null) = db.withTransaction {
+        val c = activeCollection(id)
+        val type = if (target == ADDED_SORT) FieldType.TEXT else FieldType.valueOf(
+            requireNotNull(dao.fields(id).firstOrNull { it.id == target && !it.archived && it.sortable }).type)
+        val options = SortOptions.decode(type, strategy)
+        require(SortOptions.token(type, options) == strategy)
+        val snap = CollectionSnapshot(c, dao.fields(id), dao.cards(id), dao.values(id), dao.options(id))
+        val retained = if (searchToken != null) snap.sanitizedSearch(SearchCodec.decode(searchToken)) else
+            searchAfterSortChange(snap.savedSearch(), snap.primaryField().id, snap.sortTargetId(), target)
+        dao.updateCollection(c.copy(sortFieldId = target, descending = descending, sortStrategy = strategy,
+            searchCriteria = SearchCodec.encode(retained), sortChoiceId = null, sortTagKeys = null))
+    }
+
+    /** Store only well-formed current, active field criteria. Pruning stale choices/tags
+     * is deliberate when the template or vocabulary changes. */
+    suspend fun updateSearch(id: String, token: String) = db.withTransaction {
+        val c = activeCollection(id)
+        val snap = CollectionSnapshot(c, dao.fields(id), dao.cards(id), dao.values(id), dao.options(id))
+        val canonical = SearchCodec.encode(snap.sanitizedSearch(SearchCodec.decode(token)))
+        if (c.searchCriteria != canonical || c.sortChoiceId != null || c.sortTagKeys != null)
+            dao.updateCollection(c.copy(searchCriteria = canonical, sortChoiceId = null, sortTagKeys = null))
     }
 
     suspend fun updateCollectionSettings(id: String, sortFieldId: String?, descending: Boolean, secondaryFieldId: String?) = db.withTransaction {
@@ -229,6 +261,7 @@ class CollectionRepository(private val db: RatingListDatabase) {
         requireNotNull(sort) { "Invalid sorting field" }
         require(secondaryFieldId == null || fields.any { it.id == secondaryFieldId && !it.isPrimary }) { "Invalid secondary field" }
         dao.updateCollection(collection.copy(sortFieldId = sort.id, descending = descending, secondaryFieldId = secondaryFieldId,
+            sortStrategy = collection.sortStrategy.takeIf { sort.id == collection.sortFieldId } ?: "DEFAULT",
             sortChoiceId = collection.sortChoiceId.takeIf { sort.id == collection.sortFieldId && sort.type == FieldType.CHOICE.name },
             sortTagKeys = collection.sortTagKeys.takeIf { sort.id == collection.sortFieldId && sort.type == FieldType.TAGS.name }))
     }
@@ -239,7 +272,7 @@ class CollectionRepository(private val db: RatingListDatabase) {
         val field = requireNotNull(fields.singleOrNull { it.id == fieldId }) { "Unknown field" }
         require(!field.isPrimary) { "Primary field cannot be archived" }
         dao.updateField(field.copy(archived = archived))
-        if (archived) repairReferences(collection, fields, fieldId)
+        if (archived) { repairReferences(collection, fields, fieldId); pruneTagFilter(collectionId) }
     }
 
     suspend fun deleteField(collectionId: String, fieldId: String) = db.withTransaction {
@@ -294,6 +327,7 @@ class CollectionRepository(private val db: RatingListDatabase) {
         val secondaryRemoved = collection.secondaryFieldId == removed
         if (sortRemoved || secondaryRemoved) dao.updateCollection(collection.copy(
             sortFieldId = if (sortRemoved) fields.single { it.isPrimary }.id else collection.sortFieldId,
+            sortStrategy = if (sortRemoved) "DEFAULT" else collection.sortStrategy,
             descending = if (sortRemoved) retainedSortDirection(collection, fields, fields.single { it.isPrimary }) else collection.descending,
             sortChoiceId = if (sortRemoved) null else collection.sortChoiceId,
             sortTagKeys = if (sortRemoved) null else collection.sortTagKeys,
@@ -310,6 +344,12 @@ class CollectionRepository(private val db: RatingListDatabase) {
     /** Removing the last usage also removes that key from any saved filter. */
     private suspend fun pruneTagFilter(collectionId: String) {
         val collection = requireNotNull(dao.collection(collectionId))
+        if (collection.searchCriteria != null) {
+            val snap = CollectionSnapshot(collection, dao.fields(collectionId), dao.cards(collectionId), dao.values(collectionId), dao.options(collectionId))
+            val retained = SearchCodec.encode(snap.savedSearch())
+            if (retained != collection.searchCriteria) dao.updateCollection(collection.copy(searchCriteria = retained))
+            return
+        }
         val token = collection.sortTagKeys ?: return
         if (!TagValues.isCurrentFilterToken(token)) {
             dao.updateCollection(collection.copy(sortTagKeys = null))

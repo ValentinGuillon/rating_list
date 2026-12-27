@@ -8,6 +8,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.unit.dp
 import com.valenting.ratinglist.ui.theme.RatingListTokens
 
@@ -17,11 +18,14 @@ fun RatingListCard(
     modifier: Modifier = Modifier,
     onClick: (() -> Unit)? = null,
     detail: Boolean = false,
+    muted: Boolean = false,
     content: @Composable BoxScope.() -> Unit,
 ) {
     val colors = RatingListTokens.colors
     val shape = MaterialTheme.shapes.large
-    val border = BorderStroke(1.dp, colors.border)
+    val border = BorderStroke(1.dp, if (muted) colors.border.copy(alpha = 0.6f) else colors.border)
+    val containerColor = if (muted) lerp(colors.background, colors.card, 0.28f) else if (detail) colors.detailPanel else colors.card
+    val textColor = if (muted) colors.muted else colors.text
     val body: @Composable () -> Unit = {
         Box(modifier = Modifier.padding(16.dp), content = content)
     }
@@ -29,8 +33,8 @@ fun RatingListCard(
         Surface(
             modifier = modifier,
             shape = shape,
-            color = if (detail) colors.detailPanel else colors.card,
-            contentColor = colors.text,
+            color = containerColor,
+            contentColor = textColor,
             border = border,
             content = body,
         )
@@ -39,8 +43,8 @@ fun RatingListCard(
             onClick = onClick,
             modifier = modifier,
             shape = shape,
-            color = if (detail) colors.detailPanel else colors.card,
-            contentColor = colors.text,
+            color = containerColor,
+            contentColor = textColor,
             border = border,
             content = body,
         )

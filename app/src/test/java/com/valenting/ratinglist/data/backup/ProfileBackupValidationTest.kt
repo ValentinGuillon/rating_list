@@ -15,7 +15,7 @@ class ProfileBackupValidationTest {
             FieldEntity(Rules.newId(), id, type.name, Rules.nameKey(type.name), type.name, index,
                 sortable = true, isPrimary = index == 0, archived = type == FieldType.LONG_TEXT)
         }
-        val card = CardEntity(Rules.newId(), id)
+        val card = CardEntity(Rules.newId(), id, 1)
         val option = ChoiceOptionEntity(Rules.newId(), fields.single { it.type == "CHOICE" }.id, "S", "s", 0)
         val values = fields.map { f ->
             val row = FieldValueEntity(card.id, f.id, id)
@@ -108,7 +108,7 @@ class ProfileBackupValidationTest {
         val old = profile.collections.single()
         val first = old.fields.first()
         val repeated = first.copy(id = Rules.newId(), position = old.fields.size, isPrimary = false)
-        val anotherCard = old.cards.single().copy(id = Rules.newId())
+        val anotherCard = old.cards.single().copy(id = Rules.newId(), creationOrder = 2)
         val withDuplicates = old.copy(fields = old.fields + repeated, cards = old.cards + anotherCard,
             values = old.values + old.values.single { it.fieldId == first.id }.copy(cardId = anotherCard.id))
         val secondId = Rules.newId()
@@ -143,7 +143,7 @@ class ProfileBackupValidationTest {
         for (bad in listOf("Drama", "\nANY\nunknown", "\nANY\ndrama", "\nANY\nScience fiction\nDrama", "\nANY\nDrama\nDrama", "", "\n", "\nALL\n", "\nALL\n\nDrama"))
             rejected(p.copy(collections = listOf(s.copy(collection = c.copy(sortTagKeys = bad)))))
         rejected(p.copy(collections = listOf(s.copy(collection = s.collection.copy(sortTagKeys = "\nANY\nDrama")))))
-        val newCard = CardEntity(Rules.newId(), s.collection.id)
+        val newCard = CardEntity(Rules.newId(), s.collection.id, 2)
         ProfileBackupValidation.validate(p.copy(collections = listOf(s.copy(cards = s.cards + newCard,
             values = s.values + row.copy(cardId = newCard.id, textValue = "drama")))))
     }
@@ -192,6 +192,39 @@ class ProfileBackupValidationTest {
             rejected(replace(raw))
         }
         rejected(replace(":::::0", "0"))
+    }
+
+    @Test fun addedOrderAndAdvancedSearchAreValidated() {
+        val p = fixture()
+        val s = p.collections.single()
+        val option = s.choiceOptions.single()
+        val criteria = mapOf(option.fieldId to com.valenting.ratinglist.domain.SearchCriterion.Choices(setOf(option.id)))
+        val current = s.copy(collection = s.collection.copy(sortFieldId = com.valenting.ratinglist.domain.ADDED_SORT,
+            sortChoiceId = null, searchCriteria = com.valenting.ratinglist.domain.SearchCodec.encode(criteria)))
+        fun profile(snapshot: CollectionSnapshot) = p.copy(collections = listOf(snapshot))
+        ProfileBackupValidation.validate(profile(current))
+        rejected(profile(current.copy(cards = current.cards.map { it.copy(creationOrder = 0) })))
+        val original = current.cards.single()
+        val duplicate = original.copy(id = Rules.newId())
+        rejected(profile(current.copy(cards = current.cards + duplicate, values = current.values + current.values.map { it.copy(cardId = duplicate.id) })))
+        rejected(profile(current.copy(collection = current.collection.copy(sortStrategy = "START:LAST"))))
+        val invalid = mapOf(option.fieldId to com.valenting.ratinglist.domain.SearchCriterion.Choices(setOf(Rules.newId())))
+        rejected(profile(current.copy(collection = current.collection.copy(searchCriteria = com.valenting.ratinglist.domain.SearchCodec.encode(invalid)))))
+    }
+
+    @Test fun unknownCardCreationOrdersMayRepeatButKnownOrdersRemainStrict() {
+        val p = fixture()
+        val s = p.collections.single()
+        val first = s.cards.single().copy(creationOrder = null)
+        val second = first.copy(id = Rules.newId())
+        val both = s.copy(cards = listOf(first, second), values = s.values + s.values.map { it.copy(cardId = second.id) })
+        fun profile(snapshot: CollectionSnapshot) = p.copy(collections = listOf(snapshot))
+        ProfileBackupValidation.validate(profile(both))
+        ProfileBackupValidation.validate(profile(both.copy(cards = listOf(first, second.copy(creationOrder = 1)))))
+        for (invalid in listOf(-1L, 0L, Long.MAX_VALUE)) {
+            rejected(profile(both.copy(cards = listOf(first, second.copy(creationOrder = invalid)))))
+        }
+        rejected(profile(both.copy(cards = listOf(first.copy(creationOrder = 1), second.copy(creationOrder = 1)))))
     }
 
 }

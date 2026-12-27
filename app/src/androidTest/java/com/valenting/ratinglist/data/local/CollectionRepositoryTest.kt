@@ -922,4 +922,29 @@ class CollectionRepositoryTest {
         assertEquals(":::1:30:", repo.snapshot(id)!!.primaryRaw(b))
     }
 
+    @Test fun advancedSearchRetainsValidCriteriaAndPrunesUnusedTags() = runBlocking<Unit> {
+        val id = repo.createCollection("Search", listOf(name, FieldDraft("Tags", FieldType.TAGS), FieldDraft("Rating", FieldType.CHOICE, choiceLabels = listOf("S", "A", "B"))))
+        val s = repo.snapshot(id)!!
+        val primary = s.primaryField()
+        val tags = s.fields.single { it.type == "TAGS" }
+        val choice = s.fields.single { it.type == "CHOICE" }
+        val options = s.choiceOptions.sortedBy { it.position }
+        val a = repo.createNamedCard(id, "First", mapOf(tags.id to FieldValue.Tags(listOf("Unique", "Comedy")), choice.id to FieldValue.Choice(options.first().id)))
+        val b = repo.createNamedCard(id, "Second", mapOf(tags.id to FieldValue.Tags(listOf("Comedy")), choice.id to FieldValue.Choice(options.last().id)))
+        val criteria = mapOf(tags.id to SearchCriterion.Tags(setOf("Unique", "Comedy")), choice.id to SearchCriterion.Choices(setOf(options.first().id, options.last().id)))
+        repo.updateSearch(id, SearchCodec.encode(criteria))
+        repo.updateAdvancedSorting(id, ADDED_SORT, false, "DEFAULT")
+        assertEquals(criteria, repo.snapshot(id)!!.savedSearch())
+        repo.deleteCard(a)
+        val after = repo.snapshot(id)!!
+        assertEquals(criteria + (tags.id to SearchCriterion.Tags(setOf("Comedy"))), after.savedSearch())
+        val c = repo.createNamedCard(id, "Third")
+        assertTrue(requireNotNull(repo.snapshot(id)!!.cards.single { it.id == c }.creationOrder) > requireNotNull(after.cards.single { it.id == b }.creationOrder))
+        repo.setFieldArchived(id, tags.id, true)
+        assertEquals(mapOf(choice.id to criteria.getValue(choice.id)), repo.snapshot(id)!!.savedSearch())
+        repo.updateSearch(id, SearchCodec.encode(mapOf(primary.id to SearchCriterion.Text("Second"))))
+        repo.updateAdvancedSorting(id, primary.id, false, "DEFAULT")
+        assertTrue(repo.snapshot(id)!!.savedSearch().isEmpty())
+    }
+
 }

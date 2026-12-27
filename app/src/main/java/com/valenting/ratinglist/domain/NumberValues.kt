@@ -22,11 +22,15 @@ class ExactNumber private constructor(
         numerator.divide(divisor) to denominator.divide(divisor)
     }
 
-    override fun compareTo(other: ExactNumber): Int {
+    fun compareMagnitude(other: ExactNumber): Int {
         if (decimal != null && other.decimal != null) return decimal.compareTo(other.decimal)
         val (a, b) = rationalKey
         val (c, d) = other.rationalKey
-        val numerical = if (b == d) a.compareTo(c) else a.multiply(d).compareTo(c.multiply(b))
+        return if (b == d) a.compareTo(c) else a.multiply(d).compareTo(c.multiply(b))
+    }
+
+    override fun compareTo(other: ExactNumber): Int {
+        val numerical = compareMagnitude(other)
         if (numerical != 0) return numerical
         // The unreduced denominator is significant when exact magnitudes tie.
         val left = fraction?.second

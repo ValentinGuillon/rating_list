@@ -2,9 +2,7 @@ package com.valenting.ratinglist.ui.screens.collection
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.lazy.LazyListState
 import com.valenting.ratinglist.ui.components.RatingListLazyColumn
 import androidx.compose.foundation.lazy.items
@@ -17,43 +15,34 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.platform.LocalDensity
+import com.valenting.ratinglist.domain.*
+import com.valenting.ratinglist.data.local.*
+import java.time.LocalDateTime
 import com.valenting.ratinglist.R
 import com.valenting.ratinglist.data.local.CollectionSnapshot
 import com.valenting.ratinglist.data.local.CollectionSummary
 import com.valenting.ratinglist.data.local.activeFields
-import com.valenting.ratinglist.data.local.browseCards
-import com.valenting.ratinglist.data.local.sortValueCount
-import com.valenting.ratinglist.data.local.sortField
-import com.valenting.ratinglist.data.local.sortDescending
-import com.valenting.ratinglist.data.local.sortFilterToken
-import com.valenting.ratinglist.data.local.tagVocabulary
 import com.valenting.ratinglist.data.local.rawValue
 import com.valenting.ratinglist.data.local.FieldEntity
-import com.valenting.ratinglist.data.local.ChoiceOptionEntity
 import com.valenting.ratinglist.domain.FieldType
-import com.valenting.ratinglist.domain.TagValues
 import com.valenting.ratinglist.domain.isReverseSortMode
 import com.valenting.ratinglist.domain.sortDescendingForMode
 import com.valenting.ratinglist.domain.sortOrderIsDescending
 import com.valenting.ratinglist.ui.screens.card.cardValueDisplay
-import com.valenting.ratinglist.ui.screens.card.formatCardValue
-import com.valenting.ratinglist.ui.localization.LocalUse24HourClock
-import com.valenting.ratinglist.ui.screens.template.labelResource
 import com.valenting.ratinglist.ui.components.*
 import com.valenting.ratinglist.ui.theme.RatingListTokens
 import kotlinx.coroutines.CancellationException
@@ -66,9 +55,9 @@ fun CollectionScreen(snapshot: CollectionSnapshot, onBack: () -> Unit,
     collections: List<CollectionSummary>, onEdit: () -> Unit,
     onRename: suspend (String) -> Unit, onRenamed: () -> Unit,
     onAddCard: () -> Unit = {}, onOpenCard: (String) -> Unit = {},
-    query: String, onQueryChange: (String) -> Unit, listState: LazyListState,
+    searchToken: String?, onSearchChange: (String) -> Unit, listState: LazyListState,
     searchExpanded: Boolean, onSearchExpandedChange: (Boolean) -> Unit,
-    onSort: suspend (String, Boolean, String?) -> Unit, onSorted: () -> Unit) {
+    onSort: suspend (String, Boolean, String, String) -> Unit, onSorted: () -> Unit) {
     var menu by rememberSaveable { mutableStateOf(false) }
     var removeDialog by rememberSaveable { mutableStateOf(false) }
     var renameDialog by rememberSaveable { mutableStateOf(false) }
@@ -81,40 +70,47 @@ fun CollectionScreen(snapshot: CollectionSnapshot, onBack: () -> Unit,
     val colors = RatingListTokens.colors
     val scope = rememberCoroutineScope()
     var sortDialog by rememberSaveable { mutableStateOf(false) }
-    var pendingSort by remember { mutableStateOf<Triple<String, Boolean, String?>?>(null) }
+    var strategyDialog by rememberSaveable { mutableStateOf(false) }
+    var advancedDialog by rememberSaveable { mutableStateOf(false) }
+    var quickDialog by rememberSaveable { mutableStateOf(false) }
+    var pendingSort by remember { mutableStateOf<Triple<String, Boolean, String>?>(null) }
     val fields = remember(snapshot) { snapshot.activeFields() }
-    val storedSort = remember(snapshot) { snapshot.sortField() }
-    val storedDescending = snapshot.sortDescending(storedSort)
-    val storedFilter = snapshot.sortFilterToken(storedSort)
-    val pending = pendingSort
-    val sort = fields.firstOrNull { it.id == pending?.first && it.sortable } ?: storedSort
-    val descending = pending?.second ?: storedDescending
-    val sortType = FieldType.valueOf(sort.type)
-    val reverseMode = sortType.isReverseSortMode(descending)
-    val filter = if (pending != null) pending.third else storedFilter
-    val choice = filter.takeIf { sortType == FieldType.CHOICE }
-    val tags = if (sortType == FieldType.TAGS) TagValues.filterKeys(filter) else emptySet()
-    val requireAllTags = sortType == FieldType.TAGS && TagValues.filterRequiresAll(filter)
-    LaunchedEffect(storedSort.id, storedDescending, storedFilter, pendingSort) {
-        if (pendingSort == Triple(storedSort.id, storedDescending, storedFilter)) pendingSort = null
-    }
     val primary = fields.single { it.isPrimary }
-    val resources = LocalResources.current
-    val locale = resources.configuration.locales[0]
-    val use24HourClock = LocalUse24HourClock.current
-    val dayLabel = stringResource(R.string.date_component_day)
-    val presentLabel = stringResource(R.string.period_present)
-    val visibleCards = remember(snapshot, query, sort.id, descending, filter, resources, locale, use24HourClock, dayLabel, presentLabel) {
-        snapshot.browseCards(query, sort, descending, choice, tags, requireAllTags) { raw ->
-            formatCardValue(primary, raw, snapshot.choiceOptions, resources, locale, use24HourClock = use24HourClock, dayLabel = dayLabel, presentLabel = presentLabel)
-        }
+    val storedTarget = snapshot.sortTargetId()
+    val storedDescending = snapshot.targetDescending()
+    val storedStrategy = snapshot.collection.sortStrategy
+    val target = pendingSort?.first ?: storedTarget
+    val added = target == ADDED_SORT
+    val sort = fields.firstOrNull { it.id == target && it.sortable } ?: primary
+    val descending = pendingSort?.second ?: storedDescending
+    val sortType = if (added) FieldType.TEXT else FieldType.valueOf(sort.type)
+    val strategy = pendingSort?.third ?: storedStrategy
+    val options = SortOptions.decode(sortType, strategy)
+    val reverseMode = sortType.isReverseSortMode(descending)
+    val rawCriteria = remember(snapshot, searchToken) { searchToken?.let(SearchCodec::decode) ?: snapshot.savedSearch() }
+    val criteria = remember(snapshot, rawCriteria) { snapshot.sanitizedSearch(rawCriteria) }
+    LaunchedEffect(rawCriteria, criteria) {
+        if (rawCriteria != criteria) onSearchChange(SearchCodec.encode(criteria))
     }
-    val filledCount = remember(snapshot, sort.id) { if (sort.isPrimary) null else snapshot.sortValueCount(sort) }
-    val hasFilter = query.isNotBlank() || filter != null
-    val resetAvailable = !sort.isPrimary || reverseMode || hasFilter
+    LaunchedEffect(storedTarget, storedDescending, storedStrategy, pendingSort) {
+        if (pendingSort == Triple(storedTarget, storedDescending, storedStrategy)) pendingSort = null
+    }
+    val quickField = if (added) primary else sort
+    val quickType = FieldType.valueOf(quickField.type)
+    val quickText = quickType == FieldType.TEXT || quickType == FieldType.LONG_TEXT
+    val query = (criteria[quickField.id] as? SearchCriterion.Text)?.text.orEmpty()
+    // Capture one clock per sort/filter pass, not once per comparator call.
+    val result = remember(snapshot, target, descending, options, criteria) {
+        snapshot.advancedBrowse(target, descending, options, criteria, LocalDateTime.now())
+    }
+    val visibleCards = result.cards
+    val randomCards = result.randomCandidates
+    val filledCount = if (added || sort.isPrimary) null else result.filledIds.size
+    val hasFilter = criteria.isNotEmpty()
+    val resetAvailable = target != primary.id || reverseMode || strategy != "DEFAULT" || hasFilter
     val secondary = fields.firstOrNull { it.id == snapshot.collection.secondaryFieldId && !it.isPrimary }
-    val sorting = sort.takeUnless { it.isPrimary || it.id == secondary?.id }
-    val fullNoteSort = sortType == FieldType.LONG_TEXT
+    val sorting = sort.takeUnless { added || it.isPrimary || it.id == secondary?.id }
+    val fullNoteSort = !added && sortType == FieldType.LONG_TEXT
     val fullSecondaryNote = fullNoteSort && sort.id == secondary?.id
     val storedValues = remember(snapshot) { snapshot.values.associateBy { it.cardId to it.fieldId } }
     val focus = LocalFocusManager.current
@@ -124,9 +120,10 @@ fun CollectionScreen(snapshot: CollectionSnapshot, onBack: () -> Unit,
     val searchFocus = remember { FocusRequester() }
     var requestSearchFocus by remember { mutableStateOf(false) }
     var searchFocused by remember { mutableStateOf(false) }
+    var quickInput by rememberSaveable(quickField.id, query) { mutableStateOf(query) }
     // Focus only on explicit expansion, never when returning from Card View.
     LaunchedEffect(searchExpanded, requestSearchFocus) {
-        if (searchExpanded && requestSearchFocus) {
+        if (searchExpanded && requestSearchFocus && quickText) {
             withFrameNanos { }
             searchFocus.requestFocus()
             requestSearchFocus = false
@@ -134,18 +131,24 @@ fun CollectionScreen(snapshot: CollectionSnapshot, onBack: () -> Unit,
     }
     // Do not collapse during initial focus acquisition. A nonblank query remains
     // visible after focus loss, including when returning from a card.
-    LaunchedEffect(searchExpanded, requestSearchFocus, searchFocused, query) {
-        if (searchExpanded && !requestSearchFocus && !searchFocused && query.isBlank()) {
-            if (query.isNotEmpty()) onQueryChange("")
+    LaunchedEffect(searchExpanded, requestSearchFocus, searchFocused, query, quickText, advancedDialog, quickDialog) {
+        if (searchExpanded && quickText && !requestSearchFocus && !searchFocused && query.isBlank() && !advancedDialog && !quickDialog) {
+            quickInput = ""
             onSearchExpandedChange(false)
         }
     }
     ClearFocusOnKeyboardDismiss(enabled = !requestSearchFocus, focusSessionKey = searchExpanded)
     fun dismissInput() { focus.clearFocus(); keyboard?.hide() }
-    fun changeQuery(text: String) {
-        if (text == query) return
-        onQueryChange(text)
+    fun changeSearch(next: Map<String, SearchCriterion>) {
+        onSearchChange(SearchCodec.encode(next))
         listState.requestScrollToItem(0)
+    }
+    fun applyCriterion(id: String, criterion: SearchCriterion?) {
+        changeSearch(if (criterion?.active == true) criteria + (id to criterion) else criteria - id)
+    }
+    fun changeQuery(text: String) {
+        quickInput = text
+        applyCriterion(quickField.id, SearchCriterion.Text(text))
     }
     fun operationsLocked() = busy || sortSaving
     fun open(cardId: String) {
@@ -153,15 +156,18 @@ fun CollectionScreen(snapshot: CollectionSnapshot, onBack: () -> Unit,
         dismissInput()
         onOpenCard(cardId)
     }
-    fun saveSort(id: String, reverse: Boolean, newFilter: String?, afterSave: () -> Unit = {}) {
+    fun saveSort(id: String, reverse: Boolean, newStrategy: String, clearSearch: Boolean = false, afterSave: () -> Unit = {}) {
         sortDialog = false
+        strategyDialog = false
         if (operationsLocked()) return
-        if (id == sort.id && reverse == descending && newFilter == filter) { afterSave(); return }
+        if (id == target && reverse == descending && newStrategy == strategy) { afterSave(); return }
         sortSaving = true
         scope.launch {
             try {
-                onSort(id, reverse, newFilter)
-                pendingSort = Triple(id, reverse, newFilter)
+                val retained = if (clearSearch) emptyMap() else searchAfterSortChange(criteria, primary.id, target, id)
+                onSort(id, reverse, newStrategy, SearchCodec.encode(retained))
+                pendingSort = Triple(id, reverse, newStrategy)
+                if (retained != criteria) changeSearch(retained)
                 listState.requestScrollToItem(0)
                 onSorted()
                 afterSave()
@@ -173,9 +179,9 @@ fun CollectionScreen(snapshot: CollectionSnapshot, onBack: () -> Unit,
     fun resetBrowsing() {
         if (operationsLocked()) return
         dismissInput()
-        saveSort(primary.id, FieldType.valueOf(primary.type).sortDescendingForMode(false), null) {
+        saveSort(primary.id, FieldType.valueOf(primary.type).sortDescendingForMode(false), "DEFAULT", clearSearch = true) {
             requestSearchFocus = false
-            onQueryChange("")
+            changeSearch(emptyMap())
             onSearchExpandedChange(false)
             listState.requestScrollToItem(0)
         }
@@ -226,37 +232,42 @@ fun CollectionScreen(snapshot: CollectionSnapshot, onBack: () -> Unit,
             Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp),
                     verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(onClick = {
-                        if (searchExpanded) {
-                            dismissInput()
-                            requestSearchFocus = false
-                            changeQuery("")
-                            onSearchExpandedChange(false)
-                        } else {
-                            requestSearchFocus = true
-                            onSearchExpandedChange(true)
+                    val searchDescription = stringResource(if (searchExpanded) R.string.search_close else R.string.search_hint)
+                    val activeCount = criteria.size
+                    RatingListSquareButton(onClick = {
+                        if (!operationsLocked()) {
+                            if (searchExpanded) {
+                                dismissInput()
+                                requestSearchFocus = false
+                                onSearchExpandedChange(false)
+                            } else {
+                                requestSearchFocus = quickText
+                                onSearchExpandedChange(true)
+                            }
                         }
-                    }, modifier = Modifier.testTag("toggleSearch").focusPreservingRegion(regions, "toggle-collection-search"),
-                        enabled = !busy) {
-                        Icon(painterResource(R.drawable.ic_search),
-                            stringResource(if (searchExpanded) R.string.search_close else R.string.search_hint))
+                    }, modifier = Modifier.testTag("toggleSearch").focusPreservingRegion(regions, "toggle-collection-search")
+                        .semantics { contentDescription = searchDescription; stateDescription = activeCount.toString() }, enabled = !busy) {
+                        if (activeCount == 0) Icon(painterResource(R.drawable.ic_search), contentDescription = null)
+                        else Text(activeCount.toString(), maxLines = 1, softWrap = false, textAlign = TextAlign.Center,
+                            fontSize = minOf(20f, 60f / activeCount.toString().length / LocalDensity.current.fontScale).sp)
                     }
-                    val fieldName = if (fields.count { it.nameKey == sort.nameKey && it.sortable } > 1)
+                    val fieldName = if (added) stringResource(R.string.sort_added) else if (fields.count { it.nameKey == sort.nameKey && it.sortable } > 1)
                         "${sort.position + 1}. ${sort.name}" else sort.name
-                    val sortName = when {
-                        tags.isNotEmpty() -> "$fieldName: ${pluralStringResource(R.plurals.tag_filter_count, tags.size, tags.size)} (${stringResource(if (requireAllTags) R.string.tag_filter_all_short else R.string.tag_filter_any_short)})"
-                        choice != null -> "$fieldName: ${snapshot.choiceOptions.firstOrNull { it.id == choice && it.fieldId == sort.id }?.label.orEmpty()}"
-                        else -> fieldName
-                    }
-                    RatingListButton(stringResource(R.string.sort_label, sortName),
+                    val hasOptions = SortOptions.entries(sortType).isNotEmpty()
+                    RatingListButton(if (hasOptions) fieldName else stringResource(R.string.sort_label, fieldName),
                         { if (!operationsLocked()) { dismissInput(); sortDialog = true } },
-                        Modifier.weight(1f).testTag("sortCards"), enabled = !busy,
-                        contentPadding = PaddingValues(horizontal = 6.dp, vertical = 8.dp))
+                        Modifier.weight(1f).height(48.dp).testTag("sortCards"), enabled = !busy,
+                        contentPadding = PaddingValues(horizontal = 4.dp, vertical = 4.dp), maxLines = 1)
+                    if (hasOptions) RatingListSquareButton(onClick = {
+                        if (!operationsLocked()) { dismissInput(); strategyDialog = true }
+                    }, modifier = Modifier.testTag("sortStrategyButton"), enabled = !busy) {
+                        Icon(painterResource(R.drawable.ic_sort_options), stringResource(R.string.sort_strategy))
+                    }
                     val orderDescending = sortType.sortOrderIsDescending(descending)
                     val directionDescription = stringResource(if (orderDescending) R.string.sort_reverse else R.string.sort_forward)
                     val modeDescription = stringResource(if (reverseMode) R.string.sort_mode_reverse else R.string.sort_mode_default)
                     RatingListSquareButton(onClick = {
-                        if (!operationsLocked()) { dismissInput(); saveSort(sort.id, !descending, filter) }
+                        if (!operationsLocked()) { dismissInput(); saveSort(target, !descending, strategy) }
                     },
                         modifier = Modifier.testTag("sortDirection").semantics {
                             contentDescription = directionDescription
@@ -267,8 +278,8 @@ fun CollectionScreen(snapshot: CollectionSnapshot, onBack: () -> Unit,
                             modifier = Modifier.testTag(if (orderDescending) "sortArrowUp" else "sortArrowDown"))
                     }
                     RatingListSquareButton(onClick = {
-                        visibleCards.randomOrNull()?.let { open(it.id) }
-                    }, modifier = Modifier.testTag("randomCard"), enabled = !busy && visibleCards.isNotEmpty()) {
+                        randomCards.randomOrNull()?.let { open(it.id) }
+                    }, modifier = Modifier.testTag("randomCard"), enabled = !busy && randomCards.isNotEmpty()) {
                         Icon(painterResource(R.drawable.ic_shuffle), stringResource(R.string.action_random))
                     }
                     RatingListSquareButton(onClick = ::resetBrowsing,
@@ -276,20 +287,39 @@ fun CollectionScreen(snapshot: CollectionSnapshot, onBack: () -> Unit,
                         Icon(painterResource(R.drawable.ic_reset), stringResource(R.string.action_reset_browsing))
                     }
                 }
-                if (searchExpanded) OutlinedTextField(query, ::changeQuery, Modifier.fillMaxWidth().testTag("searchCards")
-                    .focusRequester(searchFocus).onFocusChanged { searchFocused = it.isFocused }
-                    .textInputRegion(regions, "collection-search"), enabled = !busy, singleLine = true,
-                    placeholder = { Text(stringResource(R.string.search_hint), color = colors.muted, fontStyle = FontStyle.Italic) },
-                    trailingIcon = if (query.isNotEmpty()) { {
-                        IconButton(onClick = { changeQuery("") }, modifier = Modifier.testTag("clearSearch")
-                            .focusPreservingRegion(regions, "clear-collection-search")) {
-                            Text("×", style = MaterialTheme.typography.titleLarge,
-                                modifier = Modifier.semantics { contentDescription = clearSearchDescription })
+                if (searchExpanded) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        verticalAlignment = Alignment.CenterVertically) {
+                        RatingListSquareButton(onClick = {
+                            if (!operationsLocked()) { advancedDialog = true; dismissInput() }
+                        }, modifier = Modifier.testTag("openAdvancedSearch")
+                            .focusPreservingRegion(regions, "advanced-search"), enabled = !busy) {
+                            Icon(painterResource(R.drawable.ic_advanced_search), stringResource(R.string.search_advanced))
                         }
-                    } } else null,
-                    shape = MaterialTheme.shapes.medium,
-                    colors = OutlinedTextFieldDefaults.colors(focusedContainerColor = colors.input, unfocusedContainerColor = colors.input,
-                        focusedBorderColor = colors.border, unfocusedBorderColor = colors.border, cursorColor = colors.text))
+                        Box(Modifier.weight(1f)) {
+                            if (quickText) {
+                                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    CompactSearchInput(quickInput, ::changeQuery,
+                                        Modifier.weight(1f).testTag("searchCards")
+                                            .focusRequester(searchFocus).onFocusChanged { searchFocused = it.isFocused }
+                                            .textInputRegion(regions, "collection-search"), enabled = !busy,
+                                        label = fieldSearchLabel(quickField, fields),
+                                        hint = stringResource(R.string.search_hint))
+                                    RatingListSquareButton(onClick = { changeQuery("") },
+                                        modifier = Modifier.testTag("clearSearch")
+                                            .focusPreservingRegion(regions, "clear-collection-search"),
+                                        enabled = !busy && quickInput.isNotEmpty()) {
+                                        Icon(painterResource(R.drawable.ic_close), clearSearchDescription)
+                                    }
+                                }
+                            } else {
+                                SearchSelectRow(fieldSearchLabel(quickField, fields), searchSummary(criteria[quickField.id], snapshot),
+                                    criteria[quickField.id] != null, "quickSearchField", { quickDialog = true }, { applyCriterion(quickField.id, null) })
+                            }
+                        }
+                    }
+                }
                 if (filledCount != null) Text(stringResource(if (hasFilter) R.string.sort_value_count_labeled else R.string.search_result_count,
                     filledCount, snapshot.cards.size), style = MaterialTheme.typography.bodySmall,
                     modifier = Modifier.fillMaxWidth().testTag("sortValueCount"), textAlign = TextAlign.Center)
@@ -313,8 +343,11 @@ fun CollectionScreen(snapshot: CollectionSnapshot, onBack: () -> Unit,
                     val sortRaw = if (sorting != null) storedValues[card.id to sorting.id]?.rawValue(FieldType.valueOf(sorting.type)).orEmpty() else ""
                     val secondaryValue = if (secondary != null) cardValueDisplay(secondary, secondaryRaw, snapshot.choiceOptions) else ""
                     val sortValue = if (sorting != null) cardValueDisplay(sorting, sortRaw, snapshot.choiceOptions) else ""
-                    RatingListCard(Modifier.fillMaxWidth().heightIn(min = 60.dp).testTag("preview-${card.id}"),
-                        onClick = { open(card.id) }) {
+                    val emptyValue = card.id !in result.filledIds
+                    val emptyDescription = stringResource(R.string.sort_empty_value)
+                    RatingListCard(Modifier.fillMaxWidth().heightIn(min = 60.dp)
+                        .testTag("preview-${card.id}").then(if (emptyValue) Modifier.semantics { stateDescription = emptyDescription } else Modifier),
+                        onClick = { open(card.id) }, muted = emptyValue) {
                         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -331,7 +364,7 @@ fun CollectionScreen(snapshot: CollectionSnapshot, onBack: () -> Unit,
                                     }
                                 }
                                 if (secondaryValue.isNotBlank() && !fullSecondaryNote) {
-                                    Surface(color = colors.primary, contentColor = colors.onPrimary, shape = MaterialTheme.shapes.small) {
+                                    Surface(color = if (emptyValue) colors.standardButton else colors.primary, contentColor = if (emptyValue) colors.muted else colors.onPrimary, shape = MaterialTheme.shapes.small) {
                                         Text(secondaryValue, Modifier.widthIn(max = 110.dp).padding(horizontal = 10.dp, vertical = 6.dp),
                                             style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                     }
@@ -340,8 +373,8 @@ fun CollectionScreen(snapshot: CollectionSnapshot, onBack: () -> Unit,
                             // A Notepad used as both the secondary and sorting field must also
                             // show its complete value. Give it the full card width instead of a narrow badge.
                             if (fullSecondaryNote && secondaryValue.isNotBlank()) {
-                                Surface(modifier = Modifier.fillMaxWidth(), color = colors.primary,
-                                    contentColor = colors.onPrimary, shape = MaterialTheme.shapes.small) {
+                                Surface(modifier = Modifier.fillMaxWidth(), color = if (emptyValue) colors.standardButton else colors.primary,
+                                    contentColor = if (emptyValue) colors.muted else colors.onPrimary, shape = MaterialTheme.shapes.small) {
                                     FullNotepadPreview(secondaryValue, Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
                                         .testTag("secondaryNotePreview-${card.id}"))
                                 }
@@ -357,10 +390,20 @@ fun CollectionScreen(snapshot: CollectionSnapshot, onBack: () -> Unit,
             }, Modifier.weight(1f), enabled = !busy)
         }
     }
-    if (sortDialog) CollectionSortDialog(fields.filter { it.sortable }, snapshot.choiceOptions,
-        fields.filter { it.type == FieldType.TAGS.name }.associate { it.id to snapshot.tagVocabulary(it.id) },
-        sort.id, reverseMode, filter,
-        onClose = { sortDialog = false }, onSelect = { id, reverse, filter -> saveSort(id, reverse, filter) })
+    if (sortDialog) CollectionSortDialog(fields.filter { it.sortable }, target,
+        onClose = { sortDialog = false }, onSelect = { id ->
+            val type = snapshot.targetType(id)
+            saveSort(id, type.sortDescendingForMode(reverseMode), if (id == target) strategy else "DEFAULT")
+        })
+    if (strategyDialog) SortStrategyDialog(sortType, options, { strategyDialog = false }) {
+        saveSort(target, descending, SortOptions.token(sortType, it))
+    }
+    if (quickDialog) FieldSearchDialog(snapshot, quickField, criteria[quickField.id], { quickDialog = false }) {
+        applyCriterion(quickField.id, it); quickDialog = false
+    }
+    if (advancedDialog) AdvancedSearchDialog(snapshot, criteria, { advancedDialog = false }) {
+        changeSearch(it); advancedDialog = false
+    }
     if (renameDialog) RenameCollectionDialog(snapshot.collection.id, snapshot.collection.name, collections,
         onClose = { renameDialog = false }, onRename = onRename, onRenamed = { renameDialog = false; onRenamed() })
     if (removeDialog) AlertDialog(onDismissRequest = { removeDialog = false },
@@ -392,100 +435,21 @@ private fun FullNotepadPreview(value: String, modifier: Modifier = Modifier,
         maxLines = Int.MAX_VALUE, overflow = TextOverflow.Clip)
 }
 
-private data class SortMenuRow(val field: FieldEntity, val option: ChoiceOptionEntity? = null, val tagPicker: Boolean = false)
-
 @Composable
-private fun CollectionSortDialog(fields: List<FieldEntity>, options: List<ChoiceOptionEntity>,
-    vocabularies: Map<String, List<String>>, selectedId: String, reverseMode: Boolean,
-    selectedFilter: String?, onClose: () -> Unit, onSelect: (String, Boolean, String?) -> Unit) {
-    var pickerId by rememberSaveable { mutableStateOf<String?>(null) }
-    val picker = fields.firstOrNull { it.id == pickerId }
-    if (picker != null) {
-        TagFilterDialog(picker.name, vocabularies[picker.id].orEmpty(),
-            if (picker.id == selectedId) selectedFilter else null,
-            onClose = { pickerId = null }, onApply = { token ->
-                onSelect(picker.id, FieldType.TAGS.sortDescendingForMode(reverseMode), token)
-            })
-        return
-    }
-    val rows = remember(fields, options, vocabularies) {
-        fields.flatMap { field ->
-            listOf(SortMenuRow(field)) + options.filter { it.fieldId == field.id }.sortedBy { it.position }.map { SortMenuRow(field, it) } +
-                if (field.type == FieldType.TAGS.name && vocabularies[field.id].orEmpty().isNotEmpty()) listOf(SortMenuRow(field, tagPicker = true)) else emptyList()
-        }
-    }
-    AlertDialog(onDismissRequest = onClose,
-        title = { Text(stringResource(R.string.sort_title)) },
-        text = { Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+private fun CollectionSortDialog(fields: List<FieldEntity>, selectedId: String,
+    onClose: () -> Unit, onSelect: (String) -> Unit) {
+    AlertDialog(onDismissRequest = onClose, title = { Text(stringResource(R.string.sort_title)) },
+        text = {
             RatingListLazyColumn(Modifier.heightIn(max = 300.dp).selectableGroup().testTag("sortOptions")) {
-                items(rows, key = { row -> if (row.tagPicker) "tags-${row.field.id}" else row.option?.let { "option-${row.field.id}-${it.id}" } ?: "field-${row.field.id}" }) { row ->
-                    val field = row.field
-                    val option = row.option
-                    val label = if (row.tagPicker) stringResource(R.string.tag_filter_title) else option?.label ?: if (fields.count { it.nameKey == field.nameKey } > 1)
-                        stringResource(R.string.duplicate_field_item, field.position + 1, field.name,
-                            stringResource(FieldType.valueOf(field.type).labelResource())) else field.name
-                    val tag = if (row.tagPicker) "sortTagPicker-${field.id}" else option?.let { "sortChoiceId-${field.id}-${it.id}" } ?: "sortField-${field.id}"
-                    val selected = selectedId == field.id && (if (row.tagPicker) selectedFilter != null else selectedFilter == option?.id)
-                    SortChoice(label, selected, tag, indent = option != null || row.tagPicker) {
-                        if (row.tagPicker) pickerId = field.id
-                        else onSelect(field.id, FieldType.valueOf(field.type).sortDescendingForMode(reverseMode), option?.id)
-                    }
+                item(key = ADDED_SORT) {
+                    SearchRadio(stringResource(R.string.sort_added), selectedId == ADDED_SORT, "sortField-$ADDED_SORT") { onSelect(ADDED_SORT) }
+                    HorizontalDivider()
+                }
+                items(fields, key = { it.id }) { field ->
+                    SearchRadio(fieldSearchLabel(field, fields), selectedId == field.id, "sortField-${field.id}") { onSelect(field.id) }
                 }
             }
-        } }, confirmButton = {}, dismissButton = { RatingListDialogButton(onClick = onClose) { Text(stringResource(R.string.action_cancel)) } })
-}
-
-/** Match any or all exact labels; an empty selection means ordinary sorting. */
-@Composable
-private fun TagFilterDialog(fieldName: String, labels: List<String>, initial: String?,
-    onClose: () -> Unit, onApply: (String?) -> Unit) {
-    var token by rememberSaveable { mutableStateOf(initial) }
-    var requireAll by rememberSaveable { mutableStateOf(TagValues.filterRequiresAll(initial)) }
-    val selected = TagValues.filterKeys(token)
-    val colors = RatingListTokens.colors
-    AlertDialog(onDismissRequest = onClose, title = { Text(fieldName) },
-        text = { Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Row(Modifier.fillMaxWidth().selectableGroup(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                for (all in listOf(false, true)) {
-                    Row(Modifier.weight(1f).heightIn(min = 48.dp)
-                        .selectable(selected = requireAll == all, role = Role.RadioButton, onClick = { requireAll = all })
-                        .testTag(if (all) "tagFilterAll" else "tagFilterAny"), verticalAlignment = Alignment.CenterVertically) {
-                        RadioButton(selected = requireAll == all, onClick = null,
-                            colors = RadioButtonDefaults.colors(selectedColor = colors.dialogAction, unselectedColor = colors.muted))
-                        Text(stringResource(if (all) R.string.tag_filter_all_short else R.string.tag_filter_any_short), color = colors.text)
-                    }
-                }
-            }
-            Text(stringResource(if (requireAll) R.string.tag_filter_all_instructions else R.string.tag_filter_instructions),
-                style = MaterialTheme.typography.bodySmall)
-            RatingListLazyColumn(Modifier.weight(1f, fill = false).heightIn(max = 240.dp).testTag("tagFilterOptions")) {
-                items(labels, key = TagValues::key) { label ->
-                    val key = TagValues.key(label)
-                    val checked = key in selected
-                    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp)
-                        .toggleable(value = checked, role = Role.Checkbox, onValueChange = { value ->
-                            token = TagValues.filterToken(if (value) selected + key else selected - key, requireAll)
-                        }).testTag("tagFilterOption-$key"), verticalAlignment = Alignment.CenterVertically) {
-                        Checkbox(checked, onCheckedChange = null, colors = CheckboxDefaults.colors(checkedColor = colors.dialogAction))
-                        Text(label, Modifier.weight(1f).padding(horizontal = 8.dp), color = colors.text)
-                    }
-                }
-            }
-        } }, confirmButton = { RatingListDialogButton(onClick = { onApply(TagValues.filterToken(selected, requireAll)) }, modifier = Modifier.testTag("applyTagFilter")) {
-            Text(stringResource(R.string.action_confirm))
-        } }, dismissButton = { RatingListDialogButton(onClick = onClose) { Text(stringResource(R.string.action_cancel)) } })
-}
-
-@Composable
-private fun SortChoice(label: String, selected: Boolean, tag: String, indent: Boolean = false, onClick: () -> Unit) {
-    val colors = RatingListTokens.colors
-    Row(Modifier.fillMaxWidth().padding(start = if (indent) 20.dp else 0.dp).heightIn(min = 48.dp)
-        .selectable(selected = selected, role = Role.RadioButton, onClick = onClick).testTag(tag),
-        verticalAlignment = Alignment.CenterVertically) {
-        RadioButton(selected = selected, onClick = null,
-            colors = RadioButtonDefaults.colors(selectedColor = colors.dialogAction, unselectedColor = colors.muted))
-        Text(label, Modifier.weight(1f).padding(horizontal = 8.dp), color = colors.text)
-    }
+        }, confirmButton = {}, dismissButton = { RatingListDialogButton(onClose) { Text(stringResource(R.string.action_cancel)) } })
 }
 
 @Composable

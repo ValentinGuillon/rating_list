@@ -15,7 +15,7 @@ import java.nio.charset.CodingErrorAction
 /** UTF-8 JSON. Explicit fields and schema version; no serialization of SQLite internals. */
 object ProfileBackupCodec {
     const val FORMAT = "rating-list-profile"
-    const val VERSION = 14
+    const val VERSION = 15
     const val MAX_BYTES = 32 * 1024 * 1024
 
     fun encode(profile: ProfileBackup): ByteArray {
@@ -79,10 +79,10 @@ object ProfileBackupCodec {
         val c = s.collection
         return obj("id" to c.id, "name" to c.name, "archived" to c.archived,
             "creationOrder" to c.creationOrder, "sortFieldId" to c.sortFieldId, "descending" to c.descending,
-            "secondaryFieldId" to c.secondaryFieldId, "sortChoiceId" to c.sortChoiceId, "sortTagKeys" to c.sortTagKeys,
+            "secondaryFieldId" to c.secondaryFieldId, "sortChoiceId" to c.sortChoiceId, "sortTagKeys" to c.sortTagKeys, "sortStrategy" to c.sortStrategy, "searchCriteria" to c.searchCriteria,
             "fields" to arr(s.fields.map { f -> obj("id" to f.id, "name" to f.name, "type" to f.type, "position" to f.position,
                 "sortable" to f.sortable, "primary" to f.isPrimary, "archived" to f.archived) }),
-            "cards" to arr(s.cards.map { k -> obj("id" to k.id) }),
+            "cards" to arr(s.cards.map { k -> obj("id" to k.id, "creationOrder" to k.creationOrder) }),
             "choiceOptions" to arr(s.choiceOptions.map { o -> obj("id" to o.id, "fieldId" to o.fieldId, "label" to o.label, "position" to o.position) }),
             "values" to arr(s.values.map { v -> obj("cardId" to v.cardId, "fieldId" to v.fieldId, "text" to v.textValue,
                 "number" to v.numberValue, "firstYear" to v.firstYear, "latestYear" to v.latestYear,
@@ -92,13 +92,13 @@ object ProfileBackupCodec {
     private fun decodeCollection(j: JSONObject): CollectionSnapshot {
         val id = j.str("id"); val name = j.str("name")
         val c = CollectionEntity(id, name, Rules.nameKey(name), j.bool("archived"), j.nullStr("sortFieldId"),
-            j.bool("descending"), j.nullStr("secondaryFieldId"), j.long("creationOrder"), j.nullStr("sortChoiceId"), j.nullStr("sortTagKeys"))
+            j.bool("descending"), j.nullStr("secondaryFieldId"), j.long("creationOrder"), j.nullStr("sortChoiceId"), j.nullStr("sortTagKeys"), j.str("sortStrategy"), j.nullStr("searchCriteria"))
         val fields = j.objects("fields").map { f ->
             val n = f.str("name")
             FieldEntity(f.str("id"), id, n, Rules.nameKey(n), f.str("type"), f.int("position"), f.bool("sortable"), f.bool("primary"), f.bool("archived"))
         }
         val cardRows = j.objects("cards")
-        val cards = cardRows.map { k -> CardEntity(k.str("id"), id) }
+        val cards = cardRows.map { k -> CardEntity(k.str("id"), id, k.nullLong("creationOrder")) }
         val options = j.objects("choiceOptions").map { o -> val n = o.str("label"); ChoiceOptionEntity(o.str("id"), o.str("fieldId"), n, Rules.nameKey(n), o.int("position")) }
         val values = j.objects("values").map { v -> FieldValueEntity(v.str("cardId"), v.str("fieldId"), id,
             v.nullStr("text"), v.nullStr("number"), v.nullInt("firstYear"), v.nullInt("latestYear"), v.nullStr("choiceOptionId")) }
@@ -118,6 +118,7 @@ object ProfileBackupCodec {
         is Int -> value.toLong(); is Long -> value; else -> error("Expected integer")
     }
     private fun JSONObject.long(key: String): Long = integer(get(key))
+    private fun JSONObject.nullLong(key: String): Long? = optional(key)?.let(::integer)
     private fun checkedInt(value: Long) = value.also { require(it in Int.MIN_VALUE.toLong()..Int.MAX_VALUE.toLong()) }.toInt()
     private fun JSONObject.int(key: String): Int = checkedInt(long(key))
     private fun JSONObject.nullInt(key: String): Int? = optional(key)?.let { checkedInt(integer(it)) }

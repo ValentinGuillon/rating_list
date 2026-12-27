@@ -17,18 +17,35 @@ object MultipleEntryDraft {
     fun hasContent(type: FieldType, raw: String): Boolean =
         if (supports(type)) filledRows(type, raw).isNotEmpty() else raw.isNotBlank()
 
-    fun insertBelow(rows: List<String>, index: Int): List<String> {
-        require(index in rows.indices && rows[index].isNotBlank())
-        return rows.toMutableList().apply { add(index + 1, "") }
+    /** Empty raw text represents either no rows or one explicitly opened blank
+     * number input. That distinction belongs only to the editor draft. */
+    fun numberEditorRows(raw: String, hasSingleEmptyRow: Boolean): List<String> =
+        if (raw.isEmpty() && !hasSingleEmptyRow) emptyList() else rows(FieldType.NUMBER, raw)
+
+    fun appendBlank(rows: List<String>): List<String> {
+        require(rows.none { it.isBlank() })
+        return rows + ""
     }
     fun remove(rows: List<String>, index: Int): List<String> {
         require(index in rows.indices)
-        return rows.filterIndexed { i, _ -> i != index }.ifEmpty { listOf("") }
+        return rows.filterIndexed { i, _ -> i != index }
     }
     fun move(rows: List<String>, index: Int, delta: Int): List<String> {
         require(index in rows.indices && delta in listOf(-1, 1) && index + delta in rows.indices)
         return rows.toMutableList().apply { add(index + delta, removeAt(index)) }
     }
+    /** Commit a staged Date/Period/Duration selection without storing placeholders.
+     * The index at the end appends; null clears an existing row or adds nothing. */
+    fun commitSelection(rows: List<String>, index: Int, value: String?): List<String> {
+        require(index in 0..rows.size && rows.none { it.isBlank() })
+        require(value == null || value.isNotBlank())
+        return when {
+            index == rows.size -> if (value == null) rows else rows + value
+            value == null -> rows.filterIndexed { i, _ -> i != index }
+            else -> replace(rows, index, value)
+        }
+    }
+
     fun replace(rows: List<String>, index: Int, value: String): List<String> {
         require(index in rows.indices)
         return rows.mapIndexed { i, previous -> if (i == index) value else previous }

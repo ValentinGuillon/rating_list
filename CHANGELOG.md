@@ -1,6 +1,22 @@
 # Changelog
 
+## Field-system redesign 11 — Advanced sorting, filtering and searching
+
+- Add persistent per-collection card creation order and Added sort; retain compact controls with type-specific Options.
+- R9: give quick Text/Notepad search its own fixed square X button on the right, disabled when the input is empty. Preserve other field criteria and the existing search focus behavior.
+- R8: complete the compact multi-entry layout for Number(s), with direct button-height inline inputs, Up/Down and confirmed removal in each row, one trailing Add, and no placeholder on an empty field. Add appends and focuses an input; blank drafts are omitted on save. Preserve exact fraction/decimal validation and duplicate-primary feedback. No storage or profile changes.
+- R7: extend Tags-style staged append rows to Duration(s). Keep Number(s) unchanged. Share the compact input layout with search for all six duration components, including numeric IME Next/Done and invalid-input feedback; preserve explicit zeros and fixed Normalize. No storage or profile changes.
+- R6: Date(s) and Period(s) card editing uses Tags-style compact rows with value, Up, Down and ×, plus a single trailing Add. Stage appends without placeholders; cancellation and empty new selections leave the list unchanged. Preserve repeated entries, positional moves/removal, automatic component progression, and the Number/Duration layouts. No storage or profile changes.
+- R4: use compact, button-height search inputs without floating-label insets; show only the field name for inactive structured rows in Advanced search. Apply and close single-group sorting Options immediately; keep Period Options staged. Date bounds and Period intervals used for searching return to their overview after every component selection; card-editor progression remains unchanged.
+- R3: use the same square Search button for the magnifier and active-field count; place a square Advanced search icon directly beneath it, alongside quick search. Align advanced text and structured search rows with separate vector clear buttons. Put Present above Now in the fixed Period(s) shortcut area.
+- R2: allow explicit unknown creation order for historical imports, preserving it through editing and backup restore. Unknown-order cards remain interactive but muted, last in both Added directions and ineligible for Random in Added. Clarify the quick-search conditional with explicit braces to resolve the reported Android lint indentation error. The unreleased schema 12 and profile 15 now include nullable card order; regenerate the official schema export on the device build.
+- Add field-scoped typed search shared between quick and staged Advanced search, multi-option Choice OR and Tags Any/All, inclusive bounds and five period relationships. Count active fields in the fixed search button. Preserve criteria on target changes except sole Primary; reset clears all.
+- Mute empty sort values without disabling card interaction; exclude them from Random. Preserve Primary ties and Default/Reverse mode.
+- Advance to schema 12 and profile 15; explicit debug reset required. Expand fixture with Advanced search lab and reproducible search exercises. Android validation pending.
+
 ## Field-system redesign 10 — Duration(s)
+
+- Approved and merged in PR #11 (`10cf3ae`).
 
 - Add the eighth selectable type with six independent nonnegative arbitrary-precision units, ordered repeated entries and explicit-zero preservation. Use the existing typed text payload and share entry controls, localized plural resources, Primary/Secondary behavior and backup validation.
 - R5: replace the horizontal overflow markers with small outward-pointing triangles so they cannot be confused with field separators. Preserve fading edges, theme contrast and layout; verify triangle orientation across blank gaps.

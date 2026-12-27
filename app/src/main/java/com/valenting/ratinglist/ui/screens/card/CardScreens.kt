@@ -176,6 +176,10 @@ fun CardEditorScreen(snapshot: CollectionSnapshot, cardId: String?, onBack: () -
     val primary = fields.single { it.isPrimary }
     val initial = remember(snapshot, cardId) { snapshot.cardDraft(cardId) }
     var draft by rememberSaveable(stateSaver = CardDraftSaver) { mutableStateOf(initial) }
+    // Raw "" is shared by an absent Number field and a newly opened blank row.
+    // Track the latter as UI-only state; neither is persisted as a field value.
+    var singleEmptyNumberRows by rememberSaveable(stateSaver = CheckedFieldsSaver) { mutableStateOf<List<String>>(emptyList()) }
+    var pendingNumberFocus by remember { mutableStateOf<String?>(null) }
     var focusedId by remember { mutableStateOf<String?>(null) }
     var focusedInputKey by remember { mutableStateOf<String?>(null) }
     var checkedFields by rememberSaveable(stateSaver = CheckedFieldsSaver) { mutableStateOf<List<String>>(emptyList()) }
@@ -228,6 +232,14 @@ fun CardEditorScreen(snapshot: CollectionSnapshot, cardId: String?, onBack: () -
     }
     fun dismissInput() { focus.clearFocus(); keyboard?.hide() }
     fun change(id: String, value: String) { draft = draft + (id to value) }
+    fun numberRows(id: String): List<String> = MultipleEntryDraft.numberEditorRows(
+        draft[id].orEmpty(), id in singleEmptyNumberRows)
+    fun changeNumberRows(id: String, rows: List<String>) {
+        singleEmptyNumberRows = (singleEmptyNumberRows - id).let {
+            if (rows.singleOrNull() == "") it + id else it
+        }
+        change(id, MultipleEntryDraft.join(FieldType.NUMBER, rows))
+    }
     fun exit() { leaving = true; dismissInput(); onBack() }
     fun cancel() {
         if (busy || leaving) return
@@ -347,50 +359,54 @@ fun CardEditorScreen(snapshot: CollectionSnapshot, cardId: String?, onBack: () -
                             }
                             RatingListButton(stringResource(R.string.action_add_year), { select(field.id, "add") }, Modifier.fillMaxWidth(), enabled = !busy)
                         }
-                        FieldType.NUMBER, FieldType.DATE, FieldType.DATES, FieldType.PERIOD, FieldType.PERIODS, FieldType.DURATION -> {
-                            val rows = MultipleEntryDraft.rows(type, raw)
-                            MultipleEntryEditor(field.id, rows, type, enabled = !busy && !leaving,
+                        FieldType.DATE, FieldType.DATES, FieldType.PERIOD, FieldType.PERIODS, FieldType.DURATION -> {
+                            val rows = MultipleEntryDraft.filledRows(type, raw)
+                            val mode = when (type) {
+                                FieldType.DATE, FieldType.DATES -> "dateEntry"
+                                FieldType.PERIOD, FieldType.PERIODS -> "periodEntry"
+                                else -> "durationEntry"
+                            }
+                            MultipleEntryListEditor(field.id, rows, type, enabled = !busy && !leaving,
                                 onStructureChange = { next -> dismissInput(); change(field.id, MultipleEntryDraft.join(type, next)) },
-                                onAdd = { index ->
-                                    change(field.id, MultipleEntryDraft.join(type, MultipleEntryDraft.insertBelow(rows, index)))
-                                    when (type) {
-                                        FieldType.DATE, FieldType.DATES -> select(field.id, "dateEntry:${index + 1}")
-                                        FieldType.PERIOD, FieldType.PERIODS -> select(field.id, "periodEntry:${index + 1}")
-                                        FieldType.DURATION -> select(field.id, "durationEntry:${index + 1}")
-                                        else -> dismissInput()
-                                    }
-                                },
+                                onAdd = { select(field.id, "$mode:${rows.size}") },
                                 onRemove = { select(field.id, "entryRemove:$it") }) { index, entry, modifier ->
-                                if (type == FieldType.NUMBER) {
-                                    OutlinedTextField(entry, { next ->
-                                        if ('\n' !in next && '\r' !in next)
-                                            change(field.id, MultipleEntryDraft.join(type, MultipleEntryDraft.replace(rows, index, next)))
-                                    }, modifier.then(if (field.isPrimary && index == 0) Modifier.focusRequester(primaryRequester) else Modifier)
-                                        .onFocusChanged { state -> onInputFocus(field.id, "${field.id}:$index", state.isFocused) }.textInputRegion(regions, "${field.id}:$index")
-                                        .testTag(if (index == 0) "cardInput-${field.id}" else "cardInput-${field.id}-$index"),
-                                        enabled = !busy && !leaving, singleLine = true,
-                                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text, autoCorrectEnabled = false),
-                                        placeholder = { Text(stringResource(R.string.entry_number), color = colors.muted) },
-                                        isError = fieldError && !CardValueDraft.valid(type, entry), shape = MaterialTheme.shapes.medium,
-                                        colors = OutlinedTextFieldDefaults.colors(focusedContainerColor = colors.input,
-                                            unfocusedContainerColor = colors.input, errorContainerColor = colors.input,
-                                            focusedBorderColor = if (showFeedback && field.isPrimary && newDuplicate) colors.duplicateWarning else colors.border,
-                                            unfocusedBorderColor = if (showFeedback && field.isPrimary && newDuplicate) colors.duplicateWarning else colors.border,
-                                            errorBorderColor = colors.duplicate, cursorColor = colors.text, errorCursorColor = colors.duplicate))
-                                    if (field.isPrimary && cardId == null && index == 0) LaunchedEffect(Unit) {
-                                        if (!requested) { withFrameNanos { }; primaryRequester.requestFocus(); requested = true }
-                                    }
-                                } else {
-                                    val display = cardValueDisplay(field, entry, choices[field.id].orEmpty())
-                                        .ifBlank { stringResource(R.string.action_select_value) }
-                                    val mode = when (type) {
-                                        FieldType.DATE, FieldType.DATES -> "dateEntry"
-                                        FieldType.DURATION -> "durationEntry"
-                                        else -> "periodEntry"
-                                    }
-                                    RatingListButton(display, { select(field.id, "$mode:$index") },
-                                        modifier.testTag("entrySelect-${field.id}-$index"), enabled = !busy && !leaving,
-                                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp))
+                                val display = cardValueDisplay(field, entry, choices[field.id].orEmpty())
+                                RatingListButton(display, { select(field.id, "$mode:$index") },
+                                    modifier.testTag("entrySelect-${field.id}-$index"), enabled = !busy && !leaving,
+                                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp))
+                            }
+                        }
+                        FieldType.NUMBER -> {
+                            val rows = numberRows(field.id)
+                            val enabled = !busy && !leaving
+                            MultipleEntryListEditor(field.id, rows, type, enabled = enabled,
+                                onStructureChange = { next -> dismissInput(); changeNumberRows(field.id, next) },
+                                onAdd = {
+                                    val next = MultipleEntryDraft.appendBlank(rows)
+                                    changeNumberRows(field.id, next)
+                                    pendingNumberFocus = "${field.id}:${next.lastIndex}"
+                                },
+                                onRemove = { select(field.id, "entryRemove:$it") },
+                                addEnabled = enabled && rows.none { it.isBlank() },
+                                addModifier = Modifier.focusPreservingRegion(regions, "numberAdd-${field.id}")) { index, entry, modifier ->
+                                val inputKey = "${field.id}:$index"
+                                val requester = remember { FocusRequester() }
+                                val entryError = fieldError && !CardValueDraft.valid(type, entry)
+                                CompactTextInput(entry, { next ->
+                                    if ('\n' !in next && '\r' !in next)
+                                        changeNumberRows(field.id, MultipleEntryDraft.replace(rows, index, next))
+                                }, modifier.focusRequester(requester)
+                                    .onFocusChanged { state -> onInputFocus(field.id, inputKey, state.isFocused) }
+                                    .textInputRegion(regions, inputKey)
+                                    .testTag(if (index == 0) "cardInput-${field.id}" else "cardInput-${field.id}-$index"),
+                                    enabled = enabled, hint = stringResource(R.string.entry_number),
+                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text, autoCorrectEnabled = false),
+                                    errorMessage = if (entryError) stringResource(R.string.number_invalid) else null,
+                                    duplicateWarning = showFeedback && field.isPrimary && newDuplicate)
+                                if (pendingNumberFocus == inputKey) LaunchedEffect(inputKey) {
+                                    withFrameNanos { }
+                                    requester.requestFocus()
+                                    pendingNumberFocus = null
                                 }
                             }
                         }
@@ -431,50 +447,53 @@ fun CardEditorScreen(snapshot: CollectionSnapshot, cardId: String?, onBack: () -
         val type = FieldType.valueOf(selecting.type)
         val close = { selectorId = null; pendingMonthYear = null; pendingEntryIndex = null }
         if (selectorMode.startsWith("entryRemove:") && MultipleEntryDraft.supports(type)) {
-            val rows = MultipleEntryDraft.rows(type, raw)
+            val rows = if (type == FieldType.NUMBER) numberRows(selecting.id) else MultipleEntryDraft.filledRows(type, raw)
             val index = selectorMode.substringAfter(':').toIntOrNull()?.takeIf { it in rows.indices }
             if (index != null) AlertDialog(onDismissRequest = close,
                 title = { Text(stringResource(R.string.entry_remove)) },
                 text = { Text(stringResource(R.string.entry_remove_message, index + 1, selecting.name)) },
                 confirmButton = { RatingListDialogButton(onClick = {
-                    change(selecting.id, MultipleEntryDraft.join(type, MultipleEntryDraft.remove(rows, index))); close()
+                    val next = MultipleEntryDraft.remove(rows, index)
+                    if (type == FieldType.NUMBER) changeNumberRows(selecting.id, next)
+                    else change(selecting.id, MultipleEntryDraft.join(type, next))
+                    close()
                 }, modifier = Modifier.testTag("confirmRemoveEntry")) { Text(stringResource(R.string.entry_remove), color = colors.duplicate) } },
                 dismissButton = { RatingListDialogButton(onClick = close, modifier = Modifier.testTag("cancelRemoveEntry")) { Text(stringResource(R.string.action_cancel)) } })
         } else when (type) {
             FieldType.DATE, FieldType.DATES -> {
-                val rows = MultipleEntryDraft.rows(type, raw)
-                val index = pendingEntryIndex?.takeIf { it in rows.indices }
+                val rows = MultipleEntryDraft.filledRows(type, raw)
+                val index = pendingEntryIndex?.takeIf { it in 0..rows.size }
                 if (index != null) {
-                    val existing = rows[index].takeIf { it.isNotBlank() }?.let(PartialDate::decode)
+                    val existing = rows.getOrNull(index)?.let(PartialDate::decode)
                     DateEntryDialog(selecting.name, existing, selecting.id, index, onClose = close, onConfirm = { next ->
                         change(selecting.id, MultipleEntryDraft.join(type,
-                            MultipleEntryDraft.replace(rows, index, next?.encode().orEmpty())))
+                            MultipleEntryDraft.commitSelection(rows, index, next?.encode())))
                         if (selecting.id !in checkedFields) checkedFields = checkedFields + selecting.id
                         close()
                     })
                 }
             }
             FieldType.PERIOD, FieldType.PERIODS -> {
-                val rows = MultipleEntryDraft.rows(type, raw)
-                val index = pendingEntryIndex?.takeIf { it in rows.indices }
+                val rows = MultipleEntryDraft.filledRows(type, raw)
+                val index = pendingEntryIndex?.takeIf { it in 0..rows.size }
                 if (index != null) {
-                    val existing = rows[index].takeIf { it.isNotBlank() }?.let(PartialPeriod::decode)
+                    val existing = rows.getOrNull(index)?.let(PartialPeriod::decode)
                     PeriodEntryDialog(selecting.name, existing, selecting.id, index, onClose = close, onConfirm = { next ->
                         change(selecting.id, MultipleEntryDraft.join(type,
-                            MultipleEntryDraft.replace(rows, index, next?.encode().orEmpty())))
+                            MultipleEntryDraft.commitSelection(rows, index, next?.encode())))
                         if (selecting.id !in checkedFields) checkedFields = checkedFields + selecting.id
                         close()
                     })
                 }
             }
             FieldType.DURATION -> {
-                val rows = MultipleEntryDraft.rows(type, raw)
-                val index = pendingEntryIndex?.takeIf { it in rows.indices }
+                val rows = MultipleEntryDraft.filledRows(type, raw)
+                val index = pendingEntryIndex?.takeIf { it in 0..rows.size }
                 if (index != null) {
-                    val existing = rows[index].takeIf { it.isNotBlank() }?.let(StandaloneDuration::decode)
+                    val existing = rows.getOrNull(index)?.let(StandaloneDuration::decode)
                     DurationEntryDialog(selecting.name, existing, selecting.id, index, onClose = close, onConfirm = { next ->
                         change(selecting.id, MultipleEntryDraft.join(type,
-                            MultipleEntryDraft.replace(rows, index, next?.encode().orEmpty())))
+                            MultipleEntryDraft.commitSelection(rows, index, next?.encode())))
                         if (selecting.id !in checkedFields) checkedFields = checkedFields + selecting.id
                         close()
                     })

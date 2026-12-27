@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
@@ -38,6 +39,13 @@ import com.valenting.ratinglist.ui.screens.home.HomeScreen
 import com.valenting.ratinglist.ui.screens.template.TemplateCreationScreen
 import com.valenting.ratinglist.ui.theme.RatingListTokens
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
+import kotlin.time.Duration.Companion.milliseconds
+import kotlinx.coroutines.launch
+import androidx.activity.compose.BackHandler
+import com.valenting.ratinglist.ui.components.RatingListDialogButton
+import com.valenting.ratinglist.data.local.savedSearch
+import com.valenting.ratinglist.domain.SearchCodec
 
 private object Routes {
     const val HOME = "home"
@@ -174,8 +182,12 @@ private fun CollectionDestination(repository: CollectionRepository, id: String, 
     onAddCard: () -> Unit, onOpenCard: (String) -> Unit) {
     // Owned by the collection destination, even while the snapshot is loading.
     // NavHost restores both values when returning from card/template destinations.
-    var query by rememberSaveable(id) { mutableStateOf("") }
+    var searchToken by rememberSaveable(id) { mutableStateOf<String?>(null) }
     var searchExpanded by rememberSaveable(id) { mutableStateOf(false) }
+    var searchSaveError by remember { mutableStateOf(false) }
+    var searchRetry by remember { mutableIntStateOf(0) }
+    var leaving by remember { mutableStateOf(false) }
+    val saveScope = rememberCoroutineScope()
     val listState = rememberLazyListState()
     val state by produceState<Result<CollectionSnapshot?>?>(null, repository, id, refreshVersion) {
         value = try { Result.success(repository.snapshot(id)) }
@@ -185,15 +197,47 @@ private fun CollectionDestination(repository: CollectionRepository, id: String, 
     val result = state
     val snapshot = result?.getOrNull()
     if (snapshot != null && !snapshot.collection.archived) {
-        CollectionScreen(snapshot, onBack,
+        // Navigation-owned draft keeps the visible results immediate. Coalesce
+        // keystrokes into one transactional preference update; structured searches
+        // share the same state and remain saved on reopening the collection.
+        val storedToken = SearchCodec.encode(snapshot.savedSearch())
+        LaunchedEffect(id, searchToken, storedToken, searchRetry) {
+            val pending = searchToken ?: return@LaunchedEffect
+            if (pending == storedToken) { searchToken = null; return@LaunchedEffect }
+            delay(180.milliseconds)
+            try {
+                repository.updateSearch(id, pending)
+                onChanged()
+            } catch (e: CancellationException) { throw e }
+            catch (_: Exception) { searchSaveError = true }
+        }
+        fun leave() {
+            if (leaving) return
+            val pending = searchToken
+            if (pending == null || pending == storedToken) { onBack(); return }
+            leaving = true
+            saveScope.launch {
+                try { repository.updateSearch(id, pending); onBack() }
+                catch (e: CancellationException) { throw e }
+                catch (_: Exception) { searchSaveError = true }
+                finally { leaving = false }
+            }
+        }
+        BackHandler { leave() }
+        CollectionScreen(snapshot, ::leave,
             onArchive = { repository.setCollectionArchived(id, true) },
             onDelete = { repository.deleteCollection(id) }, onRemoved = onBack,
             collections = collections, onEdit = onEdit,
             onRename = { repository.renameCollection(id, it) }, onRenamed = onChanged,
             onAddCard = onAddCard, onOpenCard = onOpenCard,
-            query = query, onQueryChange = { query = it }, listState = listState,
+            searchToken = searchToken, onSearchChange = { searchToken = it }, listState = listState,
             searchExpanded = searchExpanded, onSearchExpandedChange = { searchExpanded = it },
-            onSort = { fieldId, reverse, status -> repository.updateSorting(id, fieldId, reverse, status) }, onSorted = onChanged)
+            onSort = { fieldId, reverse, strategy, criteria -> repository.updateAdvancedSorting(id, fieldId, reverse, strategy, criteria) }, onSorted = onChanged)
+        if (searchSaveError) AlertDialog(onDismissRequest = { searchSaveError = false },
+            title = { Text(stringResource(R.string.save_error_title)) },
+            text = { Text(stringResource(R.string.save_error_message)) },
+            confirmButton = { RatingListDialogButton({ searchSaveError = false; searchRetry++ }) { Text(stringResource(R.string.action_confirm)) } },
+            dismissButton = { RatingListDialogButton({ searchSaveError = false }) { Text(stringResource(R.string.action_cancel)) } })
     } else {
         Column(Modifier.fillMaxSize()) {
             ScreenTopBar(onBack = onBack)
