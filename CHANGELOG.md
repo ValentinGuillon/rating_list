@@ -1,6 +1,18 @@
 # Changelog
 
+## Field-system redesign 13 — Adaptive card previews
+
+- Redesign 12 (field-type conversions) was cancelled before implementation; retain the existing type lock and manual field replacement workflow.
+- Show complete Primary and Secondary values for every field type, using natural wrapping without ellipsis. Keep a short highlighted Secondary beside the Primary and move longer or multiline values to a full-width badge below the main text. Measure actual typography and available width.
+- R2: supersede the representative-only preview from R1. Show all saved entries on separate lines for Primary, Secondary and additional sorting fields, preserving order, repetitions, number representation, date precision, Tags spelling and Duration units. Every Period includes both endpoints and its calculated duration/range in parentheses, including unavailable durations. The browser shares one clock between sorting and previews. Restore the original Redesign 11 sorting implementation; sorting does not change preview contents. Never duplicate a Primary or Secondary value.
+- R3: keep longer/multiline Secondary values below the main text, but let the badge wrap its content, aligned to the right with centered text and bounded by the available card width. Preserve the inline layout for short single-line values.
+- R4: left-align text inside every Secondary badge, retaining the R3 content width, right alignment and inline placement rules.
+- Preserve sorting/search, Added, Random, muted interaction, card details, all stored values and the existing synthetic profile. Schema 12 and profile 15 are unchanged. Add complete-value and preview-layout regressions; remove the R1-only representative-projection tests for the superseded API. Android validation pending.
+- Redesign 14 is reserved for separately agreed refinements and possible new features.
+
 ## Field-system redesign 11 — Advanced sorting, filtering and searching
+
+- Approved and merged in PR #12 (`15e2055`); official schema 12 export committed.
 
 - Add persistent per-collection card creation order and Added sort; retain compact controls with type-specific Options.
 - R9: give quick Text/Notepad search its own fixed square X button on the right, disabled when the input is empty. Preserve other field criteria and the existing search focus behavior.
@@ -12,7 +24,7 @@
 - R2: allow explicit unknown creation order for historical imports, preserving it through editing and backup restore. Unknown-order cards remain interactive but muted, last in both Added directions and ineligible for Random in Added. Clarify the quick-search conditional with explicit braces to resolve the reported Android lint indentation error. The unreleased schema 12 and profile 15 now include nullable card order; regenerate the official schema export on the device build.
 - Add field-scoped typed search shared between quick and staged Advanced search, multi-option Choice OR and Tags Any/All, inclusive bounds and five period relationships. Count active fields in the fixed search button. Preserve criteria on target changes except sole Primary; reset clears all.
 - Mute empty sort values without disabling card interaction; exclude them from Random. Preserve Primary ties and Default/Reverse mode.
-- Advance to schema 12 and profile 15; explicit debug reset required. Expand fixture with Advanced search lab and reproducible search exercises. Android validation pending.
+- Advance to schema 12 and profile 15; explicit debug reset required. Expand fixture with Advanced search lab and reproducible search exercises. Android validation successful at R9; R10 warning cleanup merged with user approval.
 
 ## Field-system redesign 10 — Duration(s)
 
