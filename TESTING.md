@@ -9,6 +9,16 @@ The synthetic profile is maintained alongside development: `app/src/androidTest/
 3. Select the JSON. The app should report 12 collections, including 1 archived collection, and 115 cards. Import replaces all collections and cards in the current debug profile; export anything you want to retain first. Uncheck preference restoration to keep your language/theme/time format.
 4. Confirm replacement. Reimport the same JSON whenever you want to return to the original test data.
 
+## Redesign 13 — preview exercises
+
+Use the existing profile; no new fixture or database reset is needed. The 115-card fixture and generator are unchanged.
+
+- Open **Advanced search lab**: Rating remains a short highlighted badge beside Title. Sort by Score and find Long Voyage: all entries remain visible on separate lines in saved order (`12`, `3`, `25`). Change First/Last/Lowest/Highest and Reverse: card order changes, but displayed values never change. Runtime shows 1 hour, 20 minutes and 3 hours on separate lines; Genre shows Drama and Adventure in saved order for both Alphabetical and First.
+- Sort by Release: Summer Rehearsal shows December 25, 2010 and 2012 on separate lines for Earliest and Latest. Added shows no additional sort lines. Missing Runtime is muted only when its sort value is absent; the card remains clickable.
+- Open the first **Test lab** (Text Primary, Notes Secondary). Long text and wrapping shows the whole multiline note in a content-width, right-aligned badge even before sorting by Notes; check that shorter multiline content leaves space to its left, while long lines can use the available width; Alpha's short note may fit inline depending on font/width. Sort by Review if enabled, and check its long lines remain complete. Select Run: Period component lab shows every period with its endpoints and its duration in parentheses, including 28 to 29 days, 3 hours and its dynamic Present duration. Change Start/End/Duration axis, representative strategy and direction: all entries remain in the same saved order. Switch language/time format and check localized labels.
+- Open **Number(s) Test lab**, **Date primary**, **Period primary**, **Tags primary**, and **Duration primary**. Every saved entry has its own line, including repeated occurrences, original fractions and explicit duration zeros. Primary and Secondary Periods include their durations too. A multi-entry Secondary uses a content-width badge at the bottom right, with left-aligned text; it may expand to the available width if needed, but must never duplicate as an extra sorting field.
+- Check normal and larger font/display scale, both themes, absence of ellipses, complete line wrapping, ability to scroll tall previews, and ordinary card opening. Open Card View and verify all values remain unchanged. The existing advanced-search guide still applies.
+
 ## Inventory
 
 | Collection (home creation order) | Primary type | Cards | Purpose |

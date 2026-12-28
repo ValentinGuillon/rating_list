@@ -1,6 +1,6 @@
 # Database — version 12
 
-Room 2.8.5 with KSP 2.3.16. SQLite file: `rating_list.db`. Schema export is configured in `app/schemas/`; the official schema 11 JSON is committed. Generate the new schema 12 JSON with the Android build; its physical changes require an explicit debug reset. Do not manually edit schema exports. The application is still in development: there are no registered migrations or destructive fallback. Reset the debug database explicitly when the current schema changes. The release application must not be cleared by a development command.
+Room 2.8.5 with KSP 2.3.16. SQLite file: `rating_list.db`. Schema export is configured in `app/schemas/`; the official schema 12 JSON is committed from the actual Android build. Updating from schema 11 requires an explicit debug reset; Redesign 13 retains schema 12 and requires no reset from Redesign 11. Do not manually edit schema exports. The application is still in development: there are no registered migrations or destructive fallback. Reset the debug database explicitly when the current schema changes. The release application must not be cleared by a development command.
 
 ## Current tables
 

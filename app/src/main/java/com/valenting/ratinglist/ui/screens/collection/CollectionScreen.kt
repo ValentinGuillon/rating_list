@@ -20,12 +20,10 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.stateDescription
-import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.platform.LocalDensity
@@ -42,7 +40,6 @@ import com.valenting.ratinglist.domain.FieldType
 import com.valenting.ratinglist.domain.isReverseSortMode
 import com.valenting.ratinglist.domain.sortDescendingForMode
 import com.valenting.ratinglist.domain.sortOrderIsDescending
-import com.valenting.ratinglist.ui.screens.card.cardValueDisplay
 import com.valenting.ratinglist.ui.components.*
 import com.valenting.ratinglist.ui.theme.RatingListTokens
 import kotlinx.coroutines.CancellationException
@@ -100,8 +97,9 @@ fun CollectionScreen(snapshot: CollectionSnapshot, onBack: () -> Unit,
     val quickText = quickType == FieldType.TEXT || quickType == FieldType.LONG_TEXT
     val query = (criteria[quickField.id] as? SearchCriterion.Text)?.text.orEmpty()
     // Capture one clock per sort/filter pass, not once per comparator call.
-    val result = remember(snapshot, target, descending, options, criteria) {
-        snapshot.advancedBrowse(target, descending, options, criteria, LocalDateTime.now())
+    val browseClock = remember(snapshot, target, descending, options, criteria) { LocalDateTime.now() }
+    val result = remember(snapshot, target, descending, options, criteria, browseClock) {
+        snapshot.advancedBrowse(target, descending, options, criteria, browseClock)
     }
     val visibleCards = result.cards
     val randomCards = result.randomCandidates
@@ -110,8 +108,6 @@ fun CollectionScreen(snapshot: CollectionSnapshot, onBack: () -> Unit,
     val resetAvailable = target != primary.id || reverseMode || strategy != "DEFAULT" || hasFilter
     val secondary = fields.firstOrNull { it.id == snapshot.collection.secondaryFieldId && !it.isPrimary }
     val sorting = sort.takeUnless { added || it.isPrimary || it.id == secondary?.id }
-    val fullNoteSort = !added && sortType == FieldType.LONG_TEXT
-    val fullSecondaryNote = fullNoteSort && sort.id == secondary?.id
     val storedValues = remember(snapshot) { snapshot.values.associateBy { it.cardId to it.fieldId } }
     val focus = LocalFocusManager.current
     val keyboard = LocalSoftwareKeyboardController.current
@@ -338,48 +334,19 @@ fun CollectionScreen(snapshot: CollectionSnapshot, onBack: () -> Unit,
                 contentPadding = PaddingValues(22.dp, 14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 items(visibleCards, key = { it.id }) { card ->
                     val primaryRaw = storedValues[card.id to primary.id]?.rawValue(FieldType.valueOf(primary.type)).orEmpty()
-                    val primaryValue = cardValueDisplay(primary, primaryRaw, snapshot.choiceOptions).ifBlank { "-" }
+                    val primaryValue = previewValue(primary, primaryRaw, snapshot.choiceOptions, browseClock).ifBlank { "-" }
                     val secondaryRaw = if (secondary != null) storedValues[card.id to secondary.id]?.rawValue(FieldType.valueOf(secondary.type)).orEmpty() else ""
                     val sortRaw = if (sorting != null) storedValues[card.id to sorting.id]?.rawValue(FieldType.valueOf(sorting.type)).orEmpty() else ""
-                    val secondaryValue = if (secondary != null) cardValueDisplay(secondary, secondaryRaw, snapshot.choiceOptions) else ""
-                    val sortValue = if (sorting != null) cardValueDisplay(sorting, sortRaw, snapshot.choiceOptions) else ""
+                    val secondaryValue = if (secondary != null) previewValue(secondary, secondaryRaw, snapshot.choiceOptions, browseClock) else ""
+                    val sortValue = if (sorting != null)
+                        previewValue(sorting, sortRaw, snapshot.choiceOptions, browseClock) else ""
                     val emptyValue = card.id !in result.filledIds
                     val emptyDescription = stringResource(R.string.sort_empty_value)
                     RatingListCard(Modifier.fillMaxWidth().heightIn(min = 60.dp)
                         .testTag("preview-${card.id}").then(if (emptyValue) Modifier.semantics { stateDescription = emptyDescription } else Modifier),
                         onClick = { open(card.id) }, muted = emptyValue) {
-                        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                Column(Modifier.weight(1f)) {
-                                    if (primary.type == FieldType.LONG_TEXT.name) FullNotepadPreview(primaryValue, Modifier.testTag("primaryPreview-${card.id}"), MaterialTheme.typography.titleMedium)
-                                    else Text(primaryValue, modifier = Modifier.testTag("primaryPreview-${card.id}"),
-                                        style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                                    if (sorting != null && sortValue.isNotBlank()) {
-                                        val previewModifier = Modifier.testTag("sortPreview-${card.id}")
-                                        if (fullNoteSort) FullNotepadPreview(sortValue, previewModifier)
-                                        else Text(sortValue, modifier = previewModifier,
-                                            style = MaterialTheme.typography.bodySmall,
-                                            maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                    }
-                                }
-                                if (secondaryValue.isNotBlank() && !fullSecondaryNote) {
-                                    Surface(color = if (emptyValue) colors.standardButton else colors.primary, contentColor = if (emptyValue) colors.muted else colors.onPrimary, shape = MaterialTheme.shapes.small) {
-                                        Text(secondaryValue, Modifier.widthIn(max = 110.dp).padding(horizontal = 10.dp, vertical = 6.dp),
-                                            style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                    }
-                                }
-                            }
-                            // A Notepad used as both the secondary and sorting field must also
-                            // show its complete value. Give it the full card width instead of a narrow badge.
-                            if (fullSecondaryNote && secondaryValue.isNotBlank()) {
-                                Surface(modifier = Modifier.fillMaxWidth(), color = if (emptyValue) colors.standardButton else colors.primary,
-                                    contentColor = if (emptyValue) colors.muted else colors.onPrimary, shape = MaterialTheme.shapes.small) {
-                                    FullNotepadPreview(secondaryValue, Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
-                                        .testTag("secondaryNotePreview-${card.id}"))
-                                }
-                            }
-                        }
+                        CardPreviewContent(card.id, primaryValue, secondaryValue, sortValue,
+                            secondaryIsNotepad = secondary?.type == FieldType.LONG_TEXT.name, muted = emptyValue)
                     }
                 }
             }
@@ -421,18 +388,6 @@ fun CollectionScreen(snapshot: CollectionSnapshot, onBack: () -> Unit,
     if (error) SaveErrorDialog { error = false }
     if (busy) AlertDialog(onDismissRequest = {}, title = { Text(stringResource(R.string.saving)) },
         text = { Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { CircularProgressIndicator() } }, confirmButton = {})
-}
-
-/** Wrap the full note within its allocated column, without ellipsis or a height limit.
- * AnnotatedString also uses the multiline layout cache for text-layout semantics,
- * rather than reconstructing a plain String paragraph when inspected by tests.
- */
-@Composable
-private fun FullNotepadPreview(value: String, modifier: Modifier = Modifier,
-    style: androidx.compose.ui.text.TextStyle = MaterialTheme.typography.bodySmall) {
-    Text(AnnotatedString(value), modifier = Modifier.fillMaxWidth().then(modifier),
-        style = style, softWrap = true,
-        maxLines = Int.MAX_VALUE, overflow = TextOverflow.Clip)
 }
 
 @Composable

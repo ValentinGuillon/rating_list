@@ -8,6 +8,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.DpRect
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.valenting.ratinglist.data.local.*
@@ -582,7 +583,8 @@ class CollectionBrowsingTest {
         fields = initial.fields.map { if (it.id == "review") it.copy(sortable = true) else it },
         values = initial.values + FieldValueEntity("ete", "review", "films", textValue = note))
 
-    private fun assertCompleteNote(tag: String, expected: String = completeNote, mustWrap: Boolean = false) {
+    private fun assertCompleteNote(tag: String, expected: String = completeNote, mustWrap: Boolean = false,
+        leftAligned: Boolean = false) {
         val note = compose.onNodeWithTag(tag, useUnmergedTree = true)
         note.assertTextEquals(expected)
         // Semantics text alone would pass even with visual ellipsis. Inspect the
@@ -593,6 +595,12 @@ class CollectionBrowsingTest {
         }
         assertEquals(1, layouts.size)
         val layout = layouts.single()
+        if (leftAligned) {
+            assertEquals(TextAlign.Left, layout.layoutInput.style.textAlign)
+            for (line in 0 until layout.lineCount) {
+                assertEquals("$tag: line $line should start at the left edge", 0f, layout.getLineLeft(line), 1f)
+            }
+        }
         val explicitLines = expected.count { it == '\n' } + 1
         val diagnostic = "$tag: lines=${layout.lineCount}, size=${layout.size}, " +
             "paragraph=${layout.multiParagraph.width}x${layout.multiParagraph.height}, " +
@@ -627,9 +635,224 @@ class CollectionBrowsingTest {
     @Test fun sortingBySecondaryNotepadShowsCompleteValueWithoutDuplication() {
         openBrowser(withSortableNote(secondary = true))
         selectField("review")
-        assertCompleteNote("secondaryNotePreview-ete")
+        assertCompleteNote("secondaryNotePreview-ete", leftAligned = true)
         compose.onNodeWithTag("sortPreview-ete", useUnmergedTree = true).assertDoesNotExist()
         compose.onNodeWithText("Review: $completeNote").assertDoesNotExist()
+    }
+
+    @Test fun longSecondaryNotepadIsRightAlignedEvenWhenNotSorted() {
+        openBrowser(withSortableNote(secondary = true))
+        assertCompleteNote("secondaryNotePreview-ete", leftAligned = true)
+        val primary = compose.onNodeWithTag("primaryPreview-ete", useUnmergedTree = true).getUnclippedBoundsInRoot()
+        val badge = compose.onNodeWithTag("secondaryBadge-ete", useUnmergedTree = true).getUnclippedBoundsInRoot()
+        assertTrue(badge.top >= primary.bottom)
+        assertTrue(badge.left.value >= primary.left.value - 1f)
+        assertEquals(primary.right.value, badge.right.value, 1f)
+        compose.onNodeWithTag("sortPreview-ete", useUnmergedTree = true).assertDoesNotExist()
+    }
+
+    @Test fun shortMultilineSecondaryNotepadWrapsContentAtTheBottomRight() {
+        val note = "One\nTwo words"
+        openBrowser(withSortableNote(secondary = true, note = note))
+        assertCompleteNote("secondaryNotePreview-ete", expected = note, leftAligned = true)
+        val primary = compose.onNodeWithTag("primaryPreview-ete", useUnmergedTree = true).getUnclippedBoundsInRoot()
+        val badge = compose.onNodeWithTag("secondaryBadge-ete", useUnmergedTree = true).getUnclippedBoundsInRoot()
+        assertTrue(badge.top >= primary.bottom)
+        assertTrue(badge.left > primary.left)
+        assertEquals(primary.right.value, badge.right.value, 1f)
+        compose.onNodeWithTag("sortPreview-ete", useUnmergedTree = true).assertDoesNotExist()
+    }
+
+    @Test fun shortChoiceBadgeRemainsBesidePrimary() {
+        openBrowser()
+        val primary = compose.onNodeWithTag("primaryPreview-ete", useUnmergedTree = true).getUnclippedBoundsInRoot()
+        val badge = compose.onNodeWithTag("secondaryBadge-ete", useUnmergedTree = true).getUnclippedBoundsInRoot()
+        assertTrue(primary.right <= badge.left)
+        assertTrue(primary.top < badge.bottom && badge.top < primary.bottom)
+        assertCompleteNote("secondaryPreview-ete", expected = "S", leftAligned = true)
+    }
+
+    @Test fun longPrimaryAndSecondaryTextAreNeverEllipsized() {
+        val title = "A long film title with many words. ".repeat(4).trim()
+        val option = "An unusually long choice label. ".repeat(3).trim()
+        val data = initial.copy(cards = initial.cards.filter { it.id == "ete" },
+            values = initial.values.filter { it.cardId == "ete" }.map {
+                if (it.fieldId == "title") it.copy(textValue = title) else it
+            }, choiceOptions = initial.choiceOptions.map { if (it.id == "s") it.copy(label = option) else it })
+        openBrowser(data)
+        assertCompleteNote("primaryPreview-ete", title, mustWrap = true)
+        assertCompleteNote("secondaryPreview-ete", option, mustWrap = true, leftAligned = true)
+        val primary = compose.onNodeWithTag("primaryPreview-ete", useUnmergedTree = true).getUnclippedBoundsInRoot()
+        val badge = compose.onNodeWithTag("secondaryBadge-ete", useUnmergedTree = true).getUnclippedBoundsInRoot()
+        assertTrue(badge.top >= primary.bottom)
+        assertTrue(badge.left.value >= primary.left.value - 1f)
+        assertEquals(primary.right.value, badge.right.value, 1f)
+    }
+
+    @Test fun additionalSortPreviewKeepsAllDatesInSavedOrderRegardlessOfStrategyOrDirection() {
+        val data = initial.copy(values = initial.values.map {
+            when {
+                it.cardId == "ete" && it.fieldId == "year" -> it.copy(textValue = "2010,2005,2020,2010")
+                it.cardId == "alpha" && it.fieldId == "year" -> it.copy(textValue = "2012")
+                else -> it
+            }
+        })
+        openBrowser(data)
+        selectField("year")
+        val tag = "sortPreview-ete"
+        val expected = "2010\n2005\n2020\n2010"
+        assertCompleteNote(tag, expected)
+        assertBefore("alpha", "ete") // Earliest: 2012 before 2005 in Default mode.
+        compose.onNodeWithTag("sortStrategyButton").performClick()
+        compose.onNodeWithTag("sortEntry-MAXIMUM").performClick()
+        assertCompleteNote(tag, expected)
+        assertBefore("ete", "alpha") // Latest: 2020 before 2012.
+        compose.onNodeWithTag("sortDirection").performClick()
+        assertCompleteNote(tag, expected)
+        assertBefore("alpha", "ete")
+        compose.onNodeWithTag("sortStrategyButton").performClick()
+        compose.onNodeWithTag("sortEntry-FIRST").performClick()
+        assertCompleteNote(tag, expected)
+        selectField(ADDED_SORT)
+        compose.onNodeWithTag(tag, useUnmergedTree = true).assertDoesNotExist()
+    }
+
+    @Test fun additionalSortPreviewKeepsEveryNumberEntryAndRepeatedOccurrence() {
+        val data = initial.copy(values = initial.values.map {
+            if (it.cardId == "ete" && it.fieldId == "number") it.copy(numberValue = "1/2,2/4,0.5,1/2") else it
+        })
+        openBrowser(data)
+        selectField("number")
+        val expected = "1/2\n2/4\n0.5\n1/2"
+        assertCompleteNote("sortPreview-ete", expected)
+        compose.onNodeWithTag("sortStrategyButton").performClick()
+        compose.onNodeWithTag("sortEntry-MINIMUM").performClick()
+        assertCompleteNote("sortPreview-ete", expected)
+    }
+
+    @Test fun additionalSortPreviewKeepsEveryTagInSavedOrder() {
+        val field = FieldEntity("genres", "films", "Genres", "genres", "TAGS", 6, true)
+        val data = initial.copy(fields = initial.fields + field,
+            values = initial.values + FieldValueEntity("ete", field.id, "films", textValue = "Drama\nAdventure\ncom\nCom"))
+        openBrowser(data)
+        selectField(field.id)
+        val expected = "Drama\nAdventure\ncom\nCom"
+        assertCompleteNote("sortPreview-ete", expected)
+        compose.onNodeWithTag("sortStrategyButton").performClick()
+        compose.onNodeWithTag("sortEntry-FIRST").performClick()
+        assertCompleteNote("sortPreview-ete", expected)
+    }
+
+    @Test fun additionalSortPreviewKeepsEveryDurationWithOriginalUnitsAndZeros() {
+        val field = FieldEntity("runtime", "films", "Runtime", "runtime", "DURATION", 6, true)
+        val data = initial.copy(fields = initial.fields + field,
+            values = initial.values + FieldValueEntity("ete", field.id, "films", textValue = "::::90:,:::1:30:,:::::0,::::90:"))
+        openBrowser(data)
+        selectField(field.id)
+        val expected = "90 minutes\n1 hour, 30 minutes\n0 seconds\n90 minutes"
+        assertCompleteNote("sortPreview-ete", expected)
+        compose.onNodeWithTag("sortStrategyButton").performClick()
+        compose.onNodeWithTag("sortEntry-MAXIMUM").performClick()
+        assertCompleteNote("sortPreview-ete", expected)
+    }
+
+    @Test fun selectedSecondarySortKeepsTheEntireOrderedValueWithoutDuplication() {
+        val data = initial.copy(collection = initial.collection.copy(secondaryFieldId = "number"),
+            values = initial.values.map {
+                if (it.cardId == "ete" && it.fieldId == "number") it.copy(numberValue = "1/2,2/4,0.5") else it
+            })
+        openBrowser(data)
+        selectField("number")
+        compose.onNodeWithTag("sortStrategyButton").performClick()
+        compose.onNodeWithTag("sortEntry-MINIMUM").performClick()
+        assertCompleteNote("secondaryPreview-ete", "1/2\n2/4\n0.5", leftAligned = true)
+        val primary = compose.onNodeWithTag("primaryPreview-ete", useUnmergedTree = true).getUnclippedBoundsInRoot()
+        val badge = compose.onNodeWithTag("secondaryBadge-ete", useUnmergedTree = true).getUnclippedBoundsInRoot()
+        assertTrue(badge.top >= primary.bottom)
+        assertTrue(badge.left > primary.left)
+        assertEquals(primary.right.value, badge.right.value, 1f)
+        compose.onNodeWithTag("sortPreview-ete", useUnmergedTree = true).assertDoesNotExist()
+    }
+
+    @Test fun selectedPrimarySortKeepsTheEntireOrderedValueWithoutDuplication() {
+        val data = initial.copy(values = initial.values.map {
+            if (it.cardId == "ete" && it.fieldId == "year") it.copy(textValue = "2010,2005,2020") else it
+        }).withPrimary("year")
+        openBrowser(data)
+        compose.onNodeWithTag("sortStrategyButton").performClick()
+        compose.onNodeWithTag("sortEntry-MAXIMUM").performClick()
+        assertCompleteNote("primaryPreview-ete", "2010\n2005\n2020")
+        compose.onNodeWithTag("sortPreview-ete", useUnmergedTree = true).assertDoesNotExist()
+    }
+
+    @Test fun unavailablePeriodDurationPreviewDoesNotMuteAPopulatedCard() {
+        val field = FieldEntity("filming", "films", "Filming", "filming", "PERIOD", 6, true)
+        val data = initial.copy(fields = initial.fields + field,
+            values = initial.values + FieldValueEntity("ete", "filming", "films", textValue = "@0/1000000000:PRESENT"))
+        openBrowser(data)
+        selectField("filming")
+        compose.onNodeWithTag("sortStrategyButton").performClick()
+        compose.onNodeWithTag("sortAxis-DURATION").performScrollTo().performClick()
+        compose.onNodeWithTag("confirm-sortStrategy").performClick()
+        compose.onNodeWithTag("sortPreview-ete", useUnmergedTree = true).assertTextEquals("1,000,000,000 – Present (Duration unavailable)")
+        compose.onNodeWithTag("randomCard").assertIsEnabled().performClick()
+        compose.runOnIdle { assertEquals("ete", opened) }
+    }
+
+    @Test fun periodPreviewKeepsEveryEndpointAndDurationForAllSortAxes() {
+        val field = FieldEntity("filming", "films", "Filming", "filming", "PERIOD", 6, true)
+        val data = initial.copy(fields = initial.fields + field,
+            values = initial.values + FieldValueEntity("ete", "filming", "films", textValue = "@1/2/1:@1/3,@3/23:@3/2"))
+        openBrowser(data)
+        selectField("filming")
+        val expected = "February 1 – March (28 to 29 days)\n23 h – 02 h (3 hours)"
+        val tag = "sortPreview-ete"
+        assertCompleteNote(tag, expected)
+        compose.onNodeWithTag("sortStrategyButton").performClick()
+        compose.onNodeWithTag("sortAxis-END").performScrollTo().performClick()
+        compose.onNodeWithTag("confirm-sortStrategy").performClick()
+        assertCompleteNote(tag, expected)
+        compose.onNodeWithTag("sortStrategyButton").performClick()
+        compose.onNodeWithTag("sortAxis-DURATION").performScrollTo().performClick()
+        compose.onNodeWithTag("sortEntry-MAXIMUM").performScrollTo().performClick()
+        compose.onNodeWithTag("confirm-sortStrategy").performClick()
+        assertCompleteNote(tag, expected)
+        compose.onNodeWithTag("sortStrategyButton").performClick()
+        compose.onNodeWithTag("sortEntry-MINIMUM").performScrollTo().performClick()
+        compose.onNodeWithTag("confirm-sortStrategy").performClick()
+        assertCompleteNote(tag, expected)
+    }
+
+    @Test fun primaryAndSecondaryPeriodPreviewsAlsoIncludeEveryDuration() {
+        val primary = FieldEntity("filming", "films", "Filming", "filming", "PERIOD", 6, true)
+        val secondary = FieldEntity("holiday", "films", "Holiday", "holiday", "PERIOD", 7, true)
+        val data = initial.copy(collection = initial.collection.copy(secondaryFieldId = secondary.id),
+            fields = initial.fields + listOf(primary, secondary),
+            values = initial.values + listOf(
+                FieldValueEntity("ete", primary.id, "films", textValue = "2000:2010,2024:2024,2000:2010"),
+                FieldValueEntity("ete", secondary.id, "films", textValue = "@1/2/1:@1/3,@3/23:@3/2")))
+            .withPrimary(primary.id)
+        openBrowser(data)
+        assertCompleteNote("primaryPreview-ete", "2000 – 2010 (10 years)\n2024 – 2024 (0 seconds)\n2000 – 2010 (10 years)")
+        assertCompleteNote("secondaryPreview-ete", "February 1 – March (28 to 29 days)\n23 h – 02 h (3 hours)", leftAligned = true)
+        compose.onNodeWithTag("sortPreview-ete", useUnmergedTree = true).assertDoesNotExist()
+        selectField(secondary.id)
+        compose.onNodeWithTag("sortPreview-ete", useUnmergedTree = true).assertDoesNotExist()
+        assertCompleteNote("secondaryPreview-ete", "February 1 – March (28 to 29 days)\n23 h – 02 h (3 hours)", leftAligned = true)
+    }
+
+    @Test fun periodPreviewUsesTheProvidedClockAndLocalizedTimeFormat() {
+        val field = FieldEntity("filming", "films", "Filming", "filming", "PERIOD", 6, true)
+        val clock = java.time.LocalDateTime.of(2026, 1, 1, 0, 0)
+        compose.setContent {
+            RatingListTheme(darkTheme = false) {
+                RatingListLanguage(AppLanguage.ENGLISH, use24HourClock = false) {
+                    CardPreviewContent("clock", previewValue(field, "2024:PRESENT,@3/23:@3/2",
+                        emptyList(), clock), "", "", secondaryIsNotepad = false, muted = false)
+                }
+            }
+        }
+        assertCompleteNote("primaryPreview-clock", "2024 – Present (2 years)\n11 PM – 2 AM (3 hours)")
     }
 
     @Test fun choiceSearchPersistsAcrossDirectionAndClosingAndSupportsMultipleOptions() {
