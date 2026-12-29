@@ -1,6 +1,7 @@
 package com.valenting.ratinglist
 
 import com.valenting.ratinglist.ui.components.RatingListDialogButton
+import android.content.Intent
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -14,10 +15,15 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Surface
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.layout.padding
+import com.valenting.ratinglist.data.images.AndroidImageStorage
 import com.valenting.ratinglist.data.local.CollectionRepository
 import com.valenting.ratinglist.data.local.RatingListDatabase
+import com.valenting.ratinglist.data.reminders.ReminderRuntime
+import com.valenting.ratinglist.ui.screens.reminders.ReminderAccessHost
 import com.valenting.ratinglist.ui.navigation.RatingListNavigation
 import com.valenting.ratinglist.ui.screens.backup.ProfileBackupHost
+import com.valenting.ratinglist.ui.screens.onboarding.FirstLaunchLanguageHost
+import com.valenting.ratinglist.ui.screens.onboarding.WelcomeMessageHost
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.catch
 import androidx.compose.material3.Text
@@ -39,23 +45,51 @@ import java.io.IOException
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
+    private var notificationBatchId by mutableStateOf<String?>(null)
+    private fun batchId(intent: Intent?): String? = intent?.data?.takeIf {
+        intent.action == Intent.ACTION_VIEW && it.scheme == "ratinglist" && it.host == "reminder" && it.pathSegments.size == 1
+    }?.lastPathSegment?.takeIf { id -> runCatching { java.util.UUID.fromString(id).toString() == id }.getOrDefault(false) }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        notificationBatchId = batchId(intent)
+    }
+    override fun onSaveInstanceState(outState: Bundle) {
+        outState.putString("pendingReminderBatch", notificationBatchId)
+        super.onSaveInstanceState(outState)
+    }
+    override fun onResume() {
+        super.onResume()
+        ReminderRuntime.get(applicationContext).resume()
+    }
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        notificationBatchId = if (savedInstanceState == null) batchId(intent) else savedInstanceState.getString("pendingReminderBatch")
         enableEdgeToEdge()
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             window.isNavigationBarContrastEnforced = false
         }
         val repository = PreferencesRepository(applicationContext)
-        val collectionRepository = CollectionRepository(RatingListDatabase.get(applicationContext))
+        val reminders = ReminderRuntime.get(applicationContext)
+        val collectionRepository = CollectionRepository(RatingListDatabase.get(applicationContext), images = AndroidImageStorage.get(applicationContext),
+            reminderDeviceId = reminders.deviceId)
         val collections = collectionRepository.collections
             .map { Result.success(it) }
             .catch { emit(Result.failure(it)) }
+        val profileStates = collectionRepository.profileState.catch { emit(null) }
         setContent {
+            androidx.compose.runtime.LaunchedEffect(collectionRepository) {
+                // Crash recovery only removes files after reading committed references.
+                try { collectionRepository.initializeProfileState(); collectionRepository.recoverImages() }
+                catch (e: kotlinx.coroutines.CancellationException) { throw e }
+                catch (_: Exception) { /* Keep files if recovery cannot safely complete. */ }
+            }
             val systemDark = isSystemInDarkTheme()
-            val preferences by repository.preferences.collectAsState(initial = null)
+            val settings by repository.localSettings.collectAsState(initial = null)
             val collectionState by collections.collectAsState(initial = null)
-            val current = preferences
-            val darkTheme = current?.darkTheme ?: systemDark
+            val profileState by profileStates.collectAsState(initial = null)
+            val darkTheme = settings?.preferences?.darkTheme ?: systemDark
             val scope = rememberCoroutineScope()
             var writeFailed by remember { mutableStateOf(false) }
             SideEffect {
@@ -66,58 +100,65 @@ class MainActivity : ComponentActivity() {
             }
             RatingListTheme(darkTheme = darkTheme) {
                 Surface(modifier = Modifier.fillMaxSize()) {
-                    if (current == null) {
-                        Box(contentAlignment = Alignment.Center) { CircularProgressIndicator() }
-                    } else {
+                    FirstLaunchLanguageHost(settings, onSelectLanguage = repository::selectLanguage,
+                        onSelectTheme = repository::selectTheme) { current ->
                         RatingListLanguage(current.language, current.use24HourClock) {
-                            val loaded = collectionState
-                            if (loaded == null) {
-                                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
-                            } else if (loaded.isFailure) {
-                                Box(Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
-                                    Text(stringResource(R.string.database_read_error))
+                            WelcomeMessageHost(
+                                acknowledged = settings?.welcomeAcknowledged,
+                                onAcknowledge = repository::acknowledgeWelcome,
+                            ) {
+                                val loaded = collectionState
+                                if (loaded == null) {
+                                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+                                } else if (loaded.isFailure) {
+                                    Box(Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
+                                        Text(stringResource(R.string.database_read_error))
+                                    }
+                                } else {
+                                    val rows = loaded.getOrThrow()
+                                    ProfileBackupHost(collectionRepository, repository, rows.isNotEmpty(), profileState) { onImport, onExport, cloudSection ->
+                                        RatingListNavigation(
+                                            repository = collectionRepository,
+                                            onImport = onImport, onExport = onExport, cloudSection = cloudSection,
+                                            collections = rows, backupState = profileState,
+                                            notificationBatchId = notificationBatchId,
+                                            onNotificationOpened = { notificationBatchId = null },
+                                            darkTheme = darkTheme,
+                                            preferencesAvailable = !current.readFailed,
+                                            onToggleTheme = {
+                                                scope.launch {
+                                                    try { repository.toggleTheme(systemDark) }
+                                                    catch (_: IOException) { writeFailed = true }
+                                                }
+                                            },
+                                            onToggleTimeFormat = {
+                                                scope.launch {
+                                                    try { repository.toggleTimeFormat() }
+                                                    catch (_: IOException) { writeFailed = true }
+                                                }
+                                            },
+                                            onToggleLanguage = {
+                                                scope.launch {
+                                                    try { repository.toggleLanguage() }
+                                                    catch (_: IOException) { writeFailed = true }
+                                                }
+                                            },
+                                        )
+                                    }
+                                    ReminderAccessHost(reminders)
                                 }
-                            } else {
-                                val rows = loaded.getOrThrow()
-                                ProfileBackupHost(collectionRepository, repository) { onImport, onExport ->
-                                    RatingListNavigation(
-                                        repository = collectionRepository,
-                                        onImport = onImport, onExport = onExport,
-                                        collections = rows,
-                                        darkTheme = darkTheme,
-                                        preferencesAvailable = !current.readFailed,
-                                        onToggleTheme = {
-                                            scope.launch {
-                                                try { repository.toggleTheme(systemDark) }
-                                                catch (_: IOException) { writeFailed = true }
-                                            }
-                                        },
-                                        onToggleTimeFormat = {
-                                            scope.launch {
-                                                try { repository.toggleTimeFormat() }
-                                                catch (_: IOException) { writeFailed = true }
-                                            }
-                                        },
-                                        onToggleLanguage = {
-                                            scope.launch {
-                                                try { repository.toggleLanguage() }
-                                                catch (_: IOException) { writeFailed = true }
+                                if (writeFailed) {
+                                    AlertDialog(
+                                        onDismissRequest = { writeFailed = false },
+                                        title = { Text(stringResource(R.string.settings_error_title)) },
+                                        text = { Text(stringResource(R.string.settings_write_error)) },
+                                        confirmButton = {
+                                            RatingListDialogButton(onClick = { writeFailed = false }) {
+                                                Text(stringResource(R.string.action_close))
                                             }
                                         },
                                     )
                                 }
-                            }
-                            if (writeFailed) {
-                                AlertDialog(
-                                    onDismissRequest = { writeFailed = false },
-                                    title = { Text(stringResource(R.string.settings_error_title)) },
-                                    text = { Text(stringResource(R.string.settings_write_error)) },
-                                    confirmButton = {
-                                        RatingListDialogButton(onClick = { writeFailed = false }) {
-                                            Text(stringResource(R.string.action_close))
-                                        }
-                                    },
-                                )
                             }
                         }
                     }

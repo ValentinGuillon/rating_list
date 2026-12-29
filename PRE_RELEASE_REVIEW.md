@@ -50,3 +50,11 @@ Reviewed the committed `RatingList-pre-release.zip` supplied after increment 24,
 - Refresh the milestone documentation and record this review.
 
 No database migration, new dependency, UI redesign, release signing or automatic-backup policy change is included. This is a pre-release review and narrowly scoped hardening update, not a declaration that all Android tests have passed.
+
+### Cloud backups (R23)
+
+Verify separate debug and production OAuth clients/projects, actual signing certificate registrations, appDataFolder permissions and quota, cancellation/retry/background execution, recoverable restore, and truthful privacy disclosures before release. See `GOOGLE_DRIVE_SETUP.md`. The implementation deliberately retains unreferenced remote blobs and ambiguous branch history rather than risk breaking concurrent backups.
+
+### R25 Contact release check
+
+The public support mailbox `ratinglist.app@gmail.com` is configured in `app/src/main/res/values/contact.xml`. Confirm its forwarding/reply workflow and recipient-only composer launch on a device. Do not ship an empty support address or embed the developer's private/recovery email, credentials or profile data.

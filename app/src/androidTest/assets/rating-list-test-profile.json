@@ -1,6 +1,6 @@
 {
   "format": "rating-list-profile",
-  "version": 15,
+  "version": 19,
   "preferences": {
     "language": "en",
     "darkTheme": null,
@@ -213,47 +213,47 @@
       "cards": [
         {
           "id": "1f37f61f-a75c-5794-98f9-25703db141ff",
-          "creationOrder": 9
+          "addedAt": "2026-01-09T00:00:00Z"
         },
         {
           "id": "20a456dd-0ddf-593b-aa94-9b195a9d24ef",
-          "creationOrder": 3
+          "addedAt": "2026-01-03T00:00:00Z"
         },
         {
           "id": "2566e07e-6400-5a9a-b495-f596aa6dfa49",
-          "creationOrder": 8
+          "addedAt": "2026-01-08T00:00:00Z"
         },
         {
           "id": "266ab92c-8d59-5eff-a1cd-50b8a53cf966",
-          "creationOrder": 10
+          "addedAt": "2026-01-10T00:00:00Z"
         },
         {
           "id": "2da72999-37ce-52c4-b36e-e25154000b49",
-          "creationOrder": 2
+          "addedAt": "2026-01-02T00:00:00Z"
         },
         {
           "id": "343872de-a389-5f7b-809f-1d00cd349b12",
-          "creationOrder": 6
+          "addedAt": "2026-01-06T00:00:00Z"
         },
         {
           "id": "889028fd-80bf-573f-ae7b-e7d8466b0ffc",
-          "creationOrder": 5
+          "addedAt": "2026-01-05T00:00:00Z"
         },
         {
           "id": "a1c61a55-e37c-573f-89ac-a42b8baaf500",
-          "creationOrder": 11
+          "addedAt": "2026-01-11T00:00:00Z"
         },
         {
           "id": "a2f2a077-e522-5bd4-807e-149fdc724654",
-          "creationOrder": 7
+          "addedAt": "2026-01-07T00:00:00Z"
         },
         {
           "id": "b5bca19b-dd31-578c-a6bf-caa58cb02a5a",
-          "creationOrder": 1
+          "addedAt": "2026-01-01T00:00:00Z"
         },
         {
           "id": "f1ce39c9-acbd-58bd-a879-988f8f275ccd",
-          "creationOrder": 4
+          "addedAt": "2026-01-04T00:00:00Z"
         }
       ],
       "choiceOptions": [
@@ -344,7 +344,8 @@
           "number": "3.125",
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "1f37f61f-a75c-5794-98f9-25703db141ff",
@@ -353,7 +354,13 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": [
+            {
+              "id": "04d8529b-88f7-5ae1-a11d-9d5550988bc9",
+              "reminder": null
+            }
+          ]
         },
         {
           "cardId": "1f37f61f-a75c-5794-98f9-25703db141ff",
@@ -362,7 +369,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": "e0a46e95-ece3-5aad-a607-4a973c9995c5"
+          "choiceOptionId": "e0a46e95-ece3-5aad-a607-4a973c9995c5",
+          "dateEntries": null
         },
         {
           "cardId": "1f37f61f-a75c-5794-98f9-25703db141ff",
@@ -371,7 +379,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "1f37f61f-a75c-5794-98f9-25703db141ff",
@@ -380,7 +389,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "1f37f61f-a75c-5794-98f9-25703db141ff",
@@ -389,7 +399,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "1f37f61f-a75c-5794-98f9-25703db141ff",
@@ -398,7 +409,8 @@
           "number": "3",
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "20a456dd-0ddf-593b-aa94-9b195a9d24ef",
@@ -407,7 +419,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "20a456dd-0ddf-593b-aa94-9b195a9d24ef",
@@ -416,7 +429,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "20a456dd-0ddf-593b-aa94-9b195a9d24ef",
@@ -425,7 +439,8 @@
           "number": "-2.5",
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "20a456dd-0ddf-593b-aa94-9b195a9d24ef",
@@ -434,7 +449,13 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": [
+            {
+              "id": "fddcab96-4e68-5cb8-8697-e3576011171c",
+              "reminder": null
+            }
+          ]
         },
         {
           "cardId": "20a456dd-0ddf-593b-aa94-9b195a9d24ef",
@@ -443,7 +464,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "20a456dd-0ddf-593b-aa94-9b195a9d24ef",
@@ -452,7 +474,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": "b30143c9-506d-5ed6-b122-9eceddb9e5ae"
+          "choiceOptionId": "b30143c9-506d-5ed6-b122-9eceddb9e5ae",
+          "dateEntries": null
         },
         {
           "cardId": "20a456dd-0ddf-593b-aa94-9b195a9d24ef",
@@ -461,7 +484,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "20a456dd-0ddf-593b-aa94-9b195a9d24ef",
@@ -470,7 +494,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "20a456dd-0ddf-593b-aa94-9b195a9d24ef",
@@ -479,7 +504,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": "ee5d5a14-d448-5fba-8f9d-d280605d6938"
+          "choiceOptionId": "ee5d5a14-d448-5fba-8f9d-d280605d6938",
+          "dateEntries": null
         },
         {
           "cardId": "20a456dd-0ddf-593b-aa94-9b195a9d24ef",
@@ -488,7 +514,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "20a456dd-0ddf-593b-aa94-9b195a9d24ef",
@@ -497,7 +524,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": "76c9c7e3-6f51-5890-a4a6-5c9533f969b7"
+          "choiceOptionId": "76c9c7e3-6f51-5890-a4a6-5c9533f969b7",
+          "dateEntries": null
         },
         {
           "cardId": "20a456dd-0ddf-593b-aa94-9b195a9d24ef",
@@ -506,7 +534,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "20a456dd-0ddf-593b-aa94-9b195a9d24ef",
@@ -515,7 +544,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "20a456dd-0ddf-593b-aa94-9b195a9d24ef",
@@ -524,7 +554,8 @@
           "number": "1",
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "20a456dd-0ddf-593b-aa94-9b195a9d24ef",
@@ -533,7 +564,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "20a456dd-0ddf-593b-aa94-9b195a9d24ef",
@@ -542,7 +574,13 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": [
+            {
+              "id": "4e3c9b78-0f2b-5d56-a39e-95557fb30435",
+              "reminder": null
+            }
+          ]
         },
         {
           "cardId": "2566e07e-6400-5a9a-b495-f596aa6dfa49",
@@ -551,7 +589,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "2566e07e-6400-5a9a-b495-f596aa6dfa49",
@@ -560,7 +599,8 @@
           "number": "1E+3",
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "2566e07e-6400-5a9a-b495-f596aa6dfa49",
@@ -569,7 +609,13 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": [
+            {
+              "id": "14f94fea-9928-5f7e-9f30-be7bd36d2849",
+              "reminder": null
+            }
+          ]
         },
         {
           "cardId": "2566e07e-6400-5a9a-b495-f596aa6dfa49",
@@ -578,7 +624,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "2566e07e-6400-5a9a-b495-f596aa6dfa49",
@@ -587,7 +634,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": "25285a1c-6790-5b34-8597-4b2bd4b22c68"
+          "choiceOptionId": "25285a1c-6790-5b34-8597-4b2bd4b22c68",
+          "dateEntries": null
         },
         {
           "cardId": "2566e07e-6400-5a9a-b495-f596aa6dfa49",
@@ -596,7 +644,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "2566e07e-6400-5a9a-b495-f596aa6dfa49",
@@ -605,7 +654,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": "639aa475-6bf5-5c89-a1e7-50f753e09725"
+          "choiceOptionId": "639aa475-6bf5-5c89-a1e7-50f753e09725",
+          "dateEntries": null
         },
         {
           "cardId": "2566e07e-6400-5a9a-b495-f596aa6dfa49",
@@ -614,7 +664,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "2566e07e-6400-5a9a-b495-f596aa6dfa49",
@@ -623,7 +674,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "266ab92c-8d59-5eff-a1cd-50b8a53cf966",
@@ -632,7 +684,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "266ab92c-8d59-5eff-a1cd-50b8a53cf966",
@@ -641,7 +694,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "266ab92c-8d59-5eff-a1cd-50b8a53cf966",
@@ -650,7 +704,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "266ab92c-8d59-5eff-a1cd-50b8a53cf966",
@@ -659,7 +714,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "2da72999-37ce-52c4-b36e-e25154000b49",
@@ -668,7 +724,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "2da72999-37ce-52c4-b36e-e25154000b49",
@@ -677,7 +734,8 @@
           "number": "1234567890.0000000000000002",
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "2da72999-37ce-52c4-b36e-e25154000b49",
@@ -686,7 +744,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "2da72999-37ce-52c4-b36e-e25154000b49",
@@ -695,7 +754,13 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": [
+            {
+              "id": "0981336f-d4c6-5234-9df6-f02c4ca7bfb0",
+              "reminder": null
+            }
+          ]
         },
         {
           "cardId": "2da72999-37ce-52c4-b36e-e25154000b49",
@@ -704,7 +769,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "2da72999-37ce-52c4-b36e-e25154000b49",
@@ -713,7 +779,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": "e0a46e95-ece3-5aad-a607-4a973c9995c5"
+          "choiceOptionId": "e0a46e95-ece3-5aad-a607-4a973c9995c5",
+          "dateEntries": null
         },
         {
           "cardId": "2da72999-37ce-52c4-b36e-e25154000b49",
@@ -722,7 +789,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "2da72999-37ce-52c4-b36e-e25154000b49",
@@ -731,7 +799,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "2da72999-37ce-52c4-b36e-e25154000b49",
@@ -740,7 +809,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": "3a7f39eb-e54e-577c-819f-f8a1efee77a2"
+          "choiceOptionId": "3a7f39eb-e54e-577c-819f-f8a1efee77a2",
+          "dateEntries": null
         },
         {
           "cardId": "2da72999-37ce-52c4-b36e-e25154000b49",
@@ -749,7 +819,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": "46c6a770-e1b2-5f46-9311-0232bc175d1b"
+          "choiceOptionId": "46c6a770-e1b2-5f46-9311-0232bc175d1b",
+          "dateEntries": null
         },
         {
           "cardId": "2da72999-37ce-52c4-b36e-e25154000b49",
@@ -758,7 +829,13 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": [
+            {
+              "id": "ca159944-6e30-5a5c-a093-7785e270ca8c",
+              "reminder": null
+            }
+          ]
         },
         {
           "cardId": "2da72999-37ce-52c4-b36e-e25154000b49",
@@ -767,7 +844,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "2da72999-37ce-52c4-b36e-e25154000b49",
@@ -776,7 +854,8 @@
           "number": "24",
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "2da72999-37ce-52c4-b36e-e25154000b49",
@@ -785,7 +864,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "2da72999-37ce-52c4-b36e-e25154000b49",
@@ -794,7 +874,13 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": [
+            {
+              "id": "e6d4e17d-97cd-5057-9150-bd0bab5da4e9",
+              "reminder": null
+            }
+          ]
         },
         {
           "cardId": "343872de-a389-5f7b-809f-1d00cd349b12",
@@ -803,7 +889,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "889028fd-80bf-573f-ae7b-e7d8466b0ffc",
@@ -812,7 +899,8 @@
           "number": "-2.5",
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "889028fd-80bf-573f-ae7b-e7d8466b0ffc",
@@ -821,7 +909,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "889028fd-80bf-573f-ae7b-e7d8466b0ffc",
@@ -830,7 +919,13 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": [
+            {
+              "id": "070c6ac7-139d-51b9-85cb-a6412ebea96a",
+              "reminder": null
+            }
+          ]
         },
         {
           "cardId": "889028fd-80bf-573f-ae7b-e7d8466b0ffc",
@@ -839,7 +934,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "889028fd-80bf-573f-ae7b-e7d8466b0ffc",
@@ -848,7 +944,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": "e0a46e95-ece3-5aad-a607-4a973c9995c5"
+          "choiceOptionId": "e0a46e95-ece3-5aad-a607-4a973c9995c5",
+          "dateEntries": null
         },
         {
           "cardId": "889028fd-80bf-573f-ae7b-e7d8466b0ffc",
@@ -857,7 +954,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "889028fd-80bf-573f-ae7b-e7d8466b0ffc",
@@ -866,7 +964,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": "46c6a770-e1b2-5f46-9311-0232bc175d1b"
+          "choiceOptionId": "46c6a770-e1b2-5f46-9311-0232bc175d1b",
+          "dateEntries": null
         },
         {
           "cardId": "889028fd-80bf-573f-ae7b-e7d8466b0ffc",
@@ -875,7 +974,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "a1c61a55-e37c-573f-89ac-a42b8baaf500",
@@ -884,7 +984,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "a1c61a55-e37c-573f-89ac-a42b8baaf500",
@@ -893,7 +994,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "a1c61a55-e37c-573f-89ac-a42b8baaf500",
@@ -902,7 +1004,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "a1c61a55-e37c-573f-89ac-a42b8baaf500",
@@ -911,7 +1014,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "a2f2a077-e522-5bd4-807e-149fdc724654",
@@ -920,7 +1024,8 @@
           "number": "0",
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "a2f2a077-e522-5bd4-807e-149fdc724654",
@@ -929,7 +1034,13 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": [
+            {
+              "id": "54da0738-a031-5d29-9237-693d06f27d33",
+              "reminder": null
+            }
+          ]
         },
         {
           "cardId": "a2f2a077-e522-5bd4-807e-149fdc724654",
@@ -938,7 +1049,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "a2f2a077-e522-5bd4-807e-149fdc724654",
@@ -947,7 +1059,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": "6dc670bb-49e2-5e6e-8dc6-5fdda6f53bbf"
+          "choiceOptionId": "6dc670bb-49e2-5e6e-8dc6-5fdda6f53bbf",
+          "dateEntries": null
         },
         {
           "cardId": "a2f2a077-e522-5bd4-807e-149fdc724654",
@@ -956,7 +1069,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "a2f2a077-e522-5bd4-807e-149fdc724654",
@@ -965,7 +1079,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "a2f2a077-e522-5bd4-807e-149fdc724654",
@@ -974,7 +1089,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": "3a7f39eb-e54e-577c-819f-f8a1efee77a2"
+          "choiceOptionId": "3a7f39eb-e54e-577c-819f-f8a1efee77a2",
+          "dateEntries": null
         },
         {
           "cardId": "a2f2a077-e522-5bd4-807e-149fdc724654",
@@ -983,7 +1099,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": "76c9c7e3-6f51-5890-a4a6-5c9533f969b7"
+          "choiceOptionId": "76c9c7e3-6f51-5890-a4a6-5c9533f969b7",
+          "dateEntries": null
         },
         {
           "cardId": "a2f2a077-e522-5bd4-807e-149fdc724654",
@@ -992,7 +1109,8 @@
           "number": "0",
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "a2f2a077-e522-5bd4-807e-149fdc724654",
@@ -1001,7 +1119,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "a2f2a077-e522-5bd4-807e-149fdc724654",
@@ -1010,7 +1129,21 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": [
+            {
+              "id": "f78ee2b3-d149-5852-9be4-e799b2a31ac9",
+              "reminder": null
+            },
+            {
+              "id": "fd61f4db-d3d1-5662-9369-9d2e9ce498fe",
+              "reminder": null
+            },
+            {
+              "id": "fb144f2e-73f9-5f6d-8179-ffbe75daca70",
+              "reminder": null
+            }
+          ]
         },
         {
           "cardId": "b5bca19b-dd31-578c-a6bf-caa58cb02a5a",
@@ -1019,7 +1152,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "b5bca19b-dd31-578c-a6bf-caa58cb02a5a",
@@ -1028,7 +1162,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "b5bca19b-dd31-578c-a6bf-caa58cb02a5a",
@@ -1037,7 +1172,8 @@
           "number": "1234567890.0000000000000001,-2.5,0,-2.5,2/4,-1/3",
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "b5bca19b-dd31-578c-a6bf-caa58cb02a5a",
@@ -1046,7 +1182,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "b5bca19b-dd31-578c-a6bf-caa58cb02a5a",
@@ -1055,7 +1192,21 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": [
+            {
+              "id": "1f25d04c-b278-5fe4-b92f-b6757f2b3c07",
+              "reminder": null
+            },
+            {
+              "id": "845092b5-ceb8-57ac-8d95-1f2e6262166d",
+              "reminder": null
+            },
+            {
+              "id": "1f8f568e-17b3-5088-89e5-053023eebb2f",
+              "reminder": null
+            }
+          ]
         },
         {
           "cardId": "b5bca19b-dd31-578c-a6bf-caa58cb02a5a",
@@ -1064,7 +1215,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "b5bca19b-dd31-578c-a6bf-caa58cb02a5a",
@@ -1073,7 +1225,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": "6dc670bb-49e2-5e6e-8dc6-5fdda6f53bbf"
+          "choiceOptionId": "6dc670bb-49e2-5e6e-8dc6-5fdda6f53bbf",
+          "dateEntries": null
         },
         {
           "cardId": "b5bca19b-dd31-578c-a6bf-caa58cb02a5a",
@@ -1082,7 +1235,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "b5bca19b-dd31-578c-a6bf-caa58cb02a5a",
@@ -1091,7 +1245,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "b5bca19b-dd31-578c-a6bf-caa58cb02a5a",
@@ -1100,7 +1255,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": "25285a1c-6790-5b34-8597-4b2bd4b22c68"
+          "choiceOptionId": "25285a1c-6790-5b34-8597-4b2bd4b22c68",
+          "dateEntries": null
         },
         {
           "cardId": "b5bca19b-dd31-578c-a6bf-caa58cb02a5a",
@@ -1109,7 +1265,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "b5bca19b-dd31-578c-a6bf-caa58cb02a5a",
@@ -1118,7 +1275,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": "639aa475-6bf5-5c89-a1e7-50f753e09725"
+          "choiceOptionId": "639aa475-6bf5-5c89-a1e7-50f753e09725",
+          "dateEntries": null
         },
         {
           "cardId": "b5bca19b-dd31-578c-a6bf-caa58cb02a5a",
@@ -1127,7 +1285,13 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": [
+            {
+              "id": "f8730908-40ec-5e4b-b9ea-42108dd6c4e0",
+              "reminder": null
+            }
+          ]
         },
         {
           "cardId": "b5bca19b-dd31-578c-a6bf-caa58cb02a5a",
@@ -1136,7 +1300,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "b5bca19b-dd31-578c-a6bf-caa58cb02a5a",
@@ -1145,7 +1310,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "b5bca19b-dd31-578c-a6bf-caa58cb02a5a",
@@ -1154,7 +1320,8 @@
           "number": "12,24,12",
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "b5bca19b-dd31-578c-a6bf-caa58cb02a5a",
@@ -1163,7 +1330,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "b5bca19b-dd31-578c-a6bf-caa58cb02a5a",
@@ -1172,7 +1340,33 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": [
+            {
+              "id": "c58d5260-bc3f-5f70-9182-c2ddc454a7c4",
+              "reminder": null
+            },
+            {
+              "id": "3fe70d3d-2bc8-5fea-aecf-14c1d7d91a3d",
+              "reminder": null
+            },
+            {
+              "id": "80d15044-1901-5e97-8dc2-50e89d36d132",
+              "reminder": null
+            },
+            {
+              "id": "43f606ee-fa63-5652-bd4c-8728fc725547",
+              "reminder": null
+            },
+            {
+              "id": "f084d519-62bd-59aa-916b-97dfdc0cefb6",
+              "reminder": null
+            },
+            {
+              "id": "2528b46d-5184-5466-b4c9-69913c8c7d44",
+              "reminder": null
+            }
+          ]
         },
         {
           "cardId": "f1ce39c9-acbd-58bd-a879-988f8f275ccd",
@@ -1181,7 +1375,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "f1ce39c9-acbd-58bd-a879-988f8f275ccd",
@@ -1190,7 +1385,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "f1ce39c9-acbd-58bd-a879-988f8f275ccd",
@@ -1199,7 +1395,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": "0898cff2-7739-516e-940e-9b8e8fe22c54"
+          "choiceOptionId": "0898cff2-7739-516e-940e-9b8e8fe22c54",
+          "dateEntries": null
         },
         {
           "cardId": "f1ce39c9-acbd-58bd-a879-988f8f275ccd",
@@ -1208,7 +1405,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         }
       ]
     },
@@ -1256,47 +1454,47 @@
       "cards": [
         {
           "id": "295667ea-2834-5157-8a44-31377fcac1e5",
-          "creationOrder": 4
+          "addedAt": "2026-01-04T00:00:00Z"
         },
         {
           "id": "46c351fa-b566-5251-99b6-052a21c6fd4d",
-          "creationOrder": 6
+          "addedAt": "2026-01-06T00:00:00Z"
         },
         {
           "id": "6cf79664-d24f-55ee-bb33-0747caacfa35",
-          "creationOrder": 8
+          "addedAt": "2026-01-08T00:00:00Z"
         },
         {
           "id": "7f4e2b9a-f390-50b6-a811-bf5d7c71e61b",
-          "creationOrder": 7
+          "addedAt": "2026-01-07T00:00:00Z"
         },
         {
           "id": "8f9467ce-c543-5ba4-aa61-a554124f3100",
-          "creationOrder": 11
+          "addedAt": "2026-01-11T00:00:00Z"
         },
         {
           "id": "91ed4fa5-87b8-5a45-8d10-48134074267b",
-          "creationOrder": 10
+          "addedAt": "2026-01-10T00:00:00Z"
         },
         {
           "id": "9f180dda-fe02-56d6-8c03-46c059b48e48",
-          "creationOrder": 5
+          "addedAt": "2026-01-05T00:00:00Z"
         },
         {
           "id": "a62acc26-3564-5277-a166-a44df99b6e09",
-          "creationOrder": 1
+          "addedAt": "2026-01-01T00:00:00Z"
         },
         {
           "id": "aa729d35-77df-5d08-a048-e028733ab649",
-          "creationOrder": 3
+          "addedAt": "2026-01-03T00:00:00Z"
         },
         {
           "id": "ad1d7800-ecec-577d-badc-29ffe2ca4a76",
-          "creationOrder": 9
+          "addedAt": "2026-01-09T00:00:00Z"
         },
         {
           "id": "c5b223e7-0107-561c-bb1b-8df481480258",
-          "creationOrder": 2
+          "addedAt": "2026-01-02T00:00:00Z"
         }
       ],
       "choiceOptions": [
@@ -1327,7 +1525,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "295667ea-2834-5157-8a44-31377fcac1e5",
@@ -1336,7 +1535,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": "59e7d1ad-1dc9-550e-88de-05f49d0bac6d"
+          "choiceOptionId": "59e7d1ad-1dc9-550e-88de-05f49d0bac6d",
+          "dateEntries": null
         },
         {
           "cardId": "295667ea-2834-5157-8a44-31377fcac1e5",
@@ -1345,7 +1545,8 @@
           "number": "-5.25",
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "46c351fa-b566-5251-99b6-052a21c6fd4d",
@@ -1354,7 +1555,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "46c351fa-b566-5251-99b6-052a21c6fd4d",
@@ -1363,7 +1565,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": "8d986b3b-c968-5ba2-912f-62c19a99b7d9"
+          "choiceOptionId": "8d986b3b-c968-5ba2-912f-62c19a99b7d9",
+          "dateEntries": null
         },
         {
           "cardId": "6cf79664-d24f-55ee-bb33-0747caacfa35",
@@ -1372,7 +1575,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "6cf79664-d24f-55ee-bb33-0747caacfa35",
@@ -1381,7 +1585,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": "59e7d1ad-1dc9-550e-88de-05f49d0bac6d"
+          "choiceOptionId": "59e7d1ad-1dc9-550e-88de-05f49d0bac6d",
+          "dateEntries": null
         },
         {
           "cardId": "6cf79664-d24f-55ee-bb33-0747caacfa35",
@@ -1390,7 +1595,8 @@
           "number": "1/3",
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "7f4e2b9a-f390-50b6-a811-bf5d7c71e61b",
@@ -1399,7 +1605,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "8f9467ce-c543-5ba4-aa61-a554124f3100",
@@ -1408,7 +1615,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "8f9467ce-c543-5ba4-aa61-a554124f3100",
@@ -1417,7 +1625,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": "59e7d1ad-1dc9-550e-88de-05f49d0bac6d"
+          "choiceOptionId": "59e7d1ad-1dc9-550e-88de-05f49d0bac6d",
+          "dateEntries": null
         },
         {
           "cardId": "8f9467ce-c543-5ba4-aa61-a554124f3100",
@@ -1426,7 +1635,8 @@
           "number": "0.5",
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "91ed4fa5-87b8-5a45-8d10-48134074267b",
@@ -1435,7 +1645,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "91ed4fa5-87b8-5a45-8d10-48134074267b",
@@ -1444,7 +1655,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": "6db29463-f724-5e7b-9e09-78c704086826"
+          "choiceOptionId": "6db29463-f724-5e7b-9e09-78c704086826",
+          "dateEntries": null
         },
         {
           "cardId": "91ed4fa5-87b8-5a45-8d10-48134074267b",
@@ -1453,7 +1665,8 @@
           "number": "2/4",
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "9f180dda-fe02-56d6-8c03-46c059b48e48",
@@ -1462,7 +1675,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "9f180dda-fe02-56d6-8c03-46c059b48e48",
@@ -1471,7 +1685,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": "6db29463-f724-5e7b-9e09-78c704086826"
+          "choiceOptionId": "6db29463-f724-5e7b-9e09-78c704086826",
+          "dateEntries": null
         },
         {
           "cardId": "9f180dda-fe02-56d6-8c03-46c059b48e48",
@@ -1480,7 +1695,8 @@
           "number": "0",
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "a62acc26-3564-5277-a166-a44df99b6e09",
@@ -1489,7 +1705,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "a62acc26-3564-5277-a166-a44df99b6e09",
@@ -1498,7 +1715,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": "59e7d1ad-1dc9-550e-88de-05f49d0bac6d"
+          "choiceOptionId": "59e7d1ad-1dc9-550e-88de-05f49d0bac6d",
+          "dateEntries": null
         },
         {
           "cardId": "a62acc26-3564-5277-a166-a44df99b6e09",
@@ -1507,7 +1725,8 @@
           "number": "1234567890.0000000000000001,3,-2.5,3",
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "aa729d35-77df-5d08-a048-e028733ab649",
@@ -1516,7 +1735,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "aa729d35-77df-5d08-a048-e028733ab649",
@@ -1525,7 +1745,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": "8d986b3b-c968-5ba2-912f-62c19a99b7d9"
+          "choiceOptionId": "8d986b3b-c968-5ba2-912f-62c19a99b7d9",
+          "dateEntries": null
         },
         {
           "cardId": "aa729d35-77df-5d08-a048-e028733ab649",
@@ -1534,7 +1755,8 @@
           "number": "0",
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "ad1d7800-ecec-577d-badc-29ffe2ca4a76",
@@ -1543,7 +1765,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "ad1d7800-ecec-577d-badc-29ffe2ca4a76",
@@ -1552,7 +1775,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": "8d986b3b-c968-5ba2-912f-62c19a99b7d9"
+          "choiceOptionId": "8d986b3b-c968-5ba2-912f-62c19a99b7d9",
+          "dateEntries": null
         },
         {
           "cardId": "ad1d7800-ecec-577d-badc-29ffe2ca4a76",
@@ -1561,7 +1785,8 @@
           "number": "1/2",
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "c5b223e7-0107-561c-bb1b-8df481480258",
@@ -1570,7 +1795,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "c5b223e7-0107-561c-bb1b-8df481480258",
@@ -1579,7 +1805,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": "6db29463-f724-5e7b-9e09-78c704086826"
+          "choiceOptionId": "6db29463-f724-5e7b-9e09-78c704086826",
+          "dateEntries": null
         },
         {
           "cardId": "c5b223e7-0107-561c-bb1b-8df481480258",
@@ -1588,7 +1815,8 @@
           "number": "1234567890.0000000000000002",
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         }
       ]
     },
@@ -1627,27 +1855,27 @@
       "cards": [
         {
           "id": "005b4557-8ae9-5f37-a3ce-9f1d90358848",
-          "creationOrder": 1
+          "addedAt": "2026-01-01T00:00:00Z"
         },
         {
           "id": "077dabb0-509b-5a7e-a0b8-8044bea60ccf",
-          "creationOrder": 6
+          "addedAt": "2026-01-06T00:00:00Z"
         },
         {
           "id": "1af324ea-485f-514c-839f-69442a2b5f89",
-          "creationOrder": 2
+          "addedAt": "2026-01-02T00:00:00Z"
         },
         {
           "id": "1de02613-19fc-5df4-aea0-b9844fc3d735",
-          "creationOrder": 5
+          "addedAt": "2026-01-05T00:00:00Z"
         },
         {
           "id": "57d118b1-ec7b-55a2-b85a-4168b5310d68",
-          "creationOrder": 3
+          "addedAt": "2026-01-03T00:00:00Z"
         },
         {
           "id": "64768eb8-b96f-589a-a0d8-982e81650011",
-          "creationOrder": 4
+          "addedAt": "2026-01-04T00:00:00Z"
         }
       ],
       "choiceOptions": [],
@@ -1659,7 +1887,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "005b4557-8ae9-5f37-a3ce-9f1d90358848",
@@ -1668,7 +1897,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "077dabb0-509b-5a7e-a0b8-8044bea60ccf",
@@ -1677,7 +1907,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "1af324ea-485f-514c-839f-69442a2b5f89",
@@ -1686,7 +1917,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "1af324ea-485f-514c-839f-69442a2b5f89",
@@ -1695,7 +1927,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "1de02613-19fc-5df4-aea0-b9844fc3d735",
@@ -1704,7 +1937,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "57d118b1-ec7b-55a2-b85a-4168b5310d68",
@@ -1713,7 +1947,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "57d118b1-ec7b-55a2-b85a-4168b5310d68",
@@ -1722,7 +1957,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "64768eb8-b96f-589a-a0d8-982e81650011",
@@ -1731,7 +1967,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "64768eb8-b96f-589a-a0d8-982e81650011",
@@ -1740,7 +1977,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         }
       ]
     },
@@ -1779,71 +2017,71 @@
       "cards": [
         {
           "id": "0fe59d57-e1dd-5e5c-8f23-b529362446ea",
-          "creationOrder": 17
+          "addedAt": "2026-01-17T00:00:00Z"
         },
         {
           "id": "17fb35cb-7e01-554c-97f7-d39d1978fb9a",
-          "creationOrder": 7
+          "addedAt": "2026-01-07T00:00:00Z"
         },
         {
           "id": "2e131aae-694f-5923-af22-797725a06cb7",
-          "creationOrder": 14
+          "addedAt": "2026-01-14T00:00:00Z"
         },
         {
           "id": "373b859f-266e-5e74-a043-99e336f84cb2",
-          "creationOrder": 12
+          "addedAt": "2026-01-12T00:00:00Z"
         },
         {
           "id": "66438417-be56-5a6c-8674-cbe39735a42b",
-          "creationOrder": 13
+          "addedAt": "2026-01-13T00:00:00Z"
         },
         {
           "id": "72c363d6-cbe9-5604-a1ce-2e3e596df99c",
-          "creationOrder": 15
+          "addedAt": "2026-01-15T00:00:00Z"
         },
         {
           "id": "7ff34f2f-622a-5206-aca1-b9683825372f",
-          "creationOrder": 16
+          "addedAt": "2026-01-16T00:00:00Z"
         },
         {
           "id": "9377b0da-349a-5f46-8c8c-066be1e79895",
-          "creationOrder": 2
+          "addedAt": "2026-01-02T00:00:00Z"
         },
         {
           "id": "9bc2b73b-63db-5803-bdfa-98489a2f26cb",
-          "creationOrder": 5
+          "addedAt": "2026-01-05T00:00:00Z"
         },
         {
           "id": "9c23180b-6d9d-5dee-a9a8-b54e82467f89",
-          "creationOrder": 6
+          "addedAt": "2026-01-06T00:00:00Z"
         },
         {
           "id": "9e07f0a2-85ce-5452-b945-211dcc0d8208",
-          "creationOrder": 4
+          "addedAt": "2026-01-04T00:00:00Z"
         },
         {
           "id": "d7c6cfd1-95d3-5708-9cde-70ba340ce1f7",
-          "creationOrder": 11
+          "addedAt": "2026-01-11T00:00:00Z"
         },
         {
           "id": "e4bd4f6d-30cd-5f99-85b0-d784af1d11e3",
-          "creationOrder": 1
+          "addedAt": "2026-01-01T00:00:00Z"
         },
         {
           "id": "e917527f-e9dd-58b6-be24-06ef93bab06b",
-          "creationOrder": 8
+          "addedAt": "2026-01-08T00:00:00Z"
         },
         {
           "id": "ead95ec5-4f62-50f0-b3b0-55ae64c12788",
-          "creationOrder": 9
+          "addedAt": "2026-01-09T00:00:00Z"
         },
         {
           "id": "f82179a5-38d9-503e-b629-edafcf02c8a9",
-          "creationOrder": 10
+          "addedAt": "2026-01-10T00:00:00Z"
         },
         {
           "id": "feac50e5-f579-5ff6-a58f-638e613685d4",
-          "creationOrder": 3
+          "addedAt": "2026-01-03T00:00:00Z"
         }
       ],
       "choiceOptions": [],
@@ -1855,7 +2093,13 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": [
+            {
+              "id": "63478f2e-78bb-5c4a-9bd1-3a278df1f9e0",
+              "reminder": null
+            }
+          ]
         },
         {
           "cardId": "0fe59d57-e1dd-5e5c-8f23-b529362446ea",
@@ -1864,7 +2108,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "17fb35cb-7e01-554c-97f7-d39d1978fb9a",
@@ -1873,7 +2118,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "2e131aae-694f-5923-af22-797725a06cb7",
@@ -1882,7 +2128,13 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": [
+            {
+              "id": "515e180b-000d-5f76-a4de-e45953b9e1fd",
+              "reminder": null
+            }
+          ]
         },
         {
           "cardId": "2e131aae-694f-5923-af22-797725a06cb7",
@@ -1891,7 +2143,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "373b859f-266e-5e74-a043-99e336f84cb2",
@@ -1900,7 +2153,13 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": [
+            {
+              "id": "e11e72a0-94dc-580c-9f70-aeded836b2b8",
+              "reminder": null
+            }
+          ]
         },
         {
           "cardId": "373b859f-266e-5e74-a043-99e336f84cb2",
@@ -1909,7 +2168,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "66438417-be56-5a6c-8674-cbe39735a42b",
@@ -1918,7 +2178,13 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": [
+            {
+              "id": "9bb369be-1e91-51d1-8fc7-ccab3aa43728",
+              "reminder": null
+            }
+          ]
         },
         {
           "cardId": "66438417-be56-5a6c-8674-cbe39735a42b",
@@ -1927,7 +2193,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "72c363d6-cbe9-5604-a1ce-2e3e596df99c",
@@ -1936,7 +2203,13 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": [
+            {
+              "id": "7436468e-fccf-56c1-977a-d9eeec281d37",
+              "reminder": null
+            }
+          ]
         },
         {
           "cardId": "72c363d6-cbe9-5604-a1ce-2e3e596df99c",
@@ -1945,7 +2218,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "7ff34f2f-622a-5206-aca1-b9683825372f",
@@ -1954,7 +2228,13 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": [
+            {
+              "id": "e0f29241-6788-5135-b146-2dce68ebe4ab",
+              "reminder": null
+            }
+          ]
         },
         {
           "cardId": "7ff34f2f-622a-5206-aca1-b9683825372f",
@@ -1963,7 +2243,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "9377b0da-349a-5f46-8c8c-066be1e79895",
@@ -1972,7 +2253,13 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": [
+            {
+              "id": "196a1b7d-2a5d-56db-9b26-675effe8deac",
+              "reminder": null
+            }
+          ]
         },
         {
           "cardId": "9377b0da-349a-5f46-8c8c-066be1e79895",
@@ -1981,7 +2268,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "9bc2b73b-63db-5803-bdfa-98489a2f26cb",
@@ -1990,7 +2278,13 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": [
+            {
+              "id": "449f9841-3a7b-540e-ade8-1485aa878733",
+              "reminder": null
+            }
+          ]
         },
         {
           "cardId": "9bc2b73b-63db-5803-bdfa-98489a2f26cb",
@@ -1999,7 +2293,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "9c23180b-6d9d-5dee-a9a8-b54e82467f89",
@@ -2008,7 +2303,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "9e07f0a2-85ce-5452-b945-211dcc0d8208",
@@ -2017,7 +2313,25 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": [
+            {
+              "id": "fbbc44fe-9de0-5c16-8332-27a0c5cdd9b0",
+              "reminder": null
+            },
+            {
+              "id": "d76383e9-6e98-55e9-8b3d-68d267c45d27",
+              "reminder": null
+            },
+            {
+              "id": "7e1dc787-78e7-5234-9e82-0f99f1560802",
+              "reminder": null
+            },
+            {
+              "id": "6c996a27-ab71-5c73-bf1a-2601b41425e4",
+              "reminder": null
+            }
+          ]
         },
         {
           "cardId": "9e07f0a2-85ce-5452-b945-211dcc0d8208",
@@ -2026,7 +2340,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "d7c6cfd1-95d3-5708-9cde-70ba340ce1f7",
@@ -2035,7 +2350,13 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": [
+            {
+              "id": "57a3e2b6-0b02-5b60-a100-af8ea6ceb7c3",
+              "reminder": null
+            }
+          ]
         },
         {
           "cardId": "d7c6cfd1-95d3-5708-9cde-70ba340ce1f7",
@@ -2044,7 +2365,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "e4bd4f6d-30cd-5f99-85b0-d784af1d11e3",
@@ -2053,7 +2375,13 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": [
+            {
+              "id": "92c32c3a-1c23-50ac-9efb-8dd7ce80fcef",
+              "reminder": null
+            }
+          ]
         },
         {
           "cardId": "e4bd4f6d-30cd-5f99-85b0-d784af1d11e3",
@@ -2062,7 +2390,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "e917527f-e9dd-58b6-be24-06ef93bab06b",
@@ -2071,7 +2400,13 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": [
+            {
+              "id": "f0aaccbc-e79e-5902-a037-b3871552e873",
+              "reminder": null
+            }
+          ]
         },
         {
           "cardId": "e917527f-e9dd-58b6-be24-06ef93bab06b",
@@ -2080,7 +2415,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "ead95ec5-4f62-50f0-b3b0-55ae64c12788",
@@ -2089,7 +2425,13 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": [
+            {
+              "id": "d7f5466c-22c7-5e34-b225-f9fbc74a3712",
+              "reminder": null
+            }
+          ]
         },
         {
           "cardId": "ead95ec5-4f62-50f0-b3b0-55ae64c12788",
@@ -2098,7 +2440,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "f82179a5-38d9-503e-b629-edafcf02c8a9",
@@ -2107,7 +2450,13 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": [
+            {
+              "id": "dcf9a203-a786-5b36-bc89-96dc8b5bd216",
+              "reminder": null
+            }
+          ]
         },
         {
           "cardId": "f82179a5-38d9-503e-b629-edafcf02c8a9",
@@ -2116,7 +2465,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "feac50e5-f579-5ff6-a58f-638e613685d4",
@@ -2125,7 +2475,13 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": [
+            {
+              "id": "1b44caf1-2dad-51d9-bb62-c0af4902a238",
+              "reminder": null
+            }
+          ]
         },
         {
           "cardId": "feac50e5-f579-5ff6-a58f-638e613685d4",
@@ -2134,7 +2490,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         }
       ]
     },
@@ -2173,71 +2530,71 @@
       "cards": [
         {
           "id": "0e5f3df2-6099-54f6-837f-ab3ab08d010a",
-          "creationOrder": 16
+          "addedAt": "2026-01-16T00:00:00Z"
         },
         {
           "id": "226dd138-19cb-515a-804f-b8776c7b097f",
-          "creationOrder": 13
+          "addedAt": "2026-01-13T00:00:00Z"
         },
         {
           "id": "483a7a3c-3074-56c1-a114-9c093c40c782",
-          "creationOrder": 1
+          "addedAt": "2026-01-01T00:00:00Z"
         },
         {
           "id": "5f243c14-ca44-5c4a-b8ea-109c307559b1",
-          "creationOrder": 10
+          "addedAt": "2026-01-10T00:00:00Z"
         },
         {
           "id": "6a9b7f2c-76fe-57e2-a6f1-6564760cbff6",
-          "creationOrder": 9
+          "addedAt": "2026-01-09T00:00:00Z"
         },
         {
           "id": "6c88b784-2f6d-5599-9fb4-d8a06dc462fa",
-          "creationOrder": 8
+          "addedAt": "2026-01-08T00:00:00Z"
         },
         {
           "id": "6fa39f7c-622d-506a-bca5-1d27da75a560",
-          "creationOrder": 17
+          "addedAt": "2026-01-17T00:00:00Z"
         },
         {
           "id": "933e7e1c-0605-58dc-a53a-2f1062f719d4",
-          "creationOrder": 2
+          "addedAt": "2026-01-02T00:00:00Z"
         },
         {
           "id": "986d53c3-ae4c-5b5b-b04a-4c3f84b6e6c1",
-          "creationOrder": 5
+          "addedAt": "2026-01-05T00:00:00Z"
         },
         {
           "id": "b1d33164-ba9b-525a-ad43-e7c5c9387300",
-          "creationOrder": 3
+          "addedAt": "2026-01-03T00:00:00Z"
         },
         {
           "id": "c68e4f24-1092-5672-85e5-8ab647f5e7da",
-          "creationOrder": 6
+          "addedAt": "2026-01-06T00:00:00Z"
         },
         {
           "id": "d74d5e52-71e7-5ee8-8e4a-06c3207bf601",
-          "creationOrder": 12
+          "addedAt": "2026-01-12T00:00:00Z"
         },
         {
           "id": "e08f463c-75a9-52b0-b9ce-777025ac0306",
-          "creationOrder": 14
+          "addedAt": "2026-01-14T00:00:00Z"
         },
         {
           "id": "e5caa04a-fafa-5411-ac0f-09c5185d747f",
-          "creationOrder": 11
+          "addedAt": "2026-01-11T00:00:00Z"
         },
         {
           "id": "ebcbf366-5209-5001-8093-5eb2174fda20",
-          "creationOrder": 15
+          "addedAt": "2026-01-15T00:00:00Z"
         },
         {
           "id": "ee94ae0f-8673-5fd2-9689-ab4a3de98b6e",
-          "creationOrder": 4
+          "addedAt": "2026-01-04T00:00:00Z"
         },
         {
           "id": "ef915e42-621e-5e53-b148-630a724da54d",
-          "creationOrder": 7
+          "addedAt": "2026-01-07T00:00:00Z"
         }
       ],
       "choiceOptions": [],
@@ -2249,7 +2606,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "0e5f3df2-6099-54f6-837f-ab3ab08d010a",
@@ -2258,7 +2616,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "226dd138-19cb-515a-804f-b8776c7b097f",
@@ -2267,7 +2626,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "226dd138-19cb-515a-804f-b8776c7b097f",
@@ -2276,7 +2636,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "483a7a3c-3074-56c1-a114-9c093c40c782",
@@ -2285,7 +2646,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "483a7a3c-3074-56c1-a114-9c093c40c782",
@@ -2294,7 +2656,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "5f243c14-ca44-5c4a-b8ea-109c307559b1",
@@ -2303,7 +2666,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "5f243c14-ca44-5c4a-b8ea-109c307559b1",
@@ -2312,7 +2676,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "6a9b7f2c-76fe-57e2-a6f1-6564760cbff6",
@@ -2321,7 +2686,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "6a9b7f2c-76fe-57e2-a6f1-6564760cbff6",
@@ -2330,7 +2696,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "6c88b784-2f6d-5599-9fb4-d8a06dc462fa",
@@ -2339,7 +2706,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "6c88b784-2f6d-5599-9fb4-d8a06dc462fa",
@@ -2348,7 +2716,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "6fa39f7c-622d-506a-bca5-1d27da75a560",
@@ -2357,7 +2726,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "6fa39f7c-622d-506a-bca5-1d27da75a560",
@@ -2366,7 +2736,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "933e7e1c-0605-58dc-a53a-2f1062f719d4",
@@ -2375,7 +2746,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "933e7e1c-0605-58dc-a53a-2f1062f719d4",
@@ -2384,7 +2756,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "986d53c3-ae4c-5b5b-b04a-4c3f84b6e6c1",
@@ -2393,7 +2766,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "986d53c3-ae4c-5b5b-b04a-4c3f84b6e6c1",
@@ -2402,7 +2776,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "b1d33164-ba9b-525a-ad43-e7c5c9387300",
@@ -2411,7 +2786,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "b1d33164-ba9b-525a-ad43-e7c5c9387300",
@@ -2420,7 +2796,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "c68e4f24-1092-5672-85e5-8ab647f5e7da",
@@ -2429,7 +2806,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "d74d5e52-71e7-5ee8-8e4a-06c3207bf601",
@@ -2438,7 +2816,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "d74d5e52-71e7-5ee8-8e4a-06c3207bf601",
@@ -2447,7 +2826,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "e08f463c-75a9-52b0-b9ce-777025ac0306",
@@ -2456,7 +2836,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "e08f463c-75a9-52b0-b9ce-777025ac0306",
@@ -2465,7 +2846,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "e5caa04a-fafa-5411-ac0f-09c5185d747f",
@@ -2474,7 +2856,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "e5caa04a-fafa-5411-ac0f-09c5185d747f",
@@ -2483,7 +2866,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "ebcbf366-5209-5001-8093-5eb2174fda20",
@@ -2492,7 +2876,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "ebcbf366-5209-5001-8093-5eb2174fda20",
@@ -2501,7 +2886,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "ee94ae0f-8673-5fd2-9689-ab4a3de98b6e",
@@ -2510,7 +2896,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "ee94ae0f-8673-5fd2-9689-ab4a3de98b6e",
@@ -2519,7 +2906,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "ef915e42-621e-5e53-b148-630a724da54d",
@@ -2528,7 +2916,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         }
       ]
     },
@@ -2576,31 +2965,31 @@
       "cards": [
         {
           "id": "6b9c641a-c340-561b-9e6c-cfaa71101910",
-          "creationOrder": 3
+          "addedAt": "2026-01-03T00:00:00Z"
         },
         {
           "id": "7a187548-4988-5d9d-ba20-1edb52536c0b",
-          "creationOrder": 2
+          "addedAt": "2026-01-02T00:00:00Z"
         },
         {
           "id": "91ba5971-8c52-5f59-979c-e070002a0db3",
-          "creationOrder": 5
+          "addedAt": "2026-01-05T00:00:00Z"
         },
         {
           "id": "bebf34bf-7465-5549-8be3-207db0dbdbd0",
-          "creationOrder": 6
+          "addedAt": "2026-01-06T00:00:00Z"
         },
         {
           "id": "bfdf934f-e084-58a6-a69d-3583d4a46c4f",
-          "creationOrder": 1
+          "addedAt": "2026-01-01T00:00:00Z"
         },
         {
           "id": "c2f06619-9e58-5896-82d6-fe2f87948c6b",
-          "creationOrder": 4
+          "addedAt": "2026-01-04T00:00:00Z"
         },
         {
           "id": "ea95c0e8-6a8b-5858-8d28-56e98cd930bd",
-          "creationOrder": 7
+          "addedAt": "2026-01-07T00:00:00Z"
         }
       ],
       "choiceOptions": [
@@ -2649,7 +3038,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "6b9c641a-c340-561b-9e6c-cfaa71101910",
@@ -2658,7 +3048,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": "0fc7c32e-d298-5626-af4d-10f373e3af80"
+          "choiceOptionId": "0fc7c32e-d298-5626-af4d-10f373e3af80",
+          "dateEntries": null
         },
         {
           "cardId": "7a187548-4988-5d9d-ba20-1edb52536c0b",
@@ -2667,7 +3058,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "7a187548-4988-5d9d-ba20-1edb52536c0b",
@@ -2676,7 +3068,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": "debd64b9-ef14-5387-8f8a-dec82bcf22df"
+          "choiceOptionId": "debd64b9-ef14-5387-8f8a-dec82bcf22df",
+          "dateEntries": null
         },
         {
           "cardId": "91ba5971-8c52-5f59-979c-e070002a0db3",
@@ -2685,7 +3078,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "bebf34bf-7465-5549-8be3-207db0dbdbd0",
@@ -2694,7 +3088,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": "c4bc3f4d-7609-5000-952f-d0db028de2b8"
+          "choiceOptionId": "c4bc3f4d-7609-5000-952f-d0db028de2b8",
+          "dateEntries": null
         },
         {
           "cardId": "bebf34bf-7465-5549-8be3-207db0dbdbd0",
@@ -2703,7 +3098,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "bfdf934f-e084-58a6-a69d-3583d4a46c4f",
@@ -2712,7 +3108,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "bfdf934f-e084-58a6-a69d-3583d4a46c4f",
@@ -2721,7 +3118,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": "8ee061d1-91cf-51f4-b9c7-84ac148ddc66"
+          "choiceOptionId": "8ee061d1-91cf-51f4-b9c7-84ac148ddc66",
+          "dateEntries": null
         },
         {
           "cardId": "c2f06619-9e58-5896-82d6-fe2f87948c6b",
@@ -2730,7 +3128,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "c2f06619-9e58-5896-82d6-fe2f87948c6b",
@@ -2739,7 +3138,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": "debd64b9-ef14-5387-8f8a-dec82bcf22df"
+          "choiceOptionId": "debd64b9-ef14-5387-8f8a-dec82bcf22df",
+          "dateEntries": null
         },
         {
           "cardId": "ea95c0e8-6a8b-5858-8d28-56e98cd930bd",
@@ -2748,7 +3148,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": "0fc7c32e-d298-5626-af4d-10f373e3af80"
+          "choiceOptionId": "0fc7c32e-d298-5626-af4d-10f373e3af80",
+          "dateEntries": null
         }
       ]
     },
@@ -2796,31 +3197,31 @@
       "cards": [
         {
           "id": "133ef381-1db8-5f3c-bf55-c761550ebdef",
-          "creationOrder": 6
+          "addedAt": "2026-01-06T00:00:00Z"
         },
         {
           "id": "1b3cf387-a26d-5748-b9cd-f335b200f351",
-          "creationOrder": 5
+          "addedAt": "2026-01-05T00:00:00Z"
         },
         {
           "id": "4d7ce813-e92a-5166-b815-e049fbca8e30",
-          "creationOrder": 7
+          "addedAt": "2026-01-07T00:00:00Z"
         },
         {
           "id": "96da01a5-9f49-5f5e-b04c-d9faa68dd48e",
-          "creationOrder": 4
+          "addedAt": "2026-01-04T00:00:00Z"
         },
         {
           "id": "aedd3cca-ef4a-5e5d-a97e-cd174c23b01b",
-          "creationOrder": 2
+          "addedAt": "2026-01-02T00:00:00Z"
         },
         {
           "id": "b5f8b169-a690-5c95-8104-2a46239a7eb1",
-          "creationOrder": 3
+          "addedAt": "2026-01-03T00:00:00Z"
         },
         {
           "id": "c46156f7-4acd-5f21-89ab-2b587b4b6c06",
-          "creationOrder": 1
+          "addedAt": "2026-01-01T00:00:00Z"
         }
       ],
       "choiceOptions": [
@@ -2857,7 +3258,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "1b3cf387-a26d-5748-b9cd-f335b200f351",
@@ -2866,7 +3268,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "4d7ce813-e92a-5166-b815-e049fbca8e30",
@@ -2875,7 +3278,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": "16d86904-6e02-5d17-85ea-40db40ae2a39"
+          "choiceOptionId": "16d86904-6e02-5d17-85ea-40db40ae2a39",
+          "dateEntries": null
         },
         {
           "cardId": "96da01a5-9f49-5f5e-b04c-d9faa68dd48e",
@@ -2884,7 +3288,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "96da01a5-9f49-5f5e-b04c-d9faa68dd48e",
@@ -2893,7 +3298,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": "16d86904-6e02-5d17-85ea-40db40ae2a39"
+          "choiceOptionId": "16d86904-6e02-5d17-85ea-40db40ae2a39",
+          "dateEntries": null
         },
         {
           "cardId": "aedd3cca-ef4a-5e5d-a97e-cd174c23b01b",
@@ -2902,7 +3308,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "aedd3cca-ef4a-5e5d-a97e-cd174c23b01b",
@@ -2911,7 +3318,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": "16d86904-6e02-5d17-85ea-40db40ae2a39"
+          "choiceOptionId": "16d86904-6e02-5d17-85ea-40db40ae2a39",
+          "dateEntries": null
         },
         {
           "cardId": "b5f8b169-a690-5c95-8104-2a46239a7eb1",
@@ -2920,7 +3328,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "b5f8b169-a690-5c95-8104-2a46239a7eb1",
@@ -2929,7 +3338,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": "0ebd8e2a-4866-57ea-aae3-2cf48ce34fb0"
+          "choiceOptionId": "0ebd8e2a-4866-57ea-aae3-2cf48ce34fb0",
+          "dateEntries": null
         },
         {
           "cardId": "c46156f7-4acd-5f21-89ab-2b587b4b6c06",
@@ -2938,7 +3348,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "c46156f7-4acd-5f21-89ab-2b587b4b6c06",
@@ -2947,7 +3358,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": "8be1cfd4-3e73-559c-9b7b-f6e219bc2432"
+          "choiceOptionId": "8be1cfd4-3e73-559c-9b7b-f6e219bc2432",
+          "dateEntries": null
         },
         {
           "cardId": "c46156f7-4acd-5f21-89ab-2b587b4b6c06",
@@ -2956,7 +3368,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": "65c2e404-e809-5b06-be5d-eaa65cb8450a"
+          "choiceOptionId": "65c2e404-e809-5b06-be5d-eaa65cb8450a",
+          "dateEntries": null
         }
       ]
     },
@@ -3013,31 +3426,31 @@
       "cards": [
         {
           "id": "213fa4b7-f2e7-5d00-9c93-28ac366dbc12",
-          "creationOrder": 5
+          "addedAt": "2026-01-05T00:00:00Z"
         },
         {
           "id": "289a693c-0833-5d0f-a50a-62f7bab376a2",
-          "creationOrder": 1
+          "addedAt": "2026-01-01T00:00:00Z"
         },
         {
           "id": "2ef875a6-013f-5279-b26e-d87dc2e20d39",
-          "creationOrder": 7
+          "addedAt": "2026-01-07T00:00:00Z"
         },
         {
           "id": "362abbb7-638c-5a63-a8f3-716976fe018e",
-          "creationOrder": 6
+          "addedAt": "2026-01-06T00:00:00Z"
         },
         {
           "id": "3e0e3a1a-3a46-502a-81e8-127018345904",
-          "creationOrder": 4
+          "addedAt": "2026-01-04T00:00:00Z"
         },
         {
           "id": "694aba62-c272-5d80-b58e-a7d10da05ff8",
-          "creationOrder": 3
+          "addedAt": "2026-01-03T00:00:00Z"
         },
         {
           "id": "fced31d6-2d30-5fb0-864d-ec4a08d19cab",
-          "creationOrder": 2
+          "addedAt": "2026-01-02T00:00:00Z"
         }
       ],
       "choiceOptions": [],
@@ -3049,7 +3462,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "213fa4b7-f2e7-5d00-9c93-28ac366dbc12",
@@ -3058,7 +3472,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "289a693c-0833-5d0f-a50a-62f7bab376a2",
@@ -3067,7 +3482,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "289a693c-0833-5d0f-a50a-62f7bab376a2",
@@ -3076,7 +3492,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "289a693c-0833-5d0f-a50a-62f7bab376a2",
@@ -3085,7 +3502,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "289a693c-0833-5d0f-a50a-62f7bab376a2",
@@ -3094,7 +3512,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "2ef875a6-013f-5279-b26e-d87dc2e20d39",
@@ -3103,7 +3522,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "2ef875a6-013f-5279-b26e-d87dc2e20d39",
@@ -3112,7 +3532,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "362abbb7-638c-5a63-a8f3-716976fe018e",
@@ -3121,7 +3542,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "362abbb7-638c-5a63-a8f3-716976fe018e",
@@ -3130,7 +3552,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "3e0e3a1a-3a46-502a-81e8-127018345904",
@@ -3139,7 +3562,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "3e0e3a1a-3a46-502a-81e8-127018345904",
@@ -3148,7 +3572,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "694aba62-c272-5d80-b58e-a7d10da05ff8",
@@ -3157,7 +3582,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "694aba62-c272-5d80-b58e-a7d10da05ff8",
@@ -3166,7 +3592,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "694aba62-c272-5d80-b58e-a7d10da05ff8",
@@ -3175,7 +3602,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "fced31d6-2d30-5fb0-864d-ec4a08d19cab",
@@ -3184,7 +3612,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "fced31d6-2d30-5fb0-864d-ec4a08d19cab",
@@ -3193,7 +3622,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "fced31d6-2d30-5fb0-864d-ec4a08d19cab",
@@ -3202,7 +3632,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         }
       ]
     },
@@ -3250,15 +3681,15 @@
       "cards": [
         {
           "id": "060bdbde-6236-592b-bc2c-e30a8ed94f00",
-          "creationOrder": 1
+          "addedAt": "2026-01-01T00:00:00Z"
         },
         {
           "id": "07be61ba-f98b-587b-aefc-f04a02e45367",
-          "creationOrder": 3
+          "addedAt": "2026-01-03T00:00:00Z"
         },
         {
           "id": "3f5b97d0-0643-59e9-8b47-630adc58970a",
-          "creationOrder": 2
+          "addedAt": "2026-01-02T00:00:00Z"
         }
       ],
       "choiceOptions": [
@@ -3283,7 +3714,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "060bdbde-6236-592b-bc2c-e30a8ed94f00",
@@ -3292,7 +3724,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "060bdbde-6236-592b-bc2c-e30a8ed94f00",
@@ -3301,7 +3734,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": "017beaed-2902-5eee-b843-287c57f07345"
+          "choiceOptionId": "017beaed-2902-5eee-b843-287c57f07345",
+          "dateEntries": null
         },
         {
           "cardId": "07be61ba-f98b-587b-aefc-f04a02e45367",
@@ -3310,7 +3744,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "3f5b97d0-0643-59e9-8b47-630adc58970a",
@@ -3319,7 +3754,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "3f5b97d0-0643-59e9-8b47-630adc58970a",
@@ -3328,7 +3764,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "3f5b97d0-0643-59e9-8b47-630adc58970a",
@@ -3337,7 +3774,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": "b9dec382-e03a-592d-a2a7-e2a15623e2c0"
+          "choiceOptionId": "b9dec382-e03a-592d-a2a7-e2a15623e2c0",
+          "dateEntries": null
         }
       ]
     },
@@ -3403,63 +3841,63 @@
       "cards": [
         {
           "id": "012f41d4-bc95-57db-bfea-de4e6c521bd2",
-          "creationOrder": 4
+          "addedAt": "2026-01-04T00:00:00Z"
         },
         {
           "id": "18fee685-f735-5fd6-ba3b-24035e7c3dcb",
-          "creationOrder": 15
+          "addedAt": "2026-01-15T00:00:00Z"
         },
         {
           "id": "208910a6-1dda-55b3-bd6c-47e415f6dc58",
-          "creationOrder": 9
+          "addedAt": "2026-01-09T00:00:00Z"
         },
         {
           "id": "212aad83-53dd-5b90-a845-990a29c3cce0",
-          "creationOrder": 3
+          "addedAt": "2026-01-03T00:00:00Z"
         },
         {
           "id": "2438de0e-d66a-5fd3-a2ac-8ba4ade5c40b",
-          "creationOrder": 5
+          "addedAt": "2026-01-05T00:00:00Z"
         },
         {
           "id": "2eeb8665-a9a4-53a1-a738-fec54133c4a0",
-          "creationOrder": 1
+          "addedAt": "2026-01-01T00:00:00Z"
         },
         {
           "id": "3d8163c3-ca8c-5dee-9cd7-62ddd652ef11",
-          "creationOrder": 6
+          "addedAt": "2026-01-06T00:00:00Z"
         },
         {
           "id": "40a75a98-3255-569f-b67f-b575b36e12fc",
-          "creationOrder": 7
+          "addedAt": "2026-01-07T00:00:00Z"
         },
         {
           "id": "548504a5-219b-5fe3-8e0a-02c9fcb941b2",
-          "creationOrder": 13
+          "addedAt": "2026-01-13T00:00:00Z"
         },
         {
           "id": "5968d337-edba-57f2-92b4-6f7c19738e75",
-          "creationOrder": 8
+          "addedAt": "2026-01-08T00:00:00Z"
         },
         {
           "id": "5c5801e6-2202-5f1f-b41c-ab23cac8ef87",
-          "creationOrder": 14
+          "addedAt": "2026-01-14T00:00:00Z"
         },
         {
           "id": "6bfecb41-7637-50a4-b330-c23edced8390",
-          "creationOrder": 10
+          "addedAt": "2026-01-10T00:00:00Z"
         },
         {
           "id": "7f8c6cf5-6d7d-57d9-8c7f-a57dcf679590",
-          "creationOrder": 12
+          "addedAt": "2026-01-12T00:00:00Z"
         },
         {
           "id": "91ae1b95-c8e7-540f-a9f3-1e5902ed627c",
-          "creationOrder": 11
+          "addedAt": "2026-01-11T00:00:00Z"
         },
         {
           "id": "b12542df-1a40-5e3e-9b2c-eee9f740f175",
-          "creationOrder": 2
+          "addedAt": "2026-01-02T00:00:00Z"
         }
       ],
       "choiceOptions": [],
@@ -3471,7 +3909,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "012f41d4-bc95-57db-bfea-de4e6c521bd2",
@@ -3480,7 +3919,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "18fee685-f735-5fd6-ba3b-24035e7c3dcb",
@@ -3489,7 +3929,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "208910a6-1dda-55b3-bd6c-47e415f6dc58",
@@ -3498,7 +3939,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "208910a6-1dda-55b3-bd6c-47e415f6dc58",
@@ -3507,7 +3949,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "212aad83-53dd-5b90-a845-990a29c3cce0",
@@ -3516,7 +3959,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "212aad83-53dd-5b90-a845-990a29c3cce0",
@@ -3525,7 +3969,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "2438de0e-d66a-5fd3-a2ac-8ba4ade5c40b",
@@ -3534,7 +3979,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "2438de0e-d66a-5fd3-a2ac-8ba4ade5c40b",
@@ -3543,7 +3989,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "2eeb8665-a9a4-53a1-a738-fec54133c4a0",
@@ -3552,7 +3999,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "2eeb8665-a9a4-53a1-a738-fec54133c4a0",
@@ -3561,7 +4009,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "3d8163c3-ca8c-5dee-9cd7-62ddd652ef11",
@@ -3570,7 +4019,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "3d8163c3-ca8c-5dee-9cd7-62ddd652ef11",
@@ -3579,7 +4029,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "40a75a98-3255-569f-b67f-b575b36e12fc",
@@ -3588,7 +4039,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "40a75a98-3255-569f-b67f-b575b36e12fc",
@@ -3597,7 +4049,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "548504a5-219b-5fe3-8e0a-02c9fcb941b2",
@@ -3606,7 +4059,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "548504a5-219b-5fe3-8e0a-02c9fcb941b2",
@@ -3615,7 +4069,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "5968d337-edba-57f2-92b4-6f7c19738e75",
@@ -3624,7 +4079,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "5968d337-edba-57f2-92b4-6f7c19738e75",
@@ -3633,7 +4089,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "5c5801e6-2202-5f1f-b41c-ab23cac8ef87",
@@ -3642,7 +4099,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "6bfecb41-7637-50a4-b330-c23edced8390",
@@ -3651,7 +4109,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "6bfecb41-7637-50a4-b330-c23edced8390",
@@ -3660,7 +4119,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "7f8c6cf5-6d7d-57d9-8c7f-a57dcf679590",
@@ -3669,7 +4129,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "7f8c6cf5-6d7d-57d9-8c7f-a57dcf679590",
@@ -3678,7 +4139,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "91ae1b95-c8e7-540f-a9f3-1e5902ed627c",
@@ -3687,7 +4149,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "91ae1b95-c8e7-540f-a9f3-1e5902ed627c",
@@ -3696,7 +4159,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "b12542df-1a40-5e3e-9b2c-eee9f740f175",
@@ -3705,7 +4169,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "b12542df-1a40-5e3e-9b2c-eee9f740f175",
@@ -3714,7 +4179,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         }
       ]
     },
@@ -3816,59 +4282,59 @@
       "cards": [
         {
           "id": "06bf3c27-1502-5965-ad40-2c1d5edd7ed1",
-          "creationOrder": 3
+          "addedAt": "2026-01-03T00:00:00Z"
         },
         {
           "id": "4fa08872-ffce-568c-8764-43ae205ed3df",
-          "creationOrder": 8
+          "addedAt": "2026-01-08T00:00:00Z"
         },
         {
           "id": "50c5c3c0-a1bd-5d18-8ea9-20f4055bfe48",
-          "creationOrder": 10
+          "addedAt": "2026-01-10T00:00:00Z"
         },
         {
           "id": "5cf63ae4-cd8b-5a39-8072-b8e810008bac",
-          "creationOrder": 6
+          "addedAt": "2026-01-06T00:00:00Z"
         },
         {
           "id": "7106df76-e6b9-59b7-a4ec-2b00089ce2fd",
-          "creationOrder": null
+          "addedAt": null
         },
         {
           "id": "828a47b6-1c5c-5c64-a54b-8792bdc9030c",
-          "creationOrder": 5
+          "addedAt": "2026-01-05T00:00:00Z"
         },
         {
           "id": "8b2c4764-621f-5958-9811-24e1ef3c9390",
-          "creationOrder": null
+          "addedAt": null
         },
         {
           "id": "9c81d385-8597-5245-b654-3a223d4ccabd",
-          "creationOrder": 7
+          "addedAt": "2026-01-07T00:00:00Z"
         },
         {
           "id": "a437b408-4751-598e-91b8-dd855d047efc",
-          "creationOrder": 1
+          "addedAt": "2026-01-01T00:00:00Z"
         },
         {
           "id": "a943f126-5df8-518c-972e-1a5a764f9da7",
-          "creationOrder": 9
+          "addedAt": "2026-01-09T00:00:00Z"
         },
         {
           "id": "b119f409-a722-54b7-ba73-4fb616553958",
-          "creationOrder": 2
+          "addedAt": "2026-01-02T00:00:00Z"
         },
         {
           "id": "b7813938-388d-5ef3-a26b-8c6ffd493b63",
-          "creationOrder": 4
+          "addedAt": "2026-01-04T00:00:00Z"
         },
         {
           "id": "e3a9b416-dc5e-5b86-8475-550059a6a98b",
-          "creationOrder": 14
+          "addedAt": "2026-01-14T00:00:00Z"
         },
         {
           "id": "f68d5fc6-3601-5703-a8e8-0016c507a50d",
-          "creationOrder": 11
+          "addedAt": "2026-01-11T00:00:00Z"
         }
       ],
       "choiceOptions": [
@@ -3917,7 +4383,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": "00b75819-f982-50e4-8544-5b1c3be58072"
+          "choiceOptionId": "00b75819-f982-50e4-8544-5b1c3be58072",
+          "dateEntries": null
         },
         {
           "cardId": "06bf3c27-1502-5965-ad40-2c1d5edd7ed1",
@@ -3926,7 +4393,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "06bf3c27-1502-5965-ad40-2c1d5edd7ed1",
@@ -3935,7 +4403,13 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": [
+            {
+              "id": "121e68c8-50f3-5cfb-8be4-79b4a4b27fa0",
+              "reminder": null
+            }
+          ]
         },
         {
           "cardId": "06bf3c27-1502-5965-ad40-2c1d5edd7ed1",
@@ -3944,7 +4418,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "06bf3c27-1502-5965-ad40-2c1d5edd7ed1",
@@ -3953,7 +4428,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "06bf3c27-1502-5965-ad40-2c1d5edd7ed1",
@@ -3962,7 +4438,8 @@
           "number": "2/4",
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "06bf3c27-1502-5965-ad40-2c1d5edd7ed1",
@@ -3971,7 +4448,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "06bf3c27-1502-5965-ad40-2c1d5edd7ed1",
@@ -3980,7 +4458,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "4fa08872-ffce-568c-8764-43ae205ed3df",
@@ -3989,7 +4468,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": "a1d2da48-0d73-5048-bca1-dfa0c2c65bad"
+          "choiceOptionId": "a1d2da48-0d73-5048-bca1-dfa0c2c65bad",
+          "dateEntries": null
         },
         {
           "cardId": "4fa08872-ffce-568c-8764-43ae205ed3df",
@@ -3998,7 +4478,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "4fa08872-ffce-568c-8764-43ae205ed3df",
@@ -4007,7 +4488,13 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": [
+            {
+              "id": "84691341-096f-53d4-930a-3ebd60b1c7d2",
+              "reminder": null
+            }
+          ]
         },
         {
           "cardId": "4fa08872-ffce-568c-8764-43ae205ed3df",
@@ -4016,7 +4503,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "4fa08872-ffce-568c-8764-43ae205ed3df",
@@ -4025,7 +4513,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "4fa08872-ffce-568c-8764-43ae205ed3df",
@@ -4034,7 +4523,8 @@
           "number": "12,3,25",
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "4fa08872-ffce-568c-8764-43ae205ed3df",
@@ -4043,7 +4533,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "4fa08872-ffce-568c-8764-43ae205ed3df",
@@ -4052,7 +4543,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "50c5c3c0-a1bd-5d18-8ea9-20f4055bfe48",
@@ -4061,7 +4553,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "50c5c3c0-a1bd-5d18-8ea9-20f4055bfe48",
@@ -4070,7 +4563,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "50c5c3c0-a1bd-5d18-8ea9-20f4055bfe48",
@@ -4079,7 +4573,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "50c5c3c0-a1bd-5d18-8ea9-20f4055bfe48",
@@ -4088,7 +4583,8 @@
           "number": "0.5",
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "50c5c3c0-a1bd-5d18-8ea9-20f4055bfe48",
@@ -4097,7 +4593,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "5cf63ae4-cd8b-5a39-8072-b8e810008bac",
@@ -4106,7 +4603,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": "5962fc5f-ea19-5bed-a11c-fcc1347b0320"
+          "choiceOptionId": "5962fc5f-ea19-5bed-a11c-fcc1347b0320",
+          "dateEntries": null
         },
         {
           "cardId": "5cf63ae4-cd8b-5a39-8072-b8e810008bac",
@@ -4115,7 +4613,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "5cf63ae4-cd8b-5a39-8072-b8e810008bac",
@@ -4124,7 +4623,13 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": [
+            {
+              "id": "10ceacdb-1fd9-597d-97d9-082555da4f72",
+              "reminder": null
+            }
+          ]
         },
         {
           "cardId": "5cf63ae4-cd8b-5a39-8072-b8e810008bac",
@@ -4133,7 +4638,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "5cf63ae4-cd8b-5a39-8072-b8e810008bac",
@@ -4142,7 +4648,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "5cf63ae4-cd8b-5a39-8072-b8e810008bac",
@@ -4151,7 +4658,8 @@
           "number": "1/3",
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "5cf63ae4-cd8b-5a39-8072-b8e810008bac",
@@ -4160,7 +4668,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "5cf63ae4-cd8b-5a39-8072-b8e810008bac",
@@ -4169,7 +4678,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "7106df76-e6b9-59b7-a4ec-2b00089ce2fd",
@@ -4178,7 +4688,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "7106df76-e6b9-59b7-a4ec-2b00089ce2fd",
@@ -4187,7 +4698,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "828a47b6-1c5c-5c64-a54b-8792bdc9030c",
@@ -4196,7 +4708,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": "f92fe823-d793-5391-b496-a18692ee8eca"
+          "choiceOptionId": "f92fe823-d793-5391-b496-a18692ee8eca",
+          "dateEntries": null
         },
         {
           "cardId": "828a47b6-1c5c-5c64-a54b-8792bdc9030c",
@@ -4205,7 +4718,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "828a47b6-1c5c-5c64-a54b-8792bdc9030c",
@@ -4214,7 +4728,17 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": [
+            {
+              "id": "fedc25d9-fdc8-5afb-a9b8-23b3295c6058",
+              "reminder": null
+            },
+            {
+              "id": "6b8cd43f-597c-5850-a516-e4dc8607901b",
+              "reminder": null
+            }
+          ]
         },
         {
           "cardId": "828a47b6-1c5c-5c64-a54b-8792bdc9030c",
@@ -4223,7 +4747,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "828a47b6-1c5c-5c64-a54b-8792bdc9030c",
@@ -4232,7 +4757,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "828a47b6-1c5c-5c64-a54b-8792bdc9030c",
@@ -4241,7 +4767,8 @@
           "number": "3,0.5",
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "828a47b6-1c5c-5c64-a54b-8792bdc9030c",
@@ -4250,7 +4777,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "828a47b6-1c5c-5c64-a54b-8792bdc9030c",
@@ -4259,7 +4787,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "8b2c4764-621f-5958-9811-24e1ef3c9390",
@@ -4268,7 +4797,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "8b2c4764-621f-5958-9811-24e1ef3c9390",
@@ -4277,7 +4807,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "9c81d385-8597-5245-b654-3a223d4ccabd",
@@ -4286,7 +4817,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": "65d8f93a-6907-50ac-bd7e-2aff43c414bf"
+          "choiceOptionId": "65d8f93a-6907-50ac-bd7e-2aff43c414bf",
+          "dateEntries": null
         },
         {
           "cardId": "9c81d385-8597-5245-b654-3a223d4ccabd",
@@ -4295,7 +4827,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "9c81d385-8597-5245-b654-3a223d4ccabd",
@@ -4304,7 +4837,13 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": [
+            {
+              "id": "7cd27ed3-217e-5c51-a808-609b07778773",
+              "reminder": null
+            }
+          ]
         },
         {
           "cardId": "9c81d385-8597-5245-b654-3a223d4ccabd",
@@ -4313,7 +4852,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "9c81d385-8597-5245-b654-3a223d4ccabd",
@@ -4322,7 +4862,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "9c81d385-8597-5245-b654-3a223d4ccabd",
@@ -4331,7 +4872,8 @@
           "number": "2",
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "9c81d385-8597-5245-b654-3a223d4ccabd",
@@ -4340,7 +4882,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "9c81d385-8597-5245-b654-3a223d4ccabd",
@@ -4349,7 +4892,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "a437b408-4751-598e-91b8-dd855d047efc",
@@ -4358,7 +4902,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": "65d8f93a-6907-50ac-bd7e-2aff43c414bf"
+          "choiceOptionId": "65d8f93a-6907-50ac-bd7e-2aff43c414bf",
+          "dateEntries": null
         },
         {
           "cardId": "a437b408-4751-598e-91b8-dd855d047efc",
@@ -4367,7 +4912,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "a437b408-4751-598e-91b8-dd855d047efc",
@@ -4376,7 +4922,13 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": [
+            {
+              "id": "11cc2f28-c4f0-5b08-881b-cbccbae2713f",
+              "reminder": null
+            }
+          ]
         },
         {
           "cardId": "a437b408-4751-598e-91b8-dd855d047efc",
@@ -4385,7 +4937,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "a437b408-4751-598e-91b8-dd855d047efc",
@@ -4394,7 +4947,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "a437b408-4751-598e-91b8-dd855d047efc",
@@ -4403,7 +4957,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "a437b408-4751-598e-91b8-dd855d047efc",
@@ -4412,7 +4967,8 @@
           "number": "0.5",
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "a437b408-4751-598e-91b8-dd855d047efc",
@@ -4421,7 +4977,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "a437b408-4751-598e-91b8-dd855d047efc",
@@ -4430,7 +4987,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "a943f126-5df8-518c-972e-1a5a764f9da7",
@@ -4439,7 +4997,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": "00b75819-f982-50e4-8544-5b1c3be58072"
+          "choiceOptionId": "00b75819-f982-50e4-8544-5b1c3be58072",
+          "dateEntries": null
         },
         {
           "cardId": "a943f126-5df8-518c-972e-1a5a764f9da7",
@@ -4448,7 +5007,13 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": [
+            {
+              "id": "97701ad2-a1bc-574e-b5b9-9b1f74121b8f",
+              "reminder": null
+            }
+          ]
         },
         {
           "cardId": "a943f126-5df8-518c-972e-1a5a764f9da7",
@@ -4457,7 +5022,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "a943f126-5df8-518c-972e-1a5a764f9da7",
@@ -4466,7 +5032,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "a943f126-5df8-518c-972e-1a5a764f9da7",
@@ -4475,7 +5042,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "a943f126-5df8-518c-972e-1a5a764f9da7",
@@ -4484,7 +5052,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "b119f409-a722-54b7-ba73-4fb616553958",
@@ -4493,7 +5062,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": "2f9ed037-45ba-5603-93ee-dc52552949a9"
+          "choiceOptionId": "2f9ed037-45ba-5603-93ee-dc52552949a9",
+          "dateEntries": null
         },
         {
           "cardId": "b119f409-a722-54b7-ba73-4fb616553958",
@@ -4502,7 +5072,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "b119f409-a722-54b7-ba73-4fb616553958",
@@ -4511,7 +5082,13 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": [
+            {
+              "id": "a729b25e-e7fe-50b3-84c7-f1c1d390d85e",
+              "reminder": null
+            }
+          ]
         },
         {
           "cardId": "b119f409-a722-54b7-ba73-4fb616553958",
@@ -4520,7 +5097,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "b119f409-a722-54b7-ba73-4fb616553958",
@@ -4529,7 +5107,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "b119f409-a722-54b7-ba73-4fb616553958",
@@ -4538,7 +5117,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "b119f409-a722-54b7-ba73-4fb616553958",
@@ -4547,7 +5127,8 @@
           "number": "1/2",
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "b119f409-a722-54b7-ba73-4fb616553958",
@@ -4556,7 +5137,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "b119f409-a722-54b7-ba73-4fb616553958",
@@ -4565,7 +5147,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "b7813938-388d-5ef3-a26b-8c6ffd493b63",
@@ -4574,7 +5157,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": "00b75819-f982-50e4-8544-5b1c3be58072"
+          "choiceOptionId": "00b75819-f982-50e4-8544-5b1c3be58072",
+          "dateEntries": null
         },
         {
           "cardId": "b7813938-388d-5ef3-a26b-8c6ffd493b63",
@@ -4583,7 +5167,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "b7813938-388d-5ef3-a26b-8c6ffd493b63",
@@ -4592,7 +5177,13 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": [
+            {
+              "id": "43626c30-4622-5de1-9260-82869b7dcf7d",
+              "reminder": null
+            }
+          ]
         },
         {
           "cardId": "b7813938-388d-5ef3-a26b-8c6ffd493b63",
@@ -4601,7 +5192,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "b7813938-388d-5ef3-a26b-8c6ffd493b63",
@@ -4610,7 +5202,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "b7813938-388d-5ef3-a26b-8c6ffd493b63",
@@ -4619,7 +5212,8 @@
           "number": "3/4",
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "b7813938-388d-5ef3-a26b-8c6ffd493b63",
@@ -4628,7 +5222,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "b7813938-388d-5ef3-a26b-8c6ffd493b63",
@@ -4637,7 +5232,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "e3a9b416-dc5e-5b86-8475-550059a6a98b",
@@ -4646,7 +5242,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "f68d5fc6-3601-5703-a8e8-0016c507a50d",
@@ -4655,7 +5252,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": "f92fe823-d793-5391-b496-a18692ee8eca"
+          "choiceOptionId": "f92fe823-d793-5391-b496-a18692ee8eca",
+          "dateEntries": null
         },
         {
           "cardId": "f68d5fc6-3601-5703-a8e8-0016c507a50d",
@@ -4664,7 +5262,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "f68d5fc6-3601-5703-a8e8-0016c507a50d",
@@ -4673,7 +5272,13 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": [
+            {
+              "id": "d276ee78-8fe1-5006-9530-2c89d995cbd5",
+              "reminder": null
+            }
+          ]
         },
         {
           "cardId": "f68d5fc6-3601-5703-a8e8-0016c507a50d",
@@ -4682,7 +5287,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "f68d5fc6-3601-5703-a8e8-0016c507a50d",
@@ -4691,7 +5297,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "f68d5fc6-3601-5703-a8e8-0016c507a50d",
@@ -4700,7 +5307,8 @@
           "number": "4",
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "f68d5fc6-3601-5703-a8e8-0016c507a50d",
@@ -4709,7 +5317,8 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         },
         {
           "cardId": "f68d5fc6-3601-5703-a8e8-0016c507a50d",
@@ -4718,9 +5327,20 @@
           "number": null,
           "firstYear": null,
           "latestYear": null,
-          "choiceOptionId": null
+          "choiceOptionId": null,
+          "dateEntries": null
         }
       ]
     }
-  ]
+  ],
+  "metadata": {
+    "profileId": "9717702a-a157-5a14-b249-8e8076f710b4",
+    "revision": 1,
+    "stateId": "04f89e50-df0f-5480-a97f-fafaf9741874",
+    "parentStateId": "a5f8fc62-b5d6-50ea-89b5-5a2ca8d3d7cf",
+    "backupId": "4dea1c98-0895-567d-a948-46e940eee9dc",
+    "previousBackupId": null,
+    "exportedAt": "2026-12-28T12:00:00Z",
+    "contentHash": "026a8299ac2f45e5aa4d8c5bb2da1fa2383eeb4cef499623e95de45a605bb8e4"
+  }
 }

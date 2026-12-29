@@ -7,11 +7,11 @@ import java.util.UUID
 
 // Persist enum names, never ordinals. The current development schema is authoritative.
 enum class FieldType {
-    TEXT, LONG_TEXT, NUMBER, YEAR, MONTH_YEAR, YEARS, YEAR_PERIOD, CHOICE, DATE, DATES, PERIOD, PERIODS, TAGS, DURATION;
+    TEXT, LONG_TEXT, NUMBER, YEAR, MONTH_YEAR, YEARS, YEAR_PERIOD, CHOICE, DATE, DATES, PERIOD, PERIODS, TAGS, DURATION, IMAGES;
 
     companion object {
         // Historical date helpers are not selectable or valid in current profiles.
-        val selectable = listOf(TEXT, LONG_TEXT, NUMBER, DATE, PERIOD, DURATION, CHOICE, TAGS)
+        val selectable = listOf(TEXT, LONG_TEXT, NUMBER, DATE, PERIOD, DURATION, CHOICE, TAGS, IMAGES)
     }
 }
 
@@ -60,11 +60,12 @@ sealed interface FieldValue {
     data class MonthYear(val year: Int, val month: Int) : FieldValue
     data class Years(val values: List<Int>) : FieldValue
     data class Date(val value: PartialDate) : FieldValue
-    data class Dates(val values: List<PartialDate>) : FieldValue
+    data class Dates(val values: List<PartialDate>, val entryMetadata: List<DateEntryMetadata>? = null, val activateEntryIds: Set<String> = emptySet()) : FieldValue
     data class YearPeriod(val first: Int, val latest: Int) : FieldValue
     data class Period(val value: PartialPeriod) : FieldValue
     data class Periods(val values: List<PartialPeriod>) : FieldValue
     data class Durations(val values: List<StandaloneDuration>) : FieldValue
     data class Choice(val optionId: String) : FieldValue
     data class Tags(val values: List<String>) : FieldValue
+    data class Images(val hashes: List<String>) : FieldValue
 }

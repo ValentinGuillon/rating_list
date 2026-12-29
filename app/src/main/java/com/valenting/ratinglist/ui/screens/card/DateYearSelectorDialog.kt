@@ -5,7 +5,6 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -23,6 +22,7 @@ import androidx.compose.ui.unit.dp
 import com.valenting.ratinglist.R
 import com.valenting.ratinglist.domain.CalendarYear
 import com.valenting.ratinglist.domain.DateDisplay
+import com.valenting.ratinglist.ui.components.EndOnFocusOutlinedTextField
 import com.valenting.ratinglist.ui.components.RatingListButton
 import com.valenting.ratinglist.ui.components.RatingListDialogButton
 import com.valenting.ratinglist.ui.components.RatingListLazyColumn
@@ -59,7 +59,7 @@ internal fun DateYearSelectorDialog(title: String, initialYear: BigInteger,
     AlertDialog(onDismissRequest = onClose, title = { Text(title) }, text = {
         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(value = input, onValueChange = { input = it },
+                EndOnFocusOutlinedTextField(value = input, onValueChange = { input = it },
                     modifier = Modifier.weight(1f).testTag("dateYearInput"),
                     singleLine = true, label = { Text(stringResource(R.string.type_year)) },
                     isError = input.isNotEmpty() && !valid,

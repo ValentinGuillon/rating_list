@@ -3,6 +3,11 @@ package com.valenting.ratinglist.ui.components
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.width
+import androidx.compose.material3.Icon
+import androidx.compose.ui.res.painterResource
+import androidx.annotation.DrawableRes
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.material3.Button
@@ -26,8 +31,14 @@ fun RatingListButton(
     destructive: Boolean = false,
     contentPadding: PaddingValues = ButtonDefaults.ContentPadding,
     maxLines: Int = Int.MAX_VALUE,
+    @DrawableRes leadingIcon: Int? = null,
+    iconDescription: String? = null,
 ) {
     RatingListActionButton(onClick, modifier, primary, enabled, destructive, contentPadding) {
+        if (leadingIcon != null) {
+            Icon(painterResource(leadingIcon), iconDescription, Modifier.size(18.dp))
+            Spacer(Modifier.width(4.dp))
+        }
         Text(text = label, maxLines = maxLines, overflow = if (maxLines == Int.MAX_VALUE) TextOverflow.Clip else TextOverflow.Ellipsis)
     }
 }
@@ -35,8 +46,8 @@ fun RatingListButton(
 /** A standard action button with a fixed, accessible 48 dp square footprint. */
 @Composable
 fun RatingListSquareButton(onClick: () -> Unit, modifier: Modifier = Modifier,
-    enabled: Boolean = true, content: @Composable RowScope.() -> Unit) {
-    RatingListActionButton(onClick, modifier.size(48.dp), false, enabled, false, PaddingValues(0.dp), content)
+    enabled: Boolean = true, destructive: Boolean = false, content: @Composable RowScope.() -> Unit) {
+    RatingListActionButton(onClick, modifier.size(48.dp), false, enabled, destructive, PaddingValues(0.dp), content)
 }
 
 @Composable

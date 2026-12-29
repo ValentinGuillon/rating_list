@@ -83,15 +83,12 @@ internal fun PeriodEntryDialog(title: String, period: PartialPeriod?, fieldId: S
         val canConfirm = draft.canConfirm(now, period)
         AlertDialog(onDismissRequest = onClose, title = { Text(title) }, text = {
             Column(Modifier.fillMaxWidth().heightIn(max = 420.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    RatingListButton("${stringResource(R.string.period_start)}\n${dateLabel(start)}", { editingEnd = false },
-                        Modifier.weight(1f).testTag("periodStart-$fieldId-$index"), primary = !editingEnd,
-                        contentPadding = PaddingValues(horizontal = 6.dp, vertical = 8.dp))
-                    RatingListButton("${stringResource(R.string.period_end)}\n${if (end == PeriodEnd.Present) presentLabel else dateLabel(draft.fixedEnd)}",
-                        { editingEnd = true }, Modifier.weight(1f).testTag("periodEnd-$fieldId-$index"),
-                        primary = editingEnd, enabled = start != null || end != null,
-                        contentPadding = PaddingValues(horizontal = 6.dp, vertical = 8.dp))
-                }
+                com.valenting.ratinglist.ui.components.SegmentedControl(
+                    "${stringResource(R.string.period_start)}\n${dateLabel(start)}",
+                    "${stringResource(R.string.period_end)}\n${if (end == PeriodEnd.Present) presentLabel else dateLabel(draft.fixedEnd)}",
+                    editingEnd, { editingEnd = it }, secondEnabled = start != null || end != null,
+                    firstModifier = Modifier.testTag("periodStart-$fieldId-$index"),
+                    secondModifier = Modifier.testTag("periodEnd-$fieldId-$index"))
                 Column(Modifier.fillMaxWidth().weight(1f, fill = false).testTag("periodComponents-$tagKey")
                     .scrollDirectionHints(scroll).verticalScroll(scroll), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     if (editingEnd && end == PeriodEnd.Present) {

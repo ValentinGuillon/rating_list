@@ -42,12 +42,12 @@ data class FieldEntity(
 @Entity(
     tableName = "cards",
     foreignKeys = [ForeignKey(entity = CollectionEntity::class, parentColumns = ["id"], childColumns = ["collectionId"], onDelete = ForeignKey.CASCADE)],
-    indices = [Index(value = ["collectionId", "id"], unique = true), Index(value = ["collectionId", "creationOrder"], unique = true)],
+    indices = [Index(value = ["collectionId", "id"], unique = true), Index(value = ["collectionId", "addedAt"])],
 )
 data class CardEntity(
     @PrimaryKey val id: String,
     val collectionId: String,
-    val creationOrder: Long? = null,
+    val addedAt: Long? = null,
 )
 
 @Entity(
@@ -83,6 +83,7 @@ data class FieldValueEntity(
     val firstYear: Int? = null,
     val latestYear: Int? = null,
     val choiceOptionId: String? = null,
+    val dateEntryMetadata: String? = null,
 )
 
 data class CollectionSummary(val id: String, val name: String, val nameKey: String, val archived: Boolean, val cardCount: Int)
@@ -93,4 +94,18 @@ data class CollectionSnapshot(
     val cards: List<CardEntity>,
     val values: List<FieldValueEntity>,
     val choiceOptions: List<ChoiceOptionEntity>,
+)
+
+/** One local row; written in the same Room transaction as content mutations.
+ * The coverage marker is local, never part of a portable profile. */
+@Entity(tableName = "profile_state")
+data class ProfileStateEntity(
+    @PrimaryKey val singletonId: Int = 1,
+    val profileId: String,
+    val revision: Long,
+    val stateId: String,
+    val parentStateId: String?,
+    val coveredStateId: String? = null,
+    val lastBackupId: String? = null,
+    val lastBackupAt: Long? = null,
 )

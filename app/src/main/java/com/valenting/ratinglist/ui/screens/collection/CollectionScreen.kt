@@ -20,6 +20,7 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -27,6 +28,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalResources
+import com.valenting.ratinglist.ui.localization.LocalUse24HourClock
 import com.valenting.ratinglist.domain.*
 import com.valenting.ratinglist.data.local.*
 import java.time.LocalDateTime
@@ -51,10 +54,14 @@ fun CollectionScreen(snapshot: CollectionSnapshot, onBack: () -> Unit,
     onArchive: suspend () -> Unit, onDelete: suspend () -> Unit, onRemoved: () -> Unit,
     collections: List<CollectionSummary>, onEdit: () -> Unit,
     onRename: suspend (String) -> Unit, onRenamed: () -> Unit,
-    onAddCard: () -> Unit = {}, onOpenCard: (String) -> Unit = {},
+    onAddCard: () -> Unit = {}, onOpenCard: (String, List<String>) -> Unit = { _, _ -> },
     searchToken: String?, onSearchChange: (String) -> Unit, listState: LazyListState,
     searchExpanded: Boolean, onSearchExpandedChange: (Boolean) -> Unit,
-    onSort: suspend (String, Boolean, String, String) -> Unit, onSorted: () -> Unit) {
+    onSort: suspend (String, Boolean, String, String) -> Unit, onSorted: () -> Unit,
+    onDeleteCards: (suspend (Set<String>) -> Unit)? = null) {
+    var selectionMode by rememberSaveable { mutableStateOf(false) }
+    var selectedIds by rememberSaveable { mutableStateOf(arrayListOf<String>()) }
+    var confirmSelectedDeletion by rememberSaveable { mutableStateOf(false) }
     var menu by rememberSaveable { mutableStateOf(false) }
     var removeDialog by rememberSaveable { mutableStateOf(false) }
     var renameDialog by rememberSaveable { mutableStateOf(false) }
@@ -83,7 +90,7 @@ fun CollectionScreen(snapshot: CollectionSnapshot, onBack: () -> Unit,
     val sortType = if (added) FieldType.TEXT else FieldType.valueOf(sort.type)
     val strategy = pendingSort?.third ?: storedStrategy
     val options = SortOptions.decode(sortType, strategy)
-    val reverseMode = sortType.isReverseSortMode(descending)
+    val reverseMode = if (added) !descending else sortType.isReverseSortMode(descending)
     val rawCriteria = remember(snapshot, searchToken) { searchToken?.let(SearchCodec::decode) ?: snapshot.savedSearch() }
     val criteria = remember(snapshot, rawCriteria) { snapshot.sanitizedSearch(rawCriteria) }
     LaunchedEffect(rawCriteria, criteria) {
@@ -103,6 +110,11 @@ fun CollectionScreen(snapshot: CollectionSnapshot, onBack: () -> Unit,
     }
     val visibleCards = result.cards
     val randomCards = result.randomCandidates
+    val selectedCards = visibleCards.filter { it.id in selectedIds }
+    LaunchedEffect(visibleCards) {
+        val valid = visibleCards.map { it.id }.toSet()
+        selectedIds = ArrayList(selectedIds.filter { it in valid })
+    }
     val filledCount = if (added || sort.isPrimary) null else result.filledIds.size
     val hasFilter = criteria.isNotEmpty()
     val resetAvailable = target != primary.id || reverseMode || strategy != "DEFAULT" || hasFilter
@@ -150,7 +162,38 @@ fun CollectionScreen(snapshot: CollectionSnapshot, onBack: () -> Unit,
     fun open(cardId: String) {
         if (operationsLocked()) return
         dismissInput()
-        onOpenCard(cardId)
+        onOpenCard(cardId, visibleCards.map { it.id })
+    }
+    fun exitSelection() {
+        selectionMode = false
+        selectedIds = arrayListOf()
+        confirmSelectedDeletion = false
+    }
+    fun toggleSelection(id: String) {
+        if (operationsLocked()) return
+        selectedIds = ArrayList(if (id in selectedIds) selectedIds - id else selectedIds + id)
+    }
+    fun enterSelection(id: String? = null) {
+        if (operationsLocked() || onDeleteCards == null) return
+        dismissInput()
+        selectionMode = true
+        selectedIds = arrayListOf<String>().apply { if (id != null) add(id) }
+    }
+    fun deleteSelected() {
+        val callback = onDeleteCards ?: return
+        if (operationsLocked() || selectedCards.isEmpty()) return
+        val ids = selectedCards.map { it.id }.toSet()
+        confirmSelectedDeletion = false
+        busy = true
+        scope.launch {
+            try {
+                callback(ids)
+                exitSelection()
+                onSorted()
+            } catch (e: CancellationException) { throw e }
+            catch (_: Exception) { error = true }
+            finally { busy = false }
+        }
     }
     fun saveSort(id: String, reverse: Boolean, newStrategy: String, clearSearch: Boolean = false, afterSave: () -> Unit = {}) {
         sortDialog = false
@@ -196,13 +239,14 @@ fun CollectionScreen(snapshot: CollectionSnapshot, onBack: () -> Unit,
     }
     // Navigation and additional writes still wait for the in-flight preference save.
     // The enabled appearance of unrelated controls does not change during that write.
+    BackHandler(enabled = selectionMode && !busy && !sortSaving) { exitSelection() }
     BackHandler(enabled = busy || sortSaving) { }
     Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
         .imePadding().clearTextFocusOnOutsideTap(regions)) {
         ScreenTopBar(title = snapshot.collection.name, onBack = {
-            if (!operationsLocked()) { dismissInput(); onBack() }
+            if (!operationsLocked()) { if (selectionMode) exitSelection() else { dismissInput(); onBack() } }
         }, backEnabled = !busy) {
-            Box {
+            if (!selectionMode) Box {
                 IconButton(onClick = {
                     if (!operationsLocked()) { dismissInput(); menu = true }
                 }, enabled = !busy) {
@@ -217,6 +261,12 @@ fun CollectionScreen(snapshot: CollectionSnapshot, onBack: () -> Unit,
                         menu = false
                         if (!operationsLocked()) { renameDialog = true }
                     })
+                    if (onDeleteCards != null) {
+                        HorizontalDivider()
+                        DropdownMenuItem(text = { Text(stringResource(R.string.action_delete_cards)) }, onClick = {
+                            menu = false; enterSelection()
+                        })
+                    }
                     DropdownMenuItem(text = { Text(stringResource(R.string.action_remove_collection)) }, onClick = {
                         menu = false
                         if (!operationsLocked()) { removeDialog = true }
@@ -224,7 +274,18 @@ fun CollectionScreen(snapshot: CollectionSnapshot, onBack: () -> Unit,
                 }
             }
         }
-        Surface(color = colors.bar, contentColor = colors.text) {
+        if (selectionMode) Surface(color = colors.bar, contentColor = colors.text) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                Spacer(Modifier.weight(1f))
+                Text(selectedCards.size.toString(), modifier = Modifier.testTag("selectedCardCount")
+                    .padding(horizontal = 8.dp), style = MaterialTheme.typography.titleMedium)
+                RatingListSquareButton(onClick = { confirmSelectedDeletion = true }, modifier = Modifier.testTag("deleteSelectedCards"),
+                    enabled = !busy && selectedCards.isNotEmpty(), destructive = true) {
+                    Icon(painterResource(R.drawable.ic_delete), stringResource(R.string.action_delete_cards))
+                }
+            }
+        } else Surface(color = colors.bar, contentColor = colors.text) {
             Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp),
                     verticalAlignment = Alignment.CenterVertically) {
@@ -259,8 +320,18 @@ fun CollectionScreen(snapshot: CollectionSnapshot, onBack: () -> Unit,
                     }, modifier = Modifier.testTag("sortStrategyButton"), enabled = !busy) {
                         Icon(painterResource(R.drawable.ic_sort_options), stringResource(R.string.sort_strategy))
                     }
-                    val orderDescending = sortType.sortOrderIsDescending(descending)
-                    val directionDescription = stringResource(if (orderDescending) R.string.sort_reverse else R.string.sort_forward)
+                    // Relative strategies compare distance, not absolute chronology.
+                    val orderDescending = when {
+                        options.relativeDate -> reverseMode
+                        sortType == FieldType.IMAGES -> {
+                            val effective = listOfNotNull(primary, secondary).map { FieldType.valueOf(it.type) }.firstOrNull { it != FieldType.IMAGES }
+                            effective?.sortOrderIsDescending(effective.sortDescendingForMode(reverseMode)) ?: !reverseMode
+                        }
+                        else -> sortType.sortOrderIsDescending(descending)
+                    }
+                    val directionDescription = stringResource(if (options.relativeDate) {
+                        if (reverseMode) R.string.sort_farthest_first else R.string.sort_closest_first
+                    } else if (orderDescending) R.string.sort_reverse else R.string.sort_forward)
                     val modeDescription = stringResource(if (reverseMode) R.string.sort_mode_reverse else R.string.sort_mode_default)
                     RatingListSquareButton(onClick = {
                         if (!operationsLocked()) { dismissInput(); saveSort(target, !descending, strategy) }
@@ -316,8 +387,11 @@ fun CollectionScreen(snapshot: CollectionSnapshot, onBack: () -> Unit,
                         }
                     }
                 }
-                if (filledCount != null) Text(stringResource(if (hasFilter) R.string.sort_value_count_labeled else R.string.search_result_count,
-                    filledCount, snapshot.cards.size), style = MaterialTheme.typography.bodySmall,
+                if (filledCount != null) Text(stringResource(when {
+                    !hasFilter -> R.string.search_result_count
+                    options.relativeDate -> R.string.sort_qualifying_date_count
+                    else -> R.string.sort_value_count_labeled
+                }, filledCount, snapshot.cards.size), style = MaterialTheme.typography.bodySmall,
                     modifier = Modifier.fillMaxWidth().testTag("sortValueCount"), textAlign = TextAlign.Center)
                 if (hasFilter) Text(stringResource(if (filledCount != null) R.string.filter_result_count else R.string.search_result_count,
                     visibleCards.size, snapshot.cards.size), style = MaterialTheme.typography.bodySmall,
@@ -338,29 +412,60 @@ fun CollectionScreen(snapshot: CollectionSnapshot, onBack: () -> Unit,
                     val secondaryRaw = if (secondary != null) storedValues[card.id to secondary.id]?.rawValue(FieldType.valueOf(secondary.type)).orEmpty() else ""
                     val sortRaw = if (sorting != null) storedValues[card.id to sorting.id]?.rawValue(FieldType.valueOf(sorting.type)).orEmpty() else ""
                     val secondaryValue = if (secondary != null) previewValue(secondary, secondaryRaw, snapshot.choiceOptions, browseClock) else ""
-                    val sortValue = if (sorting != null)
-                        previewValue(sorting, sortRaw, snapshot.choiceOptions, browseClock) else ""
+                    val sortValue = if (added) card.addedAt?.let { AddedTimestamp.display(it,
+                        LocalResources.current.configuration.locales[0], LocalUse24HourClock.current,
+                        stringResource(R.string.date_component_day)) }.orEmpty()
+                    else if (sorting != null) previewValue(sorting, sortRaw, snapshot.choiceOptions, browseClock) else ""
                     val emptyValue = card.id !in result.filledIds
-                    val emptyDescription = stringResource(R.string.sort_empty_value)
+                    val hasStoredSortValue = storedValues[card.id to sort.id] != null
+                    val emptyDescription = stringResource(when {
+                        hasStoredSortValue && options.entry == EntryOrder.FUTURE -> R.string.sort_no_future_date
+                        hasStoredSortValue && options.entry == EntryOrder.PAST -> R.string.sort_no_past_date
+                        else -> R.string.sort_empty_value
+                    })
                     RatingListCard(Modifier.fillMaxWidth().heightIn(min = 60.dp)
-                        .testTag("preview-${card.id}").then(if (emptyValue) Modifier.semantics { stateDescription = emptyDescription } else Modifier),
-                        onClick = { open(card.id) }, muted = emptyValue) {
+                        .testTag("preview-${card.id}").then(if (selectionMode) Modifier.semantics { selected = card.id in selectedIds }
+                            else if (emptyValue) Modifier.semantics { stateDescription = emptyDescription } else Modifier),
+                        onClick = { if (selectionMode) toggleSelection(card.id) else open(card.id) }, muted = emptyValue,
+                        onLongClick = if (onDeleteCards == null) null else ({ if (selectionMode) toggleSelection(card.id) else enterSelection(card.id) }),
+                        selected = selectionMode && card.id in selectedIds) {
                         CardPreviewContent(card.id, primaryValue, secondaryValue, sortValue,
-                            secondaryIsNotepad = secondary?.type == FieldType.LONG_TEXT.name, muted = emptyValue)
+                            secondaryIsNotepad = secondary?.type == FieldType.LONG_TEXT.name, muted = emptyValue,
+                            primaryImages = if (primary.type == FieldType.IMAGES.name) ImageValues.decode(primaryRaw) else emptyList(),
+                            secondaryImages = if (secondary?.type == FieldType.IMAGES.name) ImageValues.decode(secondaryRaw) else emptyList(),
+                            sortImages = if (!added && sorting?.type == FieldType.IMAGES.name) ImageValues.decode(sortRaw) else emptyList())
                     }
                 }
             }
         }
-        ScreenBottomBar {
+        if (!selectionMode) ScreenBottomBar {
             RatingListButton(stringResource(R.string.action_add_card), {
                 if (!operationsLocked()) { dismissInput(); onAddCard() }
             }, Modifier.weight(1f), enabled = !busy)
-        }
+        } else Spacer(Modifier.navigationBarsPadding())
     }
+    if (confirmSelectedDeletion && selectionMode) AlertDialog(onDismissRequest = { confirmSelectedDeletion = false },
+        title = { Text(stringResource(R.string.action_delete_permanently)) },
+        text = {
+            RatingListLazyColumn(Modifier.fillMaxWidth().heightIn(max = 300.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                item { Text(stringResource(R.string.delete_cards_message, selectedCards.size)) }
+                items(selectedCards, key = { it.id }) { card ->
+                    val raw = storedValues[card.id to primary.id]?.rawValue(FieldType.valueOf(primary.type)).orEmpty()
+                    if (primary.type == FieldType.IMAGES.name && raw.isNotBlank())
+                        com.valenting.ratinglist.ui.screens.card.ImagePreview(ImageValues.decode(raw), Modifier.testTag("deleteSelected-${card.id}"))
+                    else Text(previewValue(primary, raw, snapshot.choiceOptions, browseClock).ifBlank { "-" }, Modifier.testTag("deleteSelected-${card.id}"))
+                }
+            }
+        },
+        confirmButton = { RatingListDialogButton(onClick = ::deleteSelected, enabled = selectedCards.isNotEmpty(),
+            modifier = Modifier.testTag("confirmDeleteSelectedCards")) {
+            Text(stringResource(R.string.action_delete_permanently), color = colors.duplicate)
+        } }, dismissButton = { RatingListDialogButton({ confirmSelectedDeletion = false }) { Text(stringResource(R.string.action_cancel)) } })
     if (sortDialog) CollectionSortDialog(fields.filter { it.sortable }, target,
         onClose = { sortDialog = false }, onSelect = { id ->
             val type = snapshot.targetType(id)
-            saveSort(id, type.sortDescendingForMode(reverseMode), if (id == target) strategy else "DEFAULT")
+            saveSort(id, if (id == ADDED_SORT) !reverseMode else type.sortDescendingForMode(reverseMode), if (id == target) strategy else "DEFAULT")
         })
     if (strategyDialog) SortStrategyDialog(sortType, options, { strategyDialog = false }) {
         saveSort(target, descending, SortOptions.token(sortType, it))

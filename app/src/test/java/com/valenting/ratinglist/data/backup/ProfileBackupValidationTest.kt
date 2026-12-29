@@ -5,10 +5,14 @@ import com.valenting.ratinglist.data.preferences.AppLanguage
 import com.valenting.ratinglist.data.preferences.AppPreferences
 import com.valenting.ratinglist.domain.CollectionRules as Rules
 import com.valenting.ratinglist.domain.FieldType
+import com.valenting.ratinglist.domain.DateEntryMetadata
+import com.valenting.ratinglist.domain.DateEntryMetadataCodec
 import org.junit.Assert.*
 import org.junit.Test
 
 class ProfileBackupValidationTest {
+    private fun metadata(raw: String) = DateEntryMetadataCodec.encode(raw.split(',').map { DateEntryMetadata() })
+    private fun FieldValueEntity.forCard(id: String) = copy(cardId = id, dateEntryMetadata = dateEntryMetadata?.let { metadata(requireNotNull(textValue)) })
     private fun fixture(): ProfileBackup {
         val id = Rules.newId()
         val fields = FieldType.selectable.mapIndexed { index, type ->
@@ -25,7 +29,7 @@ class ProfileBackupValidationTest {
                 FieldType.YEAR -> row.copy(firstYear = 2024)
                 FieldType.MONTH_YEAR -> row.copy(textValue = "2024-04")
                 FieldType.YEARS -> row.copy(textValue = "1999,2005,2024")
-                FieldType.DATE -> row.copy(textValue = "2024-02-29")
+                FieldType.DATE -> row.copy(textValue = "2024-02-29", dateEntryMetadata = metadata("2024-02-29"))
                 FieldType.DATES -> row.copy(textValue = "1998,2020-04,2024-02-29")
                 FieldType.YEAR_PERIOD -> row.copy(firstYear = 2000, latestYear = 2024)
                 FieldType.PERIOD -> row.copy(textValue = "2024-02-29:2025-03")
@@ -33,6 +37,7 @@ class ProfileBackupValidationTest {
                 FieldType.DURATION -> row.copy(textValue = "2::3:::,:::::0,2::3:::")
                 FieldType.CHOICE -> row.copy(choiceOptionId = option.id)
                 FieldType.TAGS -> row.copy(textValue = "Drama\nScience fiction")
+                FieldType.IMAGES -> row.copy(textValue = "a".repeat(64))
                 FieldType.TEXT -> row.copy(textValue = "Été")
             }
         }
@@ -72,6 +77,26 @@ class ProfileBackupValidationTest {
         rejected(p.copy(collections = listOf(two.copy(values = two.values.map { if (it.choiceOptionId != null) it.copy(choiceOptionId = secondOption.id) else it }))))
     }
 
+    @Test fun portableDateMetadataMustBeAlignedUniqueAndDeviceIndependent() {
+        val p = fixture()
+        val snapshot = p.collections.single()
+        val date = snapshot.values.single { it.dateEntryMetadata != null }
+        val entry = DateEntryMetadataCodec.decode(requireNotNull(date.dateEntryMetadata)).single()
+        fun replace(next: FieldValueEntity) = p.copy(collections = listOf(snapshot.copy(values = snapshot.values.map { if (it == date) next else it })))
+        rejected(replace(date.copy(dateEntryMetadata = null)))
+        rejected(replace(date.copy(dateEntryMetadata = DateEntryMetadataCodec.encode(listOf(entry, DateEntryMetadata())))))
+        rejected(replace(date.copy(textValue = "2024-02-29,2024-02-29", dateEntryMetadata = DateEntryMetadataCodec.encode(listOf(entry, entry)))))
+        val reminder = com.valenting.ratinglist.domain.DateReminder(com.valenting.ratinglist.domain.PartialDate.decode("@0/2024/2/29/0/0/0"),
+            false, 0, true, java.time.LocalDateTime.parse("2024-02-29T00:00"))
+        val configured = entry.copy(reminder = reminder)
+        ProfileBackupValidation.validate(replace(date.copy(dateEntryMetadata = DateEntryMetadataCodec.encode(listOf(configured)))))
+        val activated = configured.copy(activation = "${Rules.newId()}/${Rules.newId()}")
+        rejected(replace(date.copy(dateEntryMetadata = DateEntryMetadataCodec.encode(listOf(activated)))))
+        val otherCard = snapshot.cards.single().copy(id = Rules.newId())
+        rejected(p.copy(collections = listOf(snapshot.copy(cards = snapshot.cards + otherCard,
+            values = snapshot.values + date.copy(cardId = otherCard.id)))))
+    }
+
     @Test fun duplicatesAndBadReferencesAreRejected() {
         val p = fixture()
         rejected(p.copy(collections = p.collections + p.collections))
@@ -108,7 +133,7 @@ class ProfileBackupValidationTest {
         val old = profile.collections.single()
         val first = old.fields.first()
         val repeated = first.copy(id = Rules.newId(), position = old.fields.size, isPrimary = false)
-        val anotherCard = old.cards.single().copy(id = Rules.newId(), creationOrder = 2)
+        val anotherCard = old.cards.single().copy(id = Rules.newId(), addedAt = 2)
         val withDuplicates = old.copy(fields = old.fields + repeated, cards = old.cards + anotherCard,
             values = old.values + old.values.single { it.fieldId == first.id }.copy(cardId = anotherCard.id))
         val secondId = Rules.newId()
@@ -151,7 +176,7 @@ class ProfileBackupValidationTest {
     @Test fun orderedRepeatedListsAreValidButEmptyOrMalformedStoredTokensAreRejected() {
         val profile = modified { s -> s.copy(values = s.values.map { v -> when {
             v.numberValue != null -> v.copy(numberValue = "1E+3,-2.5,0,-2.5,2/4,-1/3")
-            v.textValue == "2024-02-29" -> v.copy(textValue = "2024-02-29,1999,2024-02-29")
+            v.textValue == "2024-02-29" -> v.copy(textValue = "2024-02-29,1999,2024-02-29", dateEntryMetadata = metadata("2024-02-29,1999,2024-02-29"))
             v.textValue == "2024-02-29:2025-03" -> v.copy(textValue = "2024:2025,1999:2000,2024:2025")
             else -> v
         } }) }
@@ -165,7 +190,7 @@ class ProfileBackupValidationTest {
         val date = source.fields.single { it.type == FieldType.DATE.name }
         val period = source.fields.single { it.type == FieldType.PERIOD.name }
         fun replace(fieldId: String, raw: String) = original.copy(collections = listOf(source.copy(values = source.values.map {
-            if (it.fieldId == fieldId) it.copy(textValue = raw) else it
+            if (it.fieldId == fieldId) it.copy(textValue = raw, dateEntryMetadata = if (fieldId == date.id) metadata(raw) else null) else it
         })))
         ProfileBackupValidation.validate(replace(date.id, "@3/0/0,@1/2/29,@5/0,@3/0/0"))
         for (invalid in listOf("@1/2/30", "@4/60", "@0/2024", "@3/12/0,", "@2/31/24")) {
@@ -203,28 +228,28 @@ class ProfileBackupValidationTest {
             sortChoiceId = null, searchCriteria = com.valenting.ratinglist.domain.SearchCodec.encode(criteria)))
         fun profile(snapshot: CollectionSnapshot) = p.copy(collections = listOf(snapshot))
         ProfileBackupValidation.validate(profile(current))
-        rejected(profile(current.copy(cards = current.cards.map { it.copy(creationOrder = 0) })))
+        ProfileBackupValidation.validate(profile(current.copy(cards = current.cards.map { it.copy(addedAt = 0) })))
         val original = current.cards.single()
         val duplicate = original.copy(id = Rules.newId())
-        rejected(profile(current.copy(cards = current.cards + duplicate, values = current.values + current.values.map { it.copy(cardId = duplicate.id) })))
+        ProfileBackupValidation.validate(profile(current.copy(cards = current.cards + duplicate, values = current.values + current.values.map { it.forCard(duplicate.id) })))
         rejected(profile(current.copy(collection = current.collection.copy(sortStrategy = "START:LAST"))))
         val invalid = mapOf(option.fieldId to com.valenting.ratinglist.domain.SearchCriterion.Choices(setOf(Rules.newId())))
         rejected(profile(current.copy(collection = current.collection.copy(searchCriteria = com.valenting.ratinglist.domain.SearchCodec.encode(invalid)))))
     }
 
-    @Test fun unknownCardCreationOrdersMayRepeatButKnownOrdersRemainStrict() {
+    @Test fun unknownAndIdenticalAddedTimestampsAreValid() {
         val p = fixture()
         val s = p.collections.single()
-        val first = s.cards.single().copy(creationOrder = null)
+        val first = s.cards.single().copy(addedAt = null)
         val second = first.copy(id = Rules.newId())
-        val both = s.copy(cards = listOf(first, second), values = s.values + s.values.map { it.copy(cardId = second.id) })
+        val both = s.copy(cards = listOf(first, second), values = s.values + s.values.map { it.forCard(second.id) })
         fun profile(snapshot: CollectionSnapshot) = p.copy(collections = listOf(snapshot))
         ProfileBackupValidation.validate(profile(both))
-        ProfileBackupValidation.validate(profile(both.copy(cards = listOf(first, second.copy(creationOrder = 1)))))
-        for (invalid in listOf(-1L, 0L, Long.MAX_VALUE)) {
-            rejected(profile(both.copy(cards = listOf(first, second.copy(creationOrder = invalid)))))
+        ProfileBackupValidation.validate(profile(both.copy(cards = listOf(first, second.copy(addedAt = 1)))))
+        for (timestamp in listOf(Long.MIN_VALUE, -1L, 0L, Long.MAX_VALUE)) {
+            ProfileBackupValidation.validate(profile(both.copy(cards = listOf(first, second.copy(addedAt = timestamp)))))
         }
-        rejected(profile(both.copy(cards = listOf(first.copy(creationOrder = 1), second.copy(creationOrder = 1)))))
+        ProfileBackupValidation.validate(profile(both.copy(cards = listOf(first.copy(addedAt = 1), second.copy(addedAt = 1)))))
     }
 
 }

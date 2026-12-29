@@ -6,6 +6,8 @@ never the production APK, and contains no personal data. IDs are deterministic.
 Run from any directory with Python 3; no third-party packages are needed.
 """
 import json,uuid
+from profile_metadata import new_metadata
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 NS=uuid.UUID('60dfb207-1161-4727-a908-806055c23fd7')
 def uid(key):return str(uuid.uuid5(NS,key))
@@ -29,14 +31,15 @@ class Fixture:
         collections.append(self.data)
     def card(self,key,*,unknown_order=False,**kwargs):
         assert any(val is not None and val != '' for val in kwargs.values()), 'Empty card fixture'
-        card={'id':uid(f'{self.key}/card/{key}'),'creationOrder':None if unknown_order else len(self.data['cards'])+1};self.data['cards'].append(card)
+        card={'id':uid(f'{self.key}/card/{key}'),'addedAt':None if unknown_order else (datetime(2026,1,1,tzinfo=timezone.utc)+timedelta(days=len(self.data['cards']))).strftime('%Y-%m-%dT%H:%M:%SZ')};self.data['cards'].append(card)
         for fk,val in kwargs.items():
             if val is None:continue
-            f=self.fields[fk];t=f['type'];v=dict(cardId=card['id'],fieldId=f['id'],text=None,number=None,firstYear=None,latestYear=None,choiceOptionId=None)
+            f=self.fields[fk];t=f['type'];v=dict(cardId=card['id'],fieldId=f['id'],text=None,number=None,firstYear=None,latestYear=None,choiceOptionId=None,dateEntries=None)
             if t=='NUMBER': v['number']=val # ordered canonical decimal or integer fraction tokens separated by commas
             elif t=='CHOICE':v['choiceOptionId']=self.options[fk,val]
             elif t=='TAGS':v['text']='\n'.join(val)
             else:v['text']=val
+            if t=='DATE':v['dateEntries']=[{'id':uid(f'{self.key}/card/{key}/field/{fk}/date/{i}'),'reminder':None} for i,_ in enumerate(val.split(','))]
             self.data['values'].append(v)
 
 def f(key,label,t,sortable=True,archive=False,ratings=()):return key,label,t,sortable,archive,ratings
@@ -160,9 +163,86 @@ search.card('undated-two',unknown_order=True,title='Undated Project',notes='Seco
 search.card('blank-primary',notes='Missing primary, still a valid card.')
 for c in collections:
     c['cards'].sort(key=lambda x:x['id']);c['values'].sort(key=lambda x:(x['cardId'],x['fieldId']));c['choiceOptions'].sort(key=lambda x:(x['fieldId'],x['position'],x['id']))
-profile={'format':'rating-list-profile','version':15,'preferences':{'language':'en','darkTheme':None,'use24HourClock':True},'collections':collections}
+profile={'format':'rating-list-profile','version':19,'preferences':{'language':'en','darkTheme':None,'use24HourClock':True},'collections':collections}
+def fixture_metadata(key):
+    profile['metadata'] = new_metadata(collections, lambda label: uid(f'profile19/{key}/{label}'), '2026-12-28T12:00:00Z')
+fixture_metadata('text')
 p=Path(__file__).resolve().parents[1] / 'app/src/androidTest/assets/rating-list-test-profile.json'
 p.parent.mkdir(parents=True, exist_ok=True)
 p.write_text(json.dumps(profile,ensure_ascii=False,indent=2)+'\n', encoding='utf-8')
 print('collections',len(collections),'cards',sum(len(c['cards']) for c in collections),'fields',sum(len(c['fields']) for c in collections),'values',sum(len(c['values']) for c in collections),'bytes',p.stat().st_size)
 for c in collections: print(c['creationOrder'],c['name'],c['fields'][0]['type'],len(c['cards']),len(c['fields']),len(c['values']),c['archived'])
+
+# Image lab: deterministic synthetic PNGs, generated without external assets.
+# Retain the text-only JSON above as a separate exact regression fixture.
+import hashlib, struct, zlib, zipfile
+
+def png(width, height, rgb, variant):
+    def chunk(kind, data):
+        return struct.pack('>I',len(data))+kind+data+struct.pack('>I',zlib.crc32(kind+data)&0xffffffff)
+    rows=bytearray()
+    for y in range(height):
+        rows.append(0)
+        for x in range(width):
+            edge = (x < 5 or y < 5 or x >= width-5 or y >= height-5)
+            line = (x*2+y*3+variant*17)%47 < 4
+            rows.extend((244,236,215) if edge or line else rgb)
+    return b'\x89PNG\r\n\x1a\n'+chunk(b'IHDR',struct.pack('>IIBBBBB',width,height,8,2,0,0,0))+chunk(b'IDAT',zlib.compress(rows,9))+chunk(b'IEND',b'')
+
+blobs={}
+for i,(width,height,color) in enumerate([(180,180,(123,174,79)),(120,210,(30,100,104)),(240,110,(176,56,51)),(180,180,(132,111,182)),(220,140,(50,100,160)),(120,190,(199,155,56))]):
+    data=png(width,height,color,i)
+    blobs[hashlib.sha256(data).hexdigest()]=data
+h=list(blobs)
+def hashes(*indices): return ','.join(h[i] for i in indices)
+image=Fixture('image-lab','Image lab',[f('title','Name','TEXT'), f('poster','Poster','IMAGES'), f('gallery','Wallpapers','IMAGES'), f('archive','Old pictures','IMAGES',archive=True)],secondary='poster')
+image.card('alpha',title='Alpha',poster=hashes(0,1),gallery=hashes(0,1,2,3,4,5))
+image.card('zebra',title='Zebra',poster=hashes(0),gallery=hashes(2))
+image.card('missing',title='Missing pictures')
+image.card('landscape',title='Landscape',poster=hashes(2),gallery=hashes(4,2))
+image.card('archived-only',archive=hashes(5))
+image_primary=Fixture('image-primary','Image primary',[f('p','Pictures','IMAGES'), f('note','Description','TEXT'), f('gallery','Other images','IMAGES')],secondary='note')
+image_primary.card('a',p=hashes(0,1),note='Alpha',gallery=hashes(2))
+image_primary.card('b',p=hashes(1,0),note='Zebra')
+image_primary.card('c',p=hashes(3),note='Only one picture')
+image_primary.card('missing',note='Missing primary')
+image_primary.card('only',p=hashes(5))
+for c in collections[-2:]:
+    c['cards'].sort(key=lambda x:x['id']);c['values'].sort(key=lambda x:(x['cardId'],x['fieldId']));c['choiceOptions'].sort(key=lambda x:(x['fieldId'],x['position'],x['id']))
+fixture_metadata('images')
+zip_path=p.with_name('rating-list-test-profile-images.zip')
+with zipfile.ZipFile(zip_path,'w',compression=zipfile.ZIP_DEFLATED) as z:
+    def put(name,data):
+        info=zipfile.ZipInfo(name,date_time=(2026,1,1,0,0,0));info.compress_type=zipfile.ZIP_DEFLATED
+        z.writestr(info,data)
+    put('profile.json',(json.dumps(profile,ensure_ascii=False,indent=2)+'\n').encode())
+    for key,data in sorted(blobs.items()):put('images/'+key,data)
+print('Image fixture:',len(collections),'collections',sum(len(c['cards']) for c in collections),'cards',len(blobs),'unique images',zip_path.stat().st_size,'bytes')
+
+# Reminders: a separate regression fixture, preserving both original fixture counts.
+reminders=Fixture('reminder-lab','Reminder lab',[f('title','Title','TEXT'),f('date','Date','DATE'),f('old','Archived dates','DATE',archive=True)])
+reminders.card('twins',title='Identical dates with different reminders',date='@3/9/0,@3/9/0',old='@3/9/0')
+reminders.card('leap',title='Leap day',date='@1/2/29')
+reminders.card('month',title='Day 31',date='@2/31')
+reminders.card('past',title='Completed one-time reminder',date='2020-01-01')
+reminders.card('disabled',title='Disabled reminder',date='@3/9/0')
+other=Fixture('reminder-other','Other reminders',[f('title','Title','TEXT'),f('date','Date','DATE')])
+other.card('same',title='Same time in another collection',date='@3/9/0')
+def reminder(fixture,card,field,index,pattern,repeat=True,offset=0,enabled=True,once=None):
+    row=next(v for v in fixture.data['values'] if v['cardId']==uid(f'{fixture.key}/card/{card}') and v['fieldId']==fixture.fields[field]['id'])
+    row['dateEntries'][index]['reminder']=dict(pattern=pattern,repeat=repeat,offsetSeconds=offset,enabled=enabled,onceAt=once)
+reminder(reminders,'twins','date',0,'@3/9/0/0')
+reminder(reminders,'twins','date',1,'@3/9/0/0',offset=3600)
+reminder(reminders,'twins','old',0,'@3/9/0/0')
+reminder(reminders,'leap','date',0,'@1/2/29/9/0/0')
+reminder(reminders,'month','date',0,'@2/31/9/0/0')
+reminder(reminders,'past','date',0,'@0/2020/1/1/9/0/0',repeat=False,once='2020-01-01T09:00')
+reminder(reminders,'disabled','date',0,'@3/9/0/0',enabled=False)
+reminder(other,'same','date',0,'@3/9/0/0')
+for c in collections[-2:]:
+    c['cards'].sort(key=lambda x:x['id']);c['values'].sort(key=lambda x:(x['cardId'],x['fieldId']));c['choiceOptions'].sort(key=lambda x:(x['fieldId'],x['position'],x['id']))
+fixture_metadata('reminders')
+with zipfile.ZipFile(p.with_name('rating-list-test-profile-reminders.zip'),'w',compression=zipfile.ZIP_DEFLATED) as z:
+    put('profile.json',(json.dumps(profile,ensure_ascii=False,indent=2)+'\n').encode())
+    for key,data in sorted(blobs.items()):put('images/'+key,data)
+print('Reminder fixture:',len(collections),'collections',sum(len(c['cards']) for c in collections),'cards')

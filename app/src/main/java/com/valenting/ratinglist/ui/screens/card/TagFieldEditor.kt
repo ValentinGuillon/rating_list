@@ -12,6 +12,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -27,19 +28,24 @@ import com.valenting.ratinglist.ui.theme.RatingListTokens
 /** Tags are card drafts, not independently saved vocabulary entries. */
 @Composable
 internal fun TagFieldEditor(fieldId: String, labels: List<String>, enabled: Boolean,
-    onSelect: (String) -> Unit, onChange: (List<String>) -> Unit) {
+    onSelect: (String) -> Unit, onChange: (List<String>) -> Unit, onReorderScroll: (Int) -> Unit = {}) {
+    val measurements = remember(fieldId) { EntryRowMeasurements<String>() }
+    val spacingPx = with(LocalDensity.current) { 6.dp.roundToPx() }
     fun move(index: Int, delta: Int) {
         val next = labels.toMutableList()
         val target = index + delta
         if (target !in labels.indices) return
+        val movement = measurements.movementAcross(TagValues.key(labels[target]), delta, spacingPx)
         val label = next.removeAt(index)
         next.add(target, label)
         onChange(next)
+        movement?.let(onReorderScroll)
     }
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         labels.forEachIndexed { index, label ->
             key(TagValues.key(label)) {
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                Row(Modifier.fillMaxWidth().then(measurements.modifier(TagValues.key(label))).testTag("tagEntry-$fieldId-$index"),
+                    verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     RatingListButton(label, { onSelect("tagEdit:$index") },
                         Modifier.weight(1f).testTag("tagEdit-$fieldId-$index"), enabled = enabled,
@@ -82,7 +88,7 @@ internal fun TagEntryDialog(fieldName: String, initial: String, vocabulary: List
         title = { Text(fieldName) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth().focusRequester(requester).testTag("tagInput"),
+                EndOnFocusOutlinedTextField(query, { query = it }, Modifier.fillMaxWidth().focusRequester(requester).testTag("tagInput"),
                     singleLine = true, isError = duplicate, label = { Text(stringResource(R.string.tag_label)) },
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                     keyboardActions = KeyboardActions(onDone = { if (valid) accept(query) }))

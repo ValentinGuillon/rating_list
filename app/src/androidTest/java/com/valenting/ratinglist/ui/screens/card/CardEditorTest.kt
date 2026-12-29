@@ -3,7 +3,13 @@ package com.valenting.ratinglist.ui.screens.card
 import android.os.SystemClock
 import android.view.View
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.test.*
 import androidx.compose.ui.unit.DpRect
 import androidx.core.view.ViewCompat
@@ -16,10 +22,14 @@ import com.valenting.ratinglist.domain.FieldValue
 import com.valenting.ratinglist.domain.FieldType
 import com.valenting.ratinglist.domain.CardValueDraft
 import com.valenting.ratinglist.domain.ExactNumber
+import com.valenting.ratinglist.domain.NumberValues
 import com.valenting.ratinglist.domain.PartialDate
 import com.valenting.ratinglist.domain.PartialPeriod
 import com.valenting.ratinglist.domain.PeriodEnd
 import com.valenting.ratinglist.domain.DateComponent
+import com.valenting.ratinglist.domain.DateEntryMetadata
+import com.valenting.ratinglist.domain.DateEntryMetadataCodec
+import com.valenting.ratinglist.domain.DateReminder
 import java.math.BigDecimal
 import java.math.BigInteger
 import java.time.Year
@@ -47,14 +57,16 @@ class CardEditorTest {
         listOf(CardEntity("existing", "films")),
         listOf(FieldValueEntity("existing", "title", "films", textValue = "Existing")), listOf(ChoiceOptionEntity("a", "rating", "A", "a", 0)))
 
-    private fun open(cardId: String? = null, data: CollectionSnapshot = snapshot, use24HourClock: Boolean = true) {
+    private fun open(cardId: String? = null, data: CollectionSnapshot = snapshot, use24HourClock: Boolean = true, quickFieldId: String? = null,
+        initialFocusReady: () -> Boolean = { true }, afterSave: (String?) -> Unit = {}) {
         compose.setContent {
             RatingListTheme(darkTheme = false) {
                 RatingListLanguage(AppLanguage.ENGLISH, use24HourClock) {
                     editorView = LocalView.current
                     CardEditorScreen(data, cardId, onBack = { backs++ },
                         onSave = { values -> saves++; savedValues = values; "saved" },
-                        onSaved = { if (it == null) deletedNavigation++ }, onDelete = { deletes++ })
+                        onSaved = { if (it == null) deletedNavigation++; afterSave(it) }, onDelete = { deletes++ }, quickFieldId = quickFieldId,
+                        initialFocusReady = initialFocusReady())
                 }
             }
         }
@@ -133,6 +145,27 @@ class CardEditorTest {
     private fun SemanticsNodeInteraction.assertEditedTitle(expected: String): SemanticsNodeInteraction {
         assertEquals(expected, fetchSemanticsNode().config[SemanticsProperties.EditableText].text)
         return this
+    }
+
+    @Test fun committedCardNavigationRetryDoesNotCreateAnotherCard() {
+        var attempts = 0
+        open(afterSave = { id ->
+            assertEquals("saved", id)
+            assertEquals(android.os.Looper.getMainLooper(), android.os.Looper.myLooper())
+            attempts++
+            if (attempts == 1) error("Simulated post-commit navigation failure")
+        })
+        compose.onNodeWithTag("cardInput-title").performClick().performTextInput("My first card")
+        compose.onNodeWithTag("confirmCard").clickWhenStable()
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("retrySavedNavigation").fetchSemanticsNodes().size == 1 }
+        compose.onNodeWithText("Saved successfully").assertIsDisplayed()
+        compose.onNodeWithText("Could not save").assertDoesNotExist()
+        compose.onNodeWithTag("confirmCard").assertIsNotEnabled()
+        compose.runOnIdle { assertEquals(1, saves); assertEquals(1, attempts) }
+        compose.onNodeWithTag("retrySavedNavigation").performClick()
+        compose.waitUntil(5_000) { compose.runOnIdle { attempts == 2 } }
+        compose.onNodeWithTag("retrySavedNavigation").assertDoesNotExist()
+        compose.runOnIdle { assertEquals(1, saves) }
     }
 
     @Test fun duplicatePrimaryWarningIsInformationalAndCanSave() {
@@ -354,6 +387,11 @@ class CardEditorTest {
         val label = compose.onNodeWithTag("cardViewLabel-title").getUnclippedBoundsInRoot()
         val panel = compose.onNodeWithTag("cardViewValue-title").getUnclippedBoundsInRoot()
         assertTrue(label.bottom <= panel.top)
+        assertTrue(kotlin.math.abs((area.left - panel.left).value) <= 1f)
+        assertTrue(kotlin.math.abs((area.right - panel.right).value) <= 1f)
+        val secondPanel = compose.onNodeWithTag("cardViewValue-rating").getUnclippedBoundsInRoot()
+        assertTrue(kotlin.math.abs((area.left - secondPanel.left).value) <= 1f)
+        assertTrue(kotlin.math.abs((area.right - secondPanel.right).value) <= 1f)
         val first = compose.onNodeWithTag("cardViewField-title").getUnclippedBoundsInRoot()
         val last = compose.onNodeWithTag("cardViewField-rating").getUnclippedBoundsInRoot()
         val topGap = first.top - area.top
@@ -377,7 +415,10 @@ class CardEditorTest {
             }
         }
         compose.onNodeWithTag("cardViewFields").performScrollToNode(hasTestTag("cardViewField-dates"))
-        compose.onNodeWithText("April 5, 2024\n2001\nApril 5, 2024").assertExists()
+        // R19 displays one date per row to align its own reminder button.
+        for ((index, label) in listOf("April 5, 2024", "2001", "April 5, 2024").withIndex()) {
+            compose.onNodeWithTag("dateViewEntry-existing-dates-$index", useUnmergedTree = true).assertTextEquals(label)
+        }
         compose.onNodeWithTag("cardViewFields").performScrollToNode(hasTestTag("cardViewField-periods"))
         for ((index, label) in listOf("February 29, 2024 – March 2025", "2001 – 2004", "February 29, 2024 – March 2025").withIndex()) {
             compose.onNodeWithTag("periodViewEntry-periods-$index").assertTextEquals(label)
@@ -423,6 +464,43 @@ class CardEditorTest {
             formatCardValue(periodField, period, emptyList(), resources, java.util.Locale.FRENCH))
         assertEquals("December 24, 2026, 3:30 PM – December 25, 2026, 8:15 AM",
             formatCardValue(periodField, period, emptyList(), resources, java.util.Locale.ENGLISH, use24HourClock = false))
+    }
+
+    @Test fun creationAutofocusWaitsForNavigationAndDoesNotRepeatAfterDismissal() {
+        var ready by mutableStateOf(false)
+        open(initialFocusReady = { ready })
+        val title = compose.onNodeWithTag("cardInput-title").assertIsNotFocused()
+        compose.runOnIdle { ready = true }
+        compose.waitUntil(5_000) {
+            compose.onAllNodes(hasTestTag("cardInput-title") and isFocused()).fetchSemanticsNodes().size == 1
+        }
+        title.assertIsFocused().assertEditedTitle("")
+        // A genuine outside tap dismisses the keyboard and consumes autofocus.
+        val label = compose.onNodeWithText("Rating", substring = false)
+        awaitStableTapTarget(label)
+        label.performTouchInput { click() }
+        title.assertIsNotFocused()
+        compose.runOnIdle { ready = false }
+        compose.waitForIdle()
+        compose.runOnIdle { ready = true }
+        compose.waitForIdle()
+        title.assertIsNotFocused().assertEditedTitle("")
+        compose.runOnIdle { assertEquals(0, saves) }
+    }
+
+    @Test fun creationAutofocusDoesNotStealManuallySelectedInput() {
+        var ready by mutableStateOf(false)
+        val data = snapshot.copy(fields = snapshot.fields +
+            FieldEntity("notes", "films", "Notes", "notes", "TEXT", 2, false))
+        open(data = data, initialFocusReady = { ready })
+        compose.onNodeWithTag("cardInput-title").assertIsNotFocused()
+        val notes = compose.onNodeWithTag("cardInput-notes").performScrollTo().clickWhenStable().assertIsFocused()
+        notes.performTextInput("My notes")
+        compose.runOnIdle { ready = true }
+        compose.waitForIdle()
+        notes.assertIsFocused().assertEditedTitle("My notes")
+        compose.onAllNodes(hasTestTag("cardInput-title") and isFocused()).assertCountEquals(0)
+        compose.runOnIdle { assertEquals(0, saves) }
     }
 
     @Test fun emptyCardCreationDisabledButEmptyPrimaryCanBeSaved() {
@@ -581,6 +659,117 @@ class CardEditorTest {
             if (value == null) emptyList() else listOf(CardEntity("existing", "films")), listOfNotNull(value), emptyList())
     }
 
+    /** Check the actual moved arrow without scrolling to its new index first.
+     * Include variable-height neighbors and a field after the Primary. */
+    private fun assertDatePayload(expected: FieldValue?, actual: FieldValue?) {
+        val dates = actual as FieldValue.Dates
+        assertEquals((expected as FieldValue.Dates).values, dates.values)
+        val metadata = requireNotNull(dates.entryMetadata)
+        assertEquals(dates.values.size, metadata.size)
+        assertEquals(metadata.size, metadata.map { it.id }.distinct().size)
+        assertTrue(metadata.all { it.reminder == null && it.activation == null })
+        assertTrue(dates.activateEntryIds.isEmpty())
+    }
+
+    private fun assertEntryReorderFollows(type: FieldType, entries: List<String>, quick: Boolean) {
+        val separator = if (type == FieldType.NUMBER || type == FieldType.TAGS) "\n" else ","
+        val stored = if (type == FieldType.NUMBER) NumberValues.encode(entries.map(NumberValues::parseEntry))
+            else entries.joinToString(separator)
+        val base = entryFixture(type.name, stored)
+        val data = base.copy(fields = listOf(FieldEntity("title", "films", "Title", "title", "TEXT", 0, true, true),
+            base.fields.single().copy(position = 1, isPrimary = false)),
+            values = base.values + FieldValueEntity("existing", "title", "films", textValue = "Title"))
+        open("existing", data, quickFieldId = if (quick) "entries" else null)
+        val prefix = if (type == FieldType.TAGS) "tag" else "entry"
+        val rowPrefix = if (type == FieldType.TAGS) "tagEntry" else "entry"
+        val startIndex = entries.size / 2
+        var index = startIndex
+        fun rowTop(at: Int) = compose.onNodeWithTag("$rowPrefix-entries-$at", useUnmergedTree = true)
+            .getUnclippedBoundsInRoot().top
+        fun arrow(direction: String) = compose.onNodeWithTag("$prefix$direction-entries-$index")
+        arrow("Up").performScrollTo()
+        awaitStableTapTarget(arrow("Up"))
+        // performScrollTo only scrolls enough to reveal the target. An arrow
+        // that is already visible near the start can have no upward scroll
+        // capacity at all. Prove the fixture has room for both moves before
+        // demanding exact anchoring; use actual geometry for wrapped rows.
+        val viewport = compose.onNodeWithTag("cardEditorFields").getUnclippedBoundsInRoot()
+        val requiredUp = rowTop(startIndex) - rowTop(startIndex - 2)
+        val hiddenAbove = viewport.top - rowTop(0)
+        assertTrue("$type anchor fixture lacks upward scroll room: $hiddenAbove < $requiredUp",
+            hiddenAbove >= requiredUp)
+        val before = arrow("Up").getUnclippedBoundsInRoot().top
+        repeat(2) {
+            arrow("Up").assertIsEnabled().clickWhenStable()
+            index--
+            val after = arrow("Up").assertIsDisplayed().getUnclippedBoundsInRoot().top
+            assertTrue("$type up move drifted: $before -> $after", kotlin.math.abs((after - before).value) <= 2f)
+        }
+        arrow("Down").assertIsEnabled().clickWhenStable()
+        index++
+        val after = arrow("Down").assertIsDisplayed().getUnclippedBoundsInRoot().top
+        assertTrue("$type down move drifted: $before -> $after", kotlin.math.abs((after - before).value) <= 2f)
+        compose.onNodeWithTag("confirmCard").clickWhenStable()
+        if (!quick) compose.onNodeWithTag("confirmCardChanges").clickWhenStable()
+        val expected = entries.toMutableList().apply { add(index, removeAt(startIndex)) }
+        compose.runOnIdle {
+            assertEquals(1, saves)
+            if (type == FieldType.DATE) {
+                assertEquals(setOf("entries"), savedValues.keys)
+                assertDatePayload(CardValueDraft.parse(type, expected.joinToString(separator)), savedValues["entries"])
+            } else assertEquals(mapOf("entries" to CardValueDraft.parse(type, expected.joinToString(separator))), savedValues)
+        }
+    }
+
+    @Test fun numberReorderingFollowsTheMovedRowInFullEditor() =
+        assertEntryReorderFollows(FieldType.NUMBER, List(48) { "${it + 1}/3" }, quick = false)
+
+    @Test fun dateReorderingFollowsTheMovedRowInQuickEditor() =
+        assertEntryReorderFollows(FieldType.DATE, List(48) { (2000 + it).toString() }, quick = true)
+
+    @Test fun periodReorderingFollowsTheMovedRowInFullEditor() =
+        assertEntryReorderFollows(FieldType.PERIOD, List(48) { "${2000 + it}:${2001 + it}" }, quick = false)
+
+    @Test fun durationReorderingFollowsTheMovedRowInQuickEditor() =
+        assertEntryReorderFollows(FieldType.DURATION, List(48) { ":::::${it + 1}" }, quick = true)
+
+    @Test fun tagReorderingFollowsAcrossUnequalRowHeights() =
+        assertEntryReorderFollows(FieldType.TAGS, List(48) { index ->
+            if (index == 23) "Long tag with several words that wraps onto several lines on the phone" else "Tag $index"
+        }, quick = false)
+
+    @Test fun entryReorderAtTopClampsToScrollLimitAndKeepsTheNewOrder() {
+        val entries = List(48) { (2000 + it).toString() }
+        open("existing", entryFixture("DATE", entries.joinToString(",")), quickFieldId = "entries")
+        compose.onNodeWithTag("cardEditorFields").performScrollToIndex(0)
+        val first = compose.onNodeWithTag("entrySelect-entries-0")
+        val upper = compose.onNodeWithTag("entryUp-entries-1")
+        val moved = compose.onNodeWithTag("entryUp-entries-2")
+        awaitStableTapTarget(moved)
+        val firstBefore = first.getUnclippedBoundsInRoot().top
+        val upperBefore = upper.getUnclippedBoundsInRoot().top
+        val movedBefore = moved.getUnclippedBoundsInRoot().top
+        assertTrue("Expected distinct visible rows", movedBefore > upperBefore)
+        moved.clickWhenStable()
+        // No backward scroll exists at the top. The moved row must take the
+        // previous row's position rather than force an impossible anchor.
+        val firstAfter = first.assertIsDisplayed().getUnclippedBoundsInRoot().top
+        val movedAfter = upper.assertIsDisplayed().getUnclippedBoundsInRoot().top
+        assertTrue("First row moved at the top: $firstBefore -> $firstAfter",
+            kotlin.math.abs((firstAfter - firstBefore).value) <= 2f)
+        assertTrue("Reordered row did not clamp at the top: $upperBefore -> $movedAfter",
+            kotlin.math.abs((movedAfter - upperBefore).value) <= 2f)
+        compose.onNodeWithTag("entrySelect-entries-1").assertTextEquals("2002")
+        compose.onNodeWithTag("entrySelect-entries-2").assertTextEquals("2001")
+        compose.onNodeWithTag("confirmCard").clickWhenStable()
+        val expected = entries.toMutableList().apply { add(1, removeAt(2)) }
+        compose.runOnIdle {
+            assertEquals(1, saves)
+            assertEquals(setOf("entries"), savedValues.keys)
+            assertDatePayload(CardValueDraft.parse(FieldType.DATE, expected.joinToString(",")), savedValues["entries"])
+        }
+    }
+
     @Test fun numberEntriesAppendAndDiscardBlankRowsWhileKeepingDuplicates() {
         open(data = entryFixture("NUMBER"))
         val add = compose.onNodeWithTag("entryAdd-entries")
@@ -715,8 +904,171 @@ class CardEditorTest {
         compose.onNodeWithTag("confirmCardChanges").clickWhenStable()
         compose.runOnIdle {
             assertEquals(1, saves)
-            assertEquals(CardValueDraft.parse(FieldType.DATE, "1999,2025"), savedValues["entries"])
+            assertDatePayload(CardValueDraft.parse(FieldType.DATE, "1999,2025"), savedValues["entries"])
         }
+    }
+
+    @Test fun fullDateEditorHasNoReminderControls() {
+        val (data, _) = reminderBellFixture()
+        open("existing", data)
+        compose.onAllNodes(hasContentDescription("Active reminder") or hasContentDescription("Inactive reminder") or
+            hasContentDescription("No reminder configured"), useUnmergedTree = true).assertCountEquals(0)
+        compose.onNodeWithTag("entrySelect-entries-0").clickWhenStable()
+        compose.onNodeWithTag("dateReminder-entries-0").assertDoesNotExist()
+        compose.onNodeWithText("Reminder", substring = false).assertDoesNotExist()
+        compose.onNodeWithTag("cancelDateEntry").clickWhenStable()
+        compose.runOnIdle { assertEquals(0, saves) }
+    }
+
+    @Test fun identicalDateReorderingKeepsEachReminderAndCountsAsAnEdit() {
+        val date = PartialDate.decode("@3/9/0")
+        val pattern = PartialDate.decode("@3/9/0/0")
+        val a = com.valenting.ratinglist.domain.DateEntryMetadata(reminder = com.valenting.ratinglist.domain.DateReminder(pattern, true, 0, true, null))
+        val b = com.valenting.ratinglist.domain.DateEntryMetadata(reminder = com.valenting.ratinglist.domain.DateReminder(pattern, true, 3600, true, null))
+        val base = entryFixture("DATE", "@3/9/0,@3/9/0")
+        val data = base.copy(values = base.values.map { row -> if (row.fieldId == "entries") row.copy(dateEntryMetadata =
+            com.valenting.ratinglist.domain.DateEntryMetadataCodec.encode(listOf(a, b))) else row })
+        open("existing", data, quickFieldId = "entries")
+        compose.onNodeWithTag("confirmCard").assertIsNotEnabled()
+        compose.onNodeWithTag("entryDown-entries-0").clickWhenStable()
+        compose.onNodeWithTag("confirmCard").assertIsEnabled().clickWhenStable()
+        compose.runOnIdle {
+            assertEquals(1, saves)
+            val saved = savedValues["entries"] as FieldValue.Dates
+            assertEquals(listOf(date, date), saved.values)
+            assertEquals(listOf(b, a), saved.entryMetadata)
+        }
+    }
+
+    private fun reminderBellFixture(): Pair<CollectionSnapshot, String> {
+        val activation = "00000000-0000-0000-0000-000000000001/00000000-0000-0000-0000-000000000002"
+        val config = DateReminder(PartialDate.decode("@3/9/0/0"), true, 0, true, null)
+        val entries = listOf(DateEntryMetadata(reminder = config, activation = activation),
+            DateEntryMetadata(reminder = config), DateEntryMetadata(reminder = config.copy(enabled = false)), DateEntryMetadata())
+        val data = entryFixture("DATE", List(entries.size) { "@3/9/0" }.joinToString(","))
+        return data.copy(values = data.values.map { it.copy(dateEntryMetadata = DateEntryMetadataCodec.encode(entries)) }) to activation
+    }
+
+    @Test fun detailReminderButtonsReflectAllThreeStatesAndAlign() {
+        val (fixture, activation) = reminderBellFixture()
+        // The unconfigured occurrence can be an arbitrarily large, wrapping year.
+        val data = fixture.copy(values = fixture.values.map { row ->
+            row.copy(textValue = "@3/9/0,@3/9/0,@3/9/0,@0/1234567890123456789012345678901234567890")
+        })
+        var active by mutableStateOf(setOf(activation))
+        compose.setContent {
+            RatingListTheme(darkTheme = false) {
+                RatingListLanguage(AppLanguage.ENGLISH) {
+                    CardViewScreen(data, data.cards.single(), onBack = {}, onEdit = {}, onDelete = {}, onDeleted = {},
+                        activeReminderActivations = active, onSaveReminder = { _, _, _, _ -> })
+                }
+            }
+        }
+        fun bell(index: Int) = compose.onNodeWithTag("dateReminderIndicator-existing-entries-$index", useUnmergedTree = true)
+        bell(0).assertIsEnabled().assertContentDescriptionEquals("Active reminder")
+        bell(1).assertIsEnabled().assertContentDescriptionEquals("Inactive reminder")
+        bell(2).assertIsEnabled().assertContentDescriptionEquals("Inactive reminder")
+        bell(3).assertIsEnabled().assertContentDescriptionEquals("No reminder configured")
+        val right = bell(0).getBoundsInRoot().right.value
+        for (i in 0..3) {
+            val button = bell(i).getBoundsInRoot()
+            val label = compose.onNodeWithTag("dateViewEntry-existing-entries-$i", useUnmergedTree = true).getBoundsInRoot()
+            assertEquals(right, button.right.value, 1f)
+            assertEquals((label.top.value + label.bottom.value) / 2f, (button.top.value + button.bottom.value) / 2f, 1f)
+            assertTrue(button.left >= label.right)
+        }
+        compose.runOnIdle { active = emptySet() }
+        bell(0).assertContentDescriptionEquals("Inactive reminder")
+        compose.runOnIdle { active = setOf(activation) }
+        bell(0).assertContentDescriptionEquals("Active reminder")
+    }
+
+    @Test fun quickDateEditorHasNoReminderControlsAndKeepsOccurrenceIdentity() {
+        val (data, _) = reminderBellFixture()
+        val entries = DateEntryMetadataCodec.decode(data.values.single().dateEntryMetadata!!)
+        open("existing", data, quickFieldId = "entries")
+        compose.onAllNodes(hasContentDescription("Active reminder") or hasContentDescription("Inactive reminder") or
+            hasContentDescription("No reminder configured"), useUnmergedTree = true).assertCountEquals(0)
+        compose.onNodeWithTag("entryDown-entries-0").clickWhenStable()
+        compose.onNodeWithTag("entrySelect-entries-1").clickWhenStable()
+        compose.onNodeWithTag("dateReminder-entries-1").assertDoesNotExist()
+        compose.onNodeWithTag("cancelDateEntry").clickWhenStable()
+        compose.onNodeWithTag("confirmCard").assertIsEnabled().clickWhenStable()
+        compose.runOnIdle {
+            assertEquals(1, saves)
+            val payload = savedValues["entries"] as FieldValue.Dates
+            assertEquals(listOf(entries[1], entries[0], entries[2], entries[3]), payload.entryMetadata)
+            assertTrue(payload.activateEntryIds.isEmpty())
+        }
+    }
+
+    @Test fun detailReminderButtonEditsOnlyItsOccurrenceAndCancelDoesNotSave() {
+        val date = PartialDate.decode("2099-12-25")
+        val first = DateEntryMetadata()
+        val second = DateEntryMetadata()
+        val initial = entryFixture("DATE", "2099-12-25,2099-12-25")
+        var data by mutableStateOf(initial.copy(values = initial.values.map {
+            it.copy(dateEntryMetadata = DateEntryMetadataCodec.encode(listOf(first, second)))
+        }))
+        val token = "00000000-0000-0000-0000-000000000001/00000000-0000-0000-0000-000000000002"
+        var active by mutableStateOf(emptySet<String>())
+        var changes = 0
+        var quickEdits = 0
+        compose.setContent {
+            RatingListTheme(darkTheme = false) {
+                RatingListLanguage(AppLanguage.ENGLISH) {
+                    CardViewScreen(data, data.cards.single(), onBack = {}, onEdit = {}, onDelete = {}, onDeleted = {},
+                        onQuickEdit = { quickEdits++ }, activeReminderActivations = active,
+                        onSaveReminder = { field, selectedDate, entry, config ->
+                            assertEquals("entries", field)
+                            assertEquals(date, selectedDate)
+                            assertEquals(second.id, entry.id)
+                            changes++
+                            active = if (config?.enabled == true) setOf(token) else emptySet()
+                            data = data.copy(values = data.values.map { row ->
+                                row.copy(dateEntryMetadata = DateEntryMetadataCodec.encode(listOf(first,
+                                    entry.copy(reminder = config, activation = token.takeIf { config?.enabled == true }))))
+                            })
+                        })
+                }
+            }
+        }
+        fun bell(i: Int) = compose.onNodeWithTag("dateReminderIndicator-existing-entries-$i", useUnmergedTree = true)
+        bell(1).performTouchInput { click() }
+        compose.onNodeWithTag("confirmReminder").assertIsEnabled()
+        compose.onNodeWithTag("cancelReminder").performClick()
+        compose.runOnIdle { assertEquals(0, changes); assertEquals(0, quickEdits) }
+        bell(1).performTouchInput { click() }
+        compose.onNodeWithTag("confirmReminder").performClick()
+        compose.waitForIdle()
+        bell(0).assertContentDescriptionEquals("No reminder configured")
+        bell(1).assertContentDescriptionEquals("Active reminder")
+        compose.runOnIdle { assertEquals(1, changes); assertEquals(0, quickEdits) }
+        bell(1).performTouchInput { click() }
+        compose.onNodeWithTag("removeReminder").performScrollTo().performClick()
+        compose.waitForIdle()
+        bell(1).assertContentDescriptionEquals("No reminder configured")
+        compose.runOnIdle {
+            assertEquals(2, changes)
+            assertEquals(0, quickEdits)
+            assertEquals(initial.values.single().textValue, data.values.single().textValue)
+        }
+        compose.onNodeWithTag("dateViewEntry-existing-entries-1", useUnmergedTree = true).performTouchInput { doubleClick() }
+        compose.runOnIdle { assertEquals(1, quickEdits) }
+    }
+
+    @Test fun emptyDateFieldHasNoReminderButton() {
+        val base = entryFixture("DATE", "2099")
+        val data = base.copy(fields = base.fields + FieldEntity("notes", "films", "Notes", "notes", "TEXT", 1, true),
+            values = listOf(FieldValueEntity("existing", "notes", "films", textValue = "Another populated field")))
+        compose.setContent {
+            RatingListTheme(darkTheme = false) {
+                RatingListLanguage(AppLanguage.ENGLISH) {
+                    CardViewScreen(data, data.cards.single(), {}, {}, {}, {}, onSaveReminder = { _, _, _, _ -> })
+                }
+            }
+        }
+        compose.onNodeWithTag("dateReminderIndicator-existing-entries-0").assertDoesNotExist()
     }
 
     @Test fun periodEntriesUseCompactRowsAndSingleAddAndSupportRemoval() {
@@ -798,7 +1150,7 @@ class CardEditorTest {
         compose.onNodeWithTag("confirmCardChanges").clickWhenStable()
         compose.runOnIdle {
             assertEquals(1, saves)
-            assertEquals(CardValueDraft.parse(FieldType.DATE, "$year,1999,$year"), savedValues["entries"])
+            assertDatePayload(CardValueDraft.parse(FieldType.DATE, "$year,1999,$year"), savedValues["entries"])
         }
     }
 
@@ -828,7 +1180,7 @@ class CardEditorTest {
         compose.onNodeWithTag("confirmCardChanges").clickWhenStable()
         compose.runOnIdle {
             assertEquals(1, saves)
-            assertEquals(CardValueDraft.parse(FieldType.DATE, "@4/1/2"), savedValues["entries"])
+            assertDatePayload(CardValueDraft.parse(FieldType.DATE, "@4/1/2"), savedValues["entries"])
         }
     }
 
@@ -853,7 +1205,7 @@ class CardEditorTest {
         compose.onNodeWithTag("confirmCardChanges").clickWhenStable()
         compose.runOnIdle {
             assertEquals(1, saves)
-            assertEquals(FieldValue.Dates(listOf(PartialDate(1999), PartialDate(year, 1, 2, 3, 4, 5))), savedValues["entries"])
+            assertDatePayload(FieldValue.Dates(listOf(PartialDate(1999), PartialDate(year, 1, 2, 3, 4, 5))), savedValues["entries"])
         }
     }
 
@@ -956,7 +1308,7 @@ class CardEditorTest {
         compose.onNodeWithTag("confirmCardChanges").clickWhenStable()
         compose.runOnIdle {
             assertEquals(1, saves)
-            assertEquals(CardValueDraft.parse(FieldType.DATE, "1999"), savedValues["entries"])
+            assertDatePayload(CardValueDraft.parse(FieldType.DATE, "1999"), savedValues["entries"])
         }
     }
 
@@ -1117,7 +1469,7 @@ class CardEditorTest {
         compose.onNodeWithTag("confirmCardChanges").clickWhenStable()
         compose.runOnIdle {
             assertEquals(1, saves)
-            assertEquals(FieldValue.Dates(listOf(PartialDate(-64999999))), savedValues["entries"])
+            assertDatePayload(FieldValue.Dates(listOf(PartialDate(-64999999))), savedValues["entries"])
         }
     }
 
@@ -1141,7 +1493,7 @@ class CardEditorTest {
         compose.onNodeWithTag("confirmCardChanges").clickWhenStable()
         compose.runOnIdle {
             assertEquals(1, saves)
-            assertEquals(FieldValue.Dates(listOf(PartialDate(0, 2, 29))), savedValues["entries"])
+            assertDatePayload(FieldValue.Dates(listOf(PartialDate(0, 2, 29))), savedValues["entries"])
         }
     }
 
@@ -1161,7 +1513,7 @@ class CardEditorTest {
         compose.onNodeWithTag("confirmCardChanges").clickWhenStable()
         compose.runOnIdle {
             assertEquals(1, saves)
-            assertEquals(CardValueDraft.parse(FieldType.DATE, "@1/3/5/12"), savedValues["entries"])
+            assertDatePayload(CardValueDraft.parse(FieldType.DATE, "@1/3/5/12"), savedValues["entries"])
         }
     }
 
@@ -1491,6 +1843,394 @@ class CardEditorTest {
             }
         }
         compose.onNodeWithText("2 ans, 3 jours\n90 minutes\n1 heure, 30 minutes\n1 an, 0 mois\n0 seconde").assertExists()
+    }
+
+    @Test fun quickChoiceSavesOnlySelectedFieldWithOneConfirm() {
+        open("existing", quickFieldId = "rating")
+        compose.onNodeWithTag("quickChoiceOptions").assertExists()
+        compose.onNodeWithTag("confirmQuickChoice").assertIsNotEnabled()
+        compose.onNodeWithTag("valueChoice-a").performClick()
+        compose.onNodeWithTag("confirmQuickChoice").assertIsEnabled().performClick()
+        compose.waitUntil(5_000) { compose.runOnIdle { saves == 1 } }
+        compose.runOnIdle { assertEquals(mapOf("rating" to FieldValue.Choice("a")), savedValues) }
+        compose.onNodeWithText("Save card changes?").assertDoesNotExist()
+        compose.onNodeWithTag("cardInput-title").assertDoesNotExist()
+    }
+
+    @Test fun quickTextEditorOnlyDisplaysRequestedFieldAndDoesNotSaveUnchanged() {
+        open("existing", quickFieldId = "title")
+        compose.onNodeWithTag("confirmCard").assertIsNotEnabled()
+        compose.onNodeWithTag("cardInput-title").assertIsFocused().performTextReplacement("New title")
+        compose.onNodeWithTag("confirmCard").assertIsEnabled().clickWhenStable()
+        compose.runOnIdle { assertEquals(1, saves); assertEquals(mapOf("title" to FieldValue.Text("New title")), savedValues) }
+        compose.onNodeWithText("Save card changes?").assertDoesNotExist()
+    }
+
+    @Test fun fullCardTextAndNotepadRefocusAtEnd() {
+        val note = "First line\nSecond line"
+        val data = snapshot.copy(
+            fields = snapshot.fields + FieldEntity("notes", "films", "Notes", "notes", "LONG_TEXT", 2, false),
+            values = snapshot.values + FieldValueEntity("existing", "notes", "films", textValue = note))
+        open("existing", data)
+        val title = compose.onNodeWithTag("cardInput-title").clickWhenStable().assertIsFocused()
+        assertEquals(TextRange("Existing".length), title.fetchSemanticsNode().config[SemanticsProperties.TextSelectionRange])
+        title.performSemanticsAction(SemanticsActions.SetSelection) { it(0, 0, false) }
+        title.performTextInput("New ")
+        title.assertEditedTitle("New Existing")
+        val notes = compose.onNodeWithTag("cardInput-notes").performScrollTo().clickWhenStable().assertIsFocused()
+        assertEquals(TextRange(note.length), notes.fetchSemanticsNode().config[SemanticsProperties.TextSelectionRange])
+        notes.performTextInput("!")
+        notes.assertEditedTitle("$note!")
+        title.performScrollTo().clickWhenStable().assertIsFocused()
+        assertEquals(TextRange("New Existing".length), title.fetchSemanticsNode().config[SemanticsProperties.TextSelectionRange])
+        title.performTextInput(" suffix")
+        title.assertEditedTitle("New Existing suffix")
+        compose.runOnIdle { assertEquals(0, saves) }
+    }
+
+    @Test fun quickTextInitiallyAppendsButAllowsMovingTheCursor() {
+        open("existing", quickFieldId = "title")
+        val input = compose.onNodeWithTag("cardInput-title").assertIsFocused().assertEditedTitle("Existing")
+        assertEquals(TextRange("Existing".length), input.fetchSemanticsNode().config[SemanticsProperties.TextSelectionRange])
+        compose.onNodeWithTag("confirmCard").assertIsNotEnabled()
+        input.performTextInput(" suffix")
+        input.assertEditedTitle("Existing suffix")
+        input.performSemanticsAction(SemanticsActions.SetSelection) { it(0, 0, false) }
+        assertEquals(TextRange(0), input.fetchSemanticsNode().config[SemanticsProperties.TextSelectionRange])
+        input.performTextInput("Prefix ")
+        input.assertEditedTitle("Prefix Existing suffix")
+        compose.onNodeWithTag("confirmCard").assertIsEnabled().clickWhenStable()
+        compose.runOnIdle {
+            assertEquals(1, saves)
+            assertEquals(mapOf("title" to FieldValue.Text("Prefix Existing suffix")), savedValues)
+        }
+    }
+
+    @Test fun quickNotepadStartsAtEndOfMultilineContent() {
+        val original = "First line\nSecond line"
+        val data = snapshot.copy(
+            fields = snapshot.fields + FieldEntity("notes", "films", "Notes", "notes", "LONG_TEXT", 2, false),
+            values = snapshot.values + FieldValueEntity("existing", "notes", "films", textValue = original))
+        open("existing", data, quickFieldId = "notes")
+        val input = compose.onNodeWithTag("cardInput-notes").assertIsFocused().assertEditedTitle(original)
+        assertEquals(TextRange(original.length), input.fetchSemanticsNode().config[SemanticsProperties.TextSelectionRange])
+        compose.onNodeWithTag("confirmCard").assertIsNotEnabled()
+        input.performTextInput("\nThird line")
+        input.assertEditedTitle("$original\nThird line")
+        compose.onNodeWithTag("confirmCard").assertIsEnabled().clickWhenStable()
+        compose.runOnIdle {
+            assertEquals(1, saves)
+            assertEquals(mapOf("notes" to FieldValue.Text("$original\nThird line")), savedValues)
+        }
+    }
+
+    @Test fun quickEmptyTextStartsAtZeroAndCanBeFilled() {
+        val data = snapshot.copy(fields = snapshot.fields + FieldEntity("notes", "films", "Notes", "notes", "TEXT", 2, false))
+        open("existing", data, quickFieldId = "notes")
+        val input = compose.onNodeWithTag("cardInput-notes").assertIsFocused().assertEditedTitle("")
+        assertEquals(TextRange(0), input.fetchSemanticsNode().config[SemanticsProperties.TextSelectionRange])
+        compose.onNodeWithTag("confirmCard").assertIsNotEnabled()
+        input.performTextInput("New note")
+        input.assertEditedTitle("New note")
+        compose.onNodeWithTag("confirmCard").assertIsEnabled().clickWhenStable()
+        compose.runOnIdle { assertEquals(mapOf("notes" to FieldValue.Text("New note")), savedValues) }
+    }
+
+    @Test fun detailDoubleTapAndSwipeExposeAdvancedShortcuts() {
+        var edited: String? = null
+        var direction: Boolean? = null
+        compose.setContent {
+            RatingListTheme(darkTheme = false) {
+                RatingListLanguage(AppLanguage.ENGLISH) {
+                    CardViewScreen(snapshot, snapshot.cards.single(), onBack = {}, onEdit = {}, onDelete = {}, onDeleted = {},
+                        onSwipe = { direction = it }, onQuickEdit = { edited = it })
+                }
+            }
+        }
+        val field = compose.onNodeWithTag("cardViewField-rating")
+        field.performTouchInput { click(); advanceEventTime(400) }
+        compose.runOnIdle { assertNull(edited) }
+        field.performTouchInput { longClick(); advanceEventTime(400) }
+        compose.runOnIdle { assertNull(edited) }
+        field.performTouchInput { doubleClick() }
+        compose.runOnIdle { assertEquals("rating", edited) }
+        compose.onNodeWithTag("cardViewFields").performTouchInput { swipeLeft() }
+        compose.runOnIdle { assertEquals(true, direction) }
+        compose.onNodeWithTag("cardViewFields").performTouchInput { swipeRight() }
+        compose.runOnIdle { assertEquals(false, direction) }
+    }
+
+    @Test fun detailDiagonalSwipesNavigateButVerticalDragsScroll() {
+        val data = scrollingDetailFixture()
+        var direction: Boolean? = null
+        var edited: String? = null
+        compose.setContent {
+            RatingListTheme(darkTheme = false) {
+                RatingListLanguage(AppLanguage.ENGLISH) {
+                    CardViewScreen(data, data.cards.first(), onBack = {}, onEdit = {}, onDelete = {}, onDeleted = {},
+                        onSwipe = { direction = it }, onQuickEdit = { edited = it })
+                }
+            }
+        }
+        val list = compose.onNodeWithTag("cardViewFields")
+        // The vertical component is intentionally greater than the horizontal one.
+        list.performTouchInput {
+            val dx = minOf(width * 0.65f, height * 0.65f / 1.15f)
+            val delta = Offset(dx, dx * 1.15f)
+            swipe(center + delta / 2f, center - delta / 2f, durationMillis = 300)
+        }
+        compose.runOnIdle { assertEquals(true, direction); assertNull(edited); direction = null }
+        list.performTouchInput {
+            val dx = minOf(width * 0.65f, height * 0.65f / 1.15f)
+            val delta = Offset(dx, -dx * 1.15f)
+            swipe(center - delta / 2f, center + delta / 2f, durationMillis = 300)
+        }
+        compose.runOnIdle { assertEquals(false, direction); assertNull(edited); direction = null }
+        list.performTouchInput { swipeUp() }
+        compose.runOnIdle { assertNull(direction); assertNull(edited) }
+        assertTrue(list.fetchSemanticsNode().config[SemanticsProperties.VerticalScrollAxisRange].value() > 0f)
+    }
+
+    @Test fun detailBlockedSwipesShowOnlyTheRequestedEdgeAndFadeAway() {
+        var backward by mutableStateOf(false)
+        var forward by mutableStateOf(false)
+        val navigated = mutableListOf<Boolean>()
+        compose.setContent {
+            RatingListTheme(darkTheme = false) {
+                RatingListLanguage(AppLanguage.ENGLISH) {
+                    CardViewScreen(snapshot, snapshot.cards.single(), onBack = {}, onEdit = {}, onDelete = {}, onDeleted = {},
+                        onSwipe = { navigated.add(it) }, canSwipeBackward = backward, canSwipeForward = forward)
+                }
+            }
+        }
+        val list = compose.onNodeWithTag("cardViewFields")
+        compose.mainClock.autoAdvance = false
+        try {
+            // Single-card session: neither direction is available.
+            list.performTouchInput { swipeRight() }
+            compose.mainClock.advanceTimeBy(32)
+            compose.onNodeWithTag("swipeBoundaryLeft").assertExists()
+            compose.onNodeWithTag("swipeBoundaryRight").assertDoesNotExist()
+            compose.mainClock.advanceTimeBy(400)
+            compose.onNodeWithTag("swipeBoundaryLeft").assertDoesNotExist()
+            list.performTouchInput { swipeLeft() }
+            compose.mainClock.advanceTimeBy(32)
+            compose.onNodeWithTag("swipeBoundaryRight").assertExists()
+            compose.onNodeWithTag("swipeBoundaryLeft").assertDoesNotExist()
+            compose.runOnIdle { assertTrue(navigated.isEmpty()); forward = true }
+            compose.mainClock.advanceTimeBy(400)
+            // At the first edge, the valid direction still navigates without a cue.
+            list.performTouchInput { swipeLeft() }
+            compose.mainClock.advanceTimeBy(32)
+            compose.runOnIdle { assertEquals(listOf(true), navigated); backward = true; forward = false }
+            compose.onNodeWithTag("swipeBoundaryRight").assertDoesNotExist()
+            compose.mainClock.advanceTimeBy(32)
+            // At the last edge, backward is valid and forward is blocked.
+            list.performTouchInput { swipeLeft() }
+            compose.mainClock.advanceTimeBy(32)
+            compose.onNodeWithTag("swipeBoundaryRight").assertExists()
+            list.performTouchInput { swipeRight() }
+            compose.mainClock.advanceTimeBy(32)
+            compose.onNodeWithTag("swipeBoundaryRight").assertDoesNotExist()
+            compose.runOnIdle { assertEquals(listOf(true, false), navigated) }
+        } finally { compose.mainClock.autoAdvance = true }
+    }
+
+    @Test fun detailHighlightsOnlyEffectiveSortFieldIncludingAnEmptyValue() {
+        var target by mutableStateOf<String?>("rating")
+        compose.setContent {
+            RatingListTheme(darkTheme = false) {
+                RatingListLanguage(AppLanguage.ENGLISH) {
+                    val data = snapshot.copy(collection = snapshot.collection.copy(sortFieldId = target))
+                    CardViewScreen(data, data.cards.single(), onBack = {}, onEdit = {}, onDelete = {}, onDeleted = {})
+                }
+            }
+        }
+        val highlight = SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Current sort field")
+        compose.onNodeWithTag("cardViewValue-rating").assert(highlight)
+        compose.onNode(hasTestTag("cardViewValue-title") and highlight).assertDoesNotExist()
+        compose.runOnIdle { target = "@added" }
+        compose.onAllNodes(highlight).assertCountEquals(0)
+        compose.runOnIdle { target = null }
+        compose.onNodeWithTag("cardViewValue-title").assert(highlight)
+        compose.onNode(hasTestTag("cardViewValue-rating") and highlight).assertDoesNotExist()
+    }
+
+    @Test fun reminderDetailHighlightsRelevantFieldsAndStartsAtThemAcrossSwipes() {
+        val base = scrollingDetailFixture()
+        val targets = mapOf("existing" to setOf("extra-10", "extra-11"), "other" to setOf("extra-4"))
+        val dateFields = targets.values.flatten().toSet()
+        val data = base.copy(collection = base.collection.copy(sortFieldId = "rating"),
+            fields = base.fields.map { if (it.id in dateFields) it.copy(type = FieldType.DATE.name) else it },
+            values = base.values + targets.flatMap { (cardId, ids) -> ids.map { fieldId ->
+                FieldValueEntity(cardId, fieldId, "films", textValue = "2099-12-25")
+            } })
+        var current by mutableStateOf(data.cards.first())
+        compose.setContent {
+            RatingListTheme(darkTheme = false) {
+                RatingListLanguage(AppLanguage.ENGLISH) {
+                    CardViewScreen(data, current, onBack = {}, onEdit = {}, onDelete = {}, onDeleted = {},
+                        onSwipe = { forward -> current = if (forward) data.cards.last() else data.cards.first() },
+                        reminderFieldsByCard = targets)
+                }
+            }
+        }
+        val highlight = SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Reminder field")
+        val sortHighlight = SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Current sort field")
+        val list = compose.onNodeWithTag("cardViewFields")
+        compose.onNodeWithTag("cardViewValue-extra-10").assertIsDisplayed().assert(highlight)
+        list.performScrollToNode(hasTestTag("cardViewValue-extra-11"))
+        compose.onNodeWithTag("cardViewValue-extra-11").assert(highlight)
+        compose.onAllNodes(sortHighlight).assertCountEquals(0)
+        list.performTouchInput { swipeLeft() }
+        compose.waitForIdle()
+        compose.onNodeWithTag("detailPage-other").assertExists()
+        compose.onNodeWithTag("cardViewValue-extra-4").assertIsDisplayed().assert(highlight)
+        compose.onAllNodes(sortHighlight).assertCountEquals(0)
+        list.performScrollToNode(hasTestTag("cardViewValue-rating"))
+        compose.onNode(hasTestTag("cardViewValue-rating") and sortHighlight).assertDoesNotExist()
+    }
+
+    @Test fun reminderDetailKeepsScrollOnSameCardRefreshAndNeverHighlightsUnrelatedSortField() {
+        val source = scrollingDetailFixture()
+        val base = source.copy(fields = source.fields.map { if (it.id == "extra-10") it.copy(type = FieldType.DATE.name) else it },
+            values = source.values + FieldValueEntity("existing", "extra-10", "films", textValue = "2099-12-25"))
+        var data by mutableStateOf(base)
+        val targets = mapOf("existing" to setOf("extra-10"))
+        compose.setContent {
+            RatingListTheme(darkTheme = false) {
+                RatingListLanguage(AppLanguage.ENGLISH) {
+                    CardViewScreen(data, data.cards.first(), onBack = {}, onEdit = {}, onDelete = {}, onDeleted = {},
+                        reminderFieldsByCard = targets)
+                }
+            }
+        }
+        val list = compose.onNodeWithTag("cardViewFields")
+        val highlight = SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Reminder field")
+        compose.onNodeWithTag("cardViewValue-extra-10").assertIsDisplayed().assert(highlight)
+        list.performScrollToIndex(0)
+        compose.onNodeWithTag("cardViewValue-title").assertIsDisplayed()
+        compose.runOnIdle { data = base.copy(values = base.values.map {
+            if (it.fieldId == "title") it.copy(textValue = "Updated") else it
+        }) }
+        compose.onNodeWithTag("cardViewValue-title").assertIsDisplayed()
+        compose.onNodeWithText("Updated").assertIsDisplayed()
+        compose.onNode(hasTestTag("cardViewValue-title") and highlight).assertDoesNotExist()
+        compose.onAllNodes(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Current sort field")).assertCountEquals(0)
+        // Archived/deleted targets are absent from ordinary Card View, not replaced by the sorting target.
+        compose.runOnIdle { data = data.copy(fields = data.fields.map { if (it.id == "extra-10") it.copy(archived = true) else it }) }
+        list.performScrollToIndex(0)
+        compose.onNodeWithTag("cardViewValue-title").assertIsDisplayed()
+        compose.onAllNodes(highlight).assertCountEquals(0)
+        compose.onAllNodes(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Current sort field")).assertCountEquals(0)
+    }
+
+    @Test fun detailPagesSlideTogetherWithStationaryBarAndResetScrollOnReturn() {
+        val data = scrollingDetailFixture()
+        var current by mutableStateOf(data.cards.first())
+        var forward by mutableStateOf(true)
+        compose.setContent {
+            RatingListTheme(darkTheme = false) {
+                RatingListLanguage(AppLanguage.ENGLISH) {
+                    CardViewScreen(data, current, onBack = {}, onEdit = {}, onDelete = {}, onDeleted = {},
+                        navigationForward = forward)
+                }
+            }
+        }
+        val firstTag = "detailPage-${data.cards.first().id}"
+        val nextTag = "detailPage-${data.cards.last().id}"
+        val list = compose.onNodeWithTag("cardViewFields")
+        list.performScrollToIndex(12)
+        val bar = compose.onNodeWithTag("editCard").getBoundsInRoot()
+        val full = compose.onNodeWithTag(firstTag).getBoundsInRoot()
+        compose.mainClock.autoAdvance = false
+        try {
+            compose.runOnIdle { current = data.cards.last() }
+            compose.mainClock.advanceTimeBy(100)
+            compose.waitForIdle()
+            val outgoing = compose.onNodeWithTag(firstTag).getBoundsInRoot()
+            val incoming = compose.onNodeWithTag(nextTag).getBoundsInRoot()
+            assertTrue(outgoing.right < full.right)
+            assertTrue(incoming.left > full.left)
+            assertEquals(bar, compose.onNodeWithTag("editCard").getBoundsInRoot())
+            compose.onNodeWithTag("editCard").assertIsEnabled()
+            compose.onNodeWithTag("deleteCard").assertIsEnabled()
+            compose.mainClock.advanceTimeBy(400)
+            compose.waitForIdle()
+            compose.onNodeWithTag(firstTag).assertDoesNotExist()
+            compose.onNodeWithTag("cardViewField-title").assertIsDisplayed()
+            compose.runOnIdle { forward = false; current = data.cards.first() }
+            compose.mainClock.advanceTimeBy(100)
+            compose.waitForIdle()
+            assertTrue(compose.onNodeWithTag(nextTag).getBoundsInRoot().left > full.left)
+            assertTrue(compose.onNodeWithTag(firstTag).getBoundsInRoot().right < full.right)
+            compose.mainClock.advanceTimeBy(400)
+        } finally { compose.mainClock.autoAdvance = true }
+        compose.onNodeWithTag(nextTag).assertDoesNotExist()
+        compose.onNodeWithTag("cardViewField-title").assertIsDisplayed()
+    }
+
+    @Test fun detailActionsStayEnabledAndTargetIncomingCardDuringSlide() {
+        val data = scrollingDetailFixture()
+        var current by mutableStateOf(data.cards.first())
+        var edited: String? = null
+        var deleted: String? = null
+        compose.setContent {
+            RatingListTheme(darkTheme = false) {
+                RatingListLanguage(AppLanguage.ENGLISH) {
+                    val selected = current
+                    CardViewScreen(data, selected, onBack = {}, onEdit = { edited = selected.id },
+                        onDelete = { deleted = selected.id }, onDeleted = {})
+                }
+            }
+        }
+        compose.mainClock.autoAdvance = false
+        try {
+            compose.runOnIdle { current = data.cards.last() }
+            compose.mainClock.advanceTimeBy(100)
+            compose.waitForIdle()
+            compose.onNodeWithTag("detailPage-${data.cards.first().id}").assertExists()
+            compose.onNodeWithTag("detailPage-${data.cards.last().id}").assertExists()
+            compose.onNodeWithTag("editCard").assertIsEnabled().performClick()
+            compose.runOnIdle { assertEquals(data.cards.last().id, edited) }
+            compose.onNodeWithTag("deleteCard").assertIsEnabled().performClick()
+        } finally { compose.mainClock.autoAdvance = true }
+        compose.onNodeWithText("Permanently delete Second card and all its values, including archived field values? This cannot be undone.").assertIsDisplayed()
+        compose.onNode(hasText("Delete permanently") and hasClickAction()).performClick()
+        compose.runOnIdle { assertEquals(data.cards.last().id, deleted) }
+    }
+
+    @Test fun detailRefreshOfSameCardKeepsScrollPosition() {
+        val data = scrollingDetailFixture()
+        var shown by mutableStateOf(data)
+        compose.setContent {
+            RatingListTheme(darkTheme = false) {
+                RatingListLanguage(AppLanguage.ENGLISH) {
+                    CardViewScreen(shown, shown.cards.first(), onBack = {}, onEdit = {}, onDelete = {}, onDeleted = {})
+                }
+            }
+        }
+        val list = compose.onNodeWithTag("cardViewFields")
+        list.performScrollToIndex(12)
+        val field = compose.onNodeWithTag("cardViewField-extra-11").assertIsDisplayed()
+        val before = field.getBoundsInRoot()
+        compose.runOnIdle {
+            shown = data.copy(values = data.values.map {
+                if (it.cardId == data.cards.first().id && it.fieldId == "title") it.copy(textValue = "Changed title") else it
+            })
+        }
+        assertEquals(before, field.getBoundsInRoot())
+    }
+
+    private fun scrollingDetailFixture(): CollectionSnapshot {
+        val first = snapshot.cards.single()
+        val second = first.copy(id = "other")
+        val fields = snapshot.fields + (0 until 18).map { index ->
+            FieldEntity("extra-$index", "films", "Field $index", "field $index", "TEXT", index + 2, true)
+        }
+        val values = listOf(FieldValueEntity(first.id, "title", "films", textValue = "First card"),
+            FieldValueEntity(second.id, "title", "films", textValue = "Second card"))
+        return snapshot.copy(fields = fields, cards = listOf(first, second), values = values)
     }
 
 }

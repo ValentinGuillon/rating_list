@@ -1,5 +1,6 @@
 package com.valenting.ratinglist.ui.screens.template
 
+import com.valenting.ratinglist.ui.components.EndOnFocusOutlinedTextField
 import com.valenting.ratinglist.ui.components.RatingListDialogButton
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.layout.*
@@ -117,7 +118,7 @@ fun ExistingChoiceScaleDialog(initial: ChoiceScaleEdit, original: ChoiceScaleEdi
                             }
                         }
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            OutlinedTextField(option.label, { label -> edit = edit.copy(options = edit.options.map {
+                            EndOnFocusOutlinedTextField(option.label, { label -> edit = edit.copy(options = edit.options.map {
                                 if (it.id == option.id) it.copy(label = label) else it
                             }) }, modifier = Modifier.weight(1f).testTag("choiceLabel-${option.id}")
                                 .focusRequester(requester).onFocusChanged { state ->

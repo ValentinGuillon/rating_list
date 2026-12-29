@@ -17,6 +17,10 @@ local.properties
 
 # Personal portable backups (keep them outside the repository).
 RatingList-*.json
+RatingList-*.zip
+
+# Python fixture/converter cache.
+__pycache__/
 
 # Release signing credentials and binaries must never be committed.
 *.jks

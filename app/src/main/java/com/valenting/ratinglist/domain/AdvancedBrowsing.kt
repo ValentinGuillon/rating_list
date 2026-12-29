@@ -7,10 +7,11 @@ import java.util.Base64
 /** Added is a reserved sort target, never a template field ID. */
 const val ADDED_SORT = "@added"
 
-enum class EntryOrder { FIRST, LAST, MINIMUM, MAXIMUM, ALPHABETICAL }
+enum class EntryOrder { FIRST, LAST, MINIMUM, MAXIMUM, ALPHABETICAL, FUTURE, PAST }
 enum class PeriodAxis { START, END, DURATION }
 
 data class SortOptions(val entry: EntryOrder, val axis: PeriodAxis = PeriodAxis.START) {
+    val relativeDate: Boolean get() = entry == EntryOrder.FUTURE || entry == EntryOrder.PAST
     fun encode(): String = "${axis.name}:${entry.name}"
     companion object {
         fun initial(type: FieldType) = SortOptions(when (type) {
@@ -19,7 +20,8 @@ data class SortOptions(val entry: EntryOrder, val axis: PeriodAxis = PeriodAxis.
             else -> EntryOrder.FIRST
         })
         fun entries(type: FieldType): List<EntryOrder> = when (type) {
-            FieldType.NUMBER, FieldType.DATE, FieldType.PERIOD, FieldType.DURATION -> listOf(EntryOrder.FIRST, EntryOrder.LAST, EntryOrder.MINIMUM, EntryOrder.MAXIMUM)
+            FieldType.DATE -> listOf(EntryOrder.FIRST, EntryOrder.LAST, EntryOrder.MINIMUM, EntryOrder.MAXIMUM, EntryOrder.FUTURE, EntryOrder.PAST)
+            FieldType.NUMBER, FieldType.PERIOD, FieldType.DURATION -> listOf(EntryOrder.FIRST, EntryOrder.LAST, EntryOrder.MINIMUM, EntryOrder.MAXIMUM)
             FieldType.TAGS -> listOf(EntryOrder.ALPHABETICAL, EntryOrder.FIRST)
             else -> emptyList()
         }
@@ -126,6 +128,7 @@ sealed interface SearchCriterion {
     data class Duration(val search: DurationSearch) : SearchCriterion { override val active get() = search.active }
     data class Choices(val ids: Set<String>) : SearchCriterion { override val active get() = ids.isNotEmpty() }
     data class Tags(val keys: Set<String>, val all: Boolean = false) : SearchCriterion { override val active get() = keys.isNotEmpty() }
+    data class Images(val populated: Boolean) : SearchCriterion { override val active get() = true }
 }
 
 fun SearchCriterion.accepts(type: FieldType): Boolean = when (this) {
@@ -136,6 +139,7 @@ fun SearchCriterion.accepts(type: FieldType): Boolean = when (this) {
     is SearchCriterion.Duration -> type == FieldType.DURATION
     is SearchCriterion.Choices -> type == FieldType.CHOICE
     is SearchCriterion.Tags -> type == FieldType.TAGS
+    is SearchCriterion.Images -> type == FieldType.IMAGES
 }
 
 fun SearchCriterion.matches(value: FieldValue?, now: LocalDateTime): Boolean = !active || when (this) {
@@ -146,6 +150,7 @@ fun SearchCriterion.matches(value: FieldValue?, now: LocalDateTime): Boolean = !
     is SearchCriterion.Duration -> (value as? FieldValue.Durations)?.values?.any { search.matches(it.comparisonSeconds) } == true
     is SearchCriterion.Choices -> (value as? FieldValue.Choice)?.optionId in ids
     is SearchCriterion.Tags -> TagValues.matches((value as? FieldValue.Tags)?.values.orEmpty(), keys, all)
+    is SearchCriterion.Images -> ((value as? FieldValue.Images)?.hashes?.isNotEmpty() == true) == populated
 }
 
 /** Canonical delimiter-safe persisted search token. Nested values use URL-safe
@@ -171,6 +176,7 @@ object SearchCodec {
         is SearchCriterion.Duration -> listOf("DURATION", durationToken(c.search))
         is SearchCriterion.Choices -> listOf("CHOICE") + c.ids.sorted()
         is SearchCriterion.Tags -> listOf("TAGS", c.all.toString()) + c.keys.sorted()
+        is SearchCriterion.Images -> listOf("IMAGES", c.populated.toString())
         is SearchCriterion.Period -> with(c.search) { listOf("PERIOD", query?.encode().orEmpty(), relation.name, dateToken(start), dateToken(end), presentOnly.toString(), durationToken(duration)) }
     })
     fun decodeCriterion(token: String): SearchCriterion {
@@ -182,6 +188,7 @@ object SearchCodec {
             "DURATION" -> SearchCriterion.Duration(duration(p[1]))
             "CHOICE" -> SearchCriterion.Choices(p.drop(1).toSet())
             "TAGS" -> SearchCriterion.Tags(p.drop(2).toSet(), p[1].toBooleanStrict())
+            "IMAGES" -> SearchCriterion.Images(p[1].toBooleanStrict())
             "PERIOD" -> SearchCriterion.Period(PeriodSearch(p[1].takeIf(String::isNotEmpty)?.let(PartialPeriod::decode), PeriodRelation.valueOf(p[2]), date(p[3]), date(p[4]), p[5].toBooleanStrict(), duration(p[6])))
             else -> error("Unknown search criterion")
         }

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="welcome_menu">Introduction</string>
+    <string name="welcome_title">Rating List</string>
+    <string name="welcome_purpose">Create your own collections of cards for anything you want to describe, organize or rate.</string>
+    <string name="welcome_features">Customize each collection with the fields you need, add images and animated GIFs, and set reminders for important dates.</string>
+    <string name="welcome_advanced_action">Advanced options</string>
+    <string name="welcome_advanced_title">Advanced interactions</string>
+    <string name="welcome_gesture_reorder">Press and hold a collection on Home to reorder your collections.</string>
+    <string name="welcome_gesture_delete">Press and hold a card preview to select cards for deletion.</string>
+    <string name="welcome_gesture_swipe">Swipe left or right in Card View to browse cards.</string>
+    <string name="welcome_gesture_quick_edit">Double-tap a field in Card View to edit it directly.</string>
+    <string name="welcome_done">Done</string>
+</resources>

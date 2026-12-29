@@ -10,7 +10,7 @@ fun FieldValueEntity.rawValue(type: FieldType): String = when (type) {
     FieldType.YEAR -> firstYear?.toString().orEmpty()
     FieldType.YEAR_PERIOD -> CardValueDraft.period(firstYear, latestYear)
     FieldType.CHOICE -> choiceOptionId.orEmpty()
-    FieldType.TAGS -> textValue.orEmpty()
+    FieldType.TAGS, FieldType.IMAGES -> textValue.orEmpty()
 }
 
 fun CollectionSnapshot.cardDraft(cardId: String?, currentYear: Int = java.time.Year.now().value): Map<String, String> {
@@ -87,15 +87,21 @@ private fun CollectionSnapshot.browseEntries(sort: FieldEntity, primaryDisplay: 
     val primaryType = FieldType.valueOf(primary.type)
     val stored = values.filter { it.fieldId == sort.id }.associateBy { it.cardId }
     val primaryStored = if (sort.id == primary.id) stored else values.filter { it.fieldId == primary.id }.associateBy { it.cardId }
+    val secondary = secondaryField()
+    val secondaryType = secondary?.let { FieldType.valueOf(it.type) }
+    val secondaryStored = secondary?.let { field -> values.filter { it.fieldId == field.id }.associateBy { it.cardId } }.orEmpty()
     val labels = choiceOptions.filter { it.fieldId == primary.id }.associate { it.id to it.label }
     return cards.map { card ->
         val value = stored[card.id]?.let { CardValueDraft.parse(type, it.rawValue(type)) }
         val raw = primaryStored[card.id]?.rawValue(primaryType).orEmpty()
         val primaryValue = if (sort.id == primary.id) value else CardValueDraft.parse(primaryType, raw)
-        val search = primaryDisplay?.invoke(raw) ?: if (primaryType == FieldType.CHOICE) labels[raw].orEmpty() else if (primaryType == FieldType.TAGS) TagValues.decode(raw).joinToString(", ") else raw
-        BrowsableCard(card.id, search, value, primaryValue, card.creationOrder)
+        val search = primaryDisplay?.invoke(raw) ?: if (primaryType == FieldType.CHOICE) labels[raw].orEmpty() else if (primaryType == FieldType.TAGS) TagValues.decode(raw).joinToString(", ") else if (primaryType == FieldType.IMAGES) "" else raw
+        val secondaryValue = secondaryType?.let { t -> secondaryStored[card.id]?.let { CardValueDraft.parse(t, it.rawValue(t)) } }
+        BrowsableCard(card.id, search, value, primaryValue, card.addedAt, secondaryValue)
     }
 }
+
+fun CollectionSnapshot.secondaryField(): FieldEntity? = activeFields().firstOrNull { it.id == collection.secondaryFieldId && !it.isPrimary }
 
 private fun CollectionSnapshot.choicePositions(): Map<String, Int> = choiceOptions.associate { it.id to it.position }
 
@@ -109,7 +115,7 @@ fun CollectionSnapshot.browseCards(query: String, sort: FieldEntity = sortField(
     primaryDisplay: ((String) -> String)? = null): List<CardEntity> {
     val byId = cards.associateBy { it.id }
     return CardBrowsing.ordered(browseEntries(sort, primaryDisplay), query, descending, choicePositions(), choiceFilter,
-        FieldType.valueOf(primaryField().type), tagFilter, requireAllTags).map { byId.getValue(it.id) }
+        FieldType.valueOf(primaryField().type), tagFilter, requireAllTags, secondaryType = secondaryField()?.let { FieldType.valueOf(it.type) }, imageSort = sort.type == FieldType.IMAGES.name).map { byId.getValue(it.id) }
 }
 
 
@@ -159,7 +165,8 @@ fun CollectionSnapshot.advancedBrowse(target: String, descending: Boolean, optio
     val checked = sanitizedSearch(criteria)
     val indexed = values.associateBy { it.cardId to it.fieldId }
     val entries = browseEntries(sort)
-    val filled = if (target == ADDED_SORT) cards.filter { it.creationOrder != null }.map { it.id }.toSet()
+    val filled = if (target == ADDED_SORT) cards.filter { it.addedAt != null }.map { it.id }.toSet()
+        else if (options.relativeDate) entries.filter { CardBrowsing.hasRelativeDateOccurrence(it.value, options, now) }.map { it.id }.toSet()
         else entries.filter { it.value != null }.map { it.id }.toSet()
     val matching = entries.filter { entry -> checked.all { (id, criterion) ->
         val type = FieldType.valueOf(active.getValue(id).type)
@@ -168,6 +175,6 @@ fun CollectionSnapshot.advancedBrowse(target: String, descending: Boolean, optio
     } }
     val byId = cards.associateBy { it.id }
     val ordered = CardBrowsing.ordered(matching, "", descending, choicePositions(),
-        primaryType = FieldType.valueOf(primaryField().type), options = options, now = now, added = target == ADDED_SORT)
+        primaryType = FieldType.valueOf(primaryField().type), options = options, now = now, added = target == ADDED_SORT, secondaryType = secondaryField()?.let { FieldType.valueOf(it.type) }, imageSort = target != ADDED_SORT && sort.type == FieldType.IMAGES.name)
     return BrowsingResult(ordered.map { byId.getValue(it.id) }, filled)
 }

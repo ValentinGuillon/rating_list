@@ -107,10 +107,10 @@ class AdvancedBrowsingTest {
     }
 
     @Test fun sortingStrategiesAreIndependentOfDirectionAndCreationOrder() {
-        val rows = listOf(BrowsableCard("a","A",numbers("12","3","25"),creationOrder=2),
-            BrowsableCard("b","B",numbers("8","30","2"),creationOrder=1),
-            BrowsableCard("c","C",numbers("15","20","10"),creationOrder=3),
-            BrowsableCard("empty","Empty",null,creationOrder=4))
+        val rows = listOf(BrowsableCard("a","A",numbers("12","3","25"),addedAt=2),
+            BrowsableCard("b","B",numbers("8","30","2"),addedAt=1),
+            BrowsableCard("c","C",numbers("15","20","10"),addedAt=3),
+            BrowsableCard("empty","Empty",null,addedAt=4))
         val expected = mapOf(EntryOrder.FIRST to listOf("c","a","b"),EntryOrder.LAST to listOf("a","c","b"),
             EntryOrder.MINIMUM to listOf("c","a","b"), EntryOrder.MAXIMUM to listOf("b","a","c"))
         for ((strategy, order) in expected) for (descending in listOf(false,true)) {

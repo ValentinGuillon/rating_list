@@ -4,6 +4,7 @@ import com.valenting.ratinglist.data.local.*
 import com.valenting.ratinglist.data.preferences.AppPreferences
 import com.valenting.ratinglist.domain.CollectionRules as Rules
 import com.valenting.ratinglist.domain.FieldType
+import com.valenting.ratinglist.domain.DateEntryMetadataCodec
 import com.valenting.ratinglist.domain.PartialDate
 import com.valenting.ratinglist.domain.StandaloneDuration
 import com.valenting.ratinglist.domain.PartialPeriod
@@ -15,9 +16,21 @@ import com.valenting.ratinglist.domain.SortOptions
 import com.valenting.ratinglist.domain.SearchCodec
 
 /** Portable representation, independent of the Room schema version. */
-data class ProfileBackup(val preferences: AppPreferences, val collections: List<CollectionSnapshot>) {
+data class ProfileBackup(val preferences: AppPreferences, val collections: List<CollectionSnapshot>,
+    val metadata: ProfileBackupMetadata? = null) {
+    val hasEditedContent: Boolean get() = metadata?.let { it.contentHash != ProfileContent.fingerprint(collections) } ?: false
+    val configuredReminderCount: Int get() = collections.sumOf { s -> s.values.sumOf { row ->
+        row.dateEntryMetadata?.let { DateEntryMetadataCodec.decode(it).count { e -> e.reminder != null } } ?: 0
+    } }
+    val enabledReminderCount: Int get() = collections.sumOf { s -> s.values.sumOf { row ->
+        row.dateEntryMetadata?.let { DateEntryMetadataCodec.decode(it).count { e -> e.reminder?.enabled == true } } ?: 0
+    } }
     val cardCount: Int get() = collections.sumOf { it.cards.size }
     val archivedCount: Int get() = collections.count { it.collection.archived }
+    val imageHashes: Set<String> get() = collections.flatMap { snapshot ->
+        val imageFields = snapshot.fields.filter { it.type == FieldType.IMAGES.name }.map { it.id }.toSet()
+        snapshot.values.filter { it.fieldId in imageFields }.flatMap { com.valenting.ratinglist.domain.ImageValues.decode(requireNotNull(it.textValue)) }
+    }.toSet()
 }
 
 object ProfileBackupValidation {
@@ -35,6 +48,7 @@ object ProfileBackupValidation {
         unique(all.flatMap { it.fields }.map { it.id })
         unique(all.flatMap { it.cards }.map { it.id })
         unique(all.flatMap { it.choiceOptions }.map { it.id })
+        unique(all.flatMap { it.values }.flatMap { row -> row.dateEntryMetadata?.let(DateEntryMetadataCodec::decode).orEmpty() }.map { it.id })
         all.forEach(::validateCollection)
     }
 
@@ -58,9 +72,8 @@ object ProfileBackupValidation {
             require((type == FieldType.CHOICE) == scale.isNotEmpty())
             unique(scale.map { it.labelKey }); require(scale.map { it.position }.sorted() == scale.indices.toList())
         }
-        unique(s.cards.mapNotNull { it.creationOrder })
         s.cards.forEach { k ->
-            validId(k.id); require(k.collectionId == c.id && (k.creationOrder == null || k.creationOrder in 1L until Long.MAX_VALUE))
+            validId(k.id); require(k.collectionId == c.id)
         }
         s.choiceOptions.forEach { o ->
             validId(o.id); name(o.label, o.labelKey); require(o.label != "-")
@@ -108,7 +121,11 @@ object ProfileBackupValidation {
                 }
                 FieldType.DATE, FieldType.DATES -> {
                     val raw = requireNotNull(v.textValue)
-                    require(PartialDate.decodeList(raw).isNotEmpty()); empty.copy(textValue = raw)
+                    val dates = PartialDate.decodeList(raw)
+                    require(dates.isNotEmpty())
+                    val metadata = DateEntryMetadataCodec.forDates(dates, v.dateEntryMetadata)
+                    require(metadata.none { it.activation != null }) { "Device activation is not portable" }
+                    empty.copy(textValue = raw, dateEntryMetadata = v.dateEntryMetadata)
                 }
                 FieldType.PERIOD, FieldType.PERIODS -> {
                     val raw = requireNotNull(v.textValue)
@@ -121,6 +138,11 @@ object ProfileBackupValidation {
                 FieldType.YEAR_PERIOD -> {
                     val first = Rules.year(requireNotNull(v.firstYear)); val latest = Rules.year(requireNotNull(v.latestYear))
                     require(latest >= first); empty.copy(firstYear = first, latestYear = latest)
+                }
+                FieldType.IMAGES -> {
+                    val raw = requireNotNull(v.textValue)
+                    require(com.valenting.ratinglist.domain.ImageValues.decode(raw).isNotEmpty())
+                    empty.copy(textValue = raw)
                 }
                 FieldType.TAGS -> {
                     val raw = requireNotNull(v.textValue)
