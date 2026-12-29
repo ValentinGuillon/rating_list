@@ -46,6 +46,8 @@ room {
 }
 
 dependencies {
+    implementation(libs.androidx.work.runtime)
+    implementation(libs.google.play.services.auth)
     implementation(libs.androidx.navigation.compose)
     implementation(libs.androidx.room.runtime)
     implementation(libs.androidx.room.ktx)

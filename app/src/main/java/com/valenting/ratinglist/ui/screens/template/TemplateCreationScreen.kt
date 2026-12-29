@@ -1,7 +1,9 @@
 package com.valenting.ratinglist.ui.screens.template
 
+import com.valenting.ratinglist.ui.components.EndOnFocusOutlinedTextField
 import com.valenting.ratinglist.ui.components.DuplicateCollectionNotice
 import com.valenting.ratinglist.ui.components.RatingListDialogButton
+import android.util.Log
 import androidx.annotation.DrawableRes
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.*
@@ -42,12 +44,15 @@ import com.valenting.ratinglist.ui.components.ClearFocusOnKeyboardDismiss
 import com.valenting.ratinglist.ui.components.RatingListButton
 import com.valenting.ratinglist.ui.components.ScreenBottomBar
 import com.valenting.ratinglist.ui.components.ScreenTopBar
+import com.valenting.ratinglist.ui.components.SavedEditorNavigation
+import com.valenting.ratinglist.ui.components.EDITOR_LOG_TAG
 import com.valenting.ratinglist.ui.components.TextInputRegions
 import com.valenting.ratinglist.ui.components.clearTextFocusOnOutsideTap
 import com.valenting.ratinglist.ui.components.focusPreservingRegion
 import com.valenting.ratinglist.ui.components.textInputRegion
 import com.valenting.ratinglist.ui.theme.RatingListTokens
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
@@ -106,8 +111,12 @@ fun TemplateCreationScreen(
     var removalId by rememberSaveable { mutableStateOf<String?>(null) }
     var deleteFieldId by rememberSaveable { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
-    // Remain in the departing state through the outgoing navigation animation.
-    var leaving by remember { mutableStateOf(false) }
+    // Persist the committed identity separately from a manual departure. If
+    // navigation fails or the Activity recreates, never write this draft twice.
+    var committedId by rememberSaveable { mutableStateOf<String?>(null) }
+    var leavingManually by remember { mutableStateOf(false) }
+    fun isLeaving() = leavingManually || committedId != null
+    val leaving = isLeaving()
     var failed by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val focus = LocalFocusManager.current
@@ -168,7 +177,8 @@ fun TemplateCreationScreen(
         !draftValid && !hiddenMissing -> R.string.template_invalid
         else -> null
     }
-    val canAttemptConfirm = controlsEnabled && (canConfirm || hiddenMissing || archivedDuplicate || fieldArchives.values.any { it.isNotEmpty() })
+    val canAttemptConfirm = if (editing == null) controlsEnabled && (draftValid || archivedDuplicate)
+        else controlsEnabled && (canConfirm || hiddenMissing || archivedDuplicate || fieldArchives.values.any { it.isNotEmpty() })
     // Ignore applies to the current normalized name only. Editing it resets the decision.
     fun resetIgnoreOnChange(id: String, previous: String, next: String) {
         if (nameKeyOrNull(previous) != nameKeyOrNull(next)) {
@@ -244,12 +254,12 @@ fun TemplateCreationScreen(
     }
 
     fun leaveEditor() {
-        leaving = true
+        leavingManually = true
         clearTextFocus()
         onBack()
     }
     fun requestBack() {
-        if (busy || leaving) return
+        if (busy || isLeaving()) return
         if (hasChanges) {
             // Suppress validation before blurring; keep it suppressed while the
             // discard question is open. Keep editing restores normal feedback.
@@ -258,21 +268,19 @@ fun TemplateCreationScreen(
         } else leaveEditor()
     }
     fun save(restoreId: String? = null) {
-        if (busy || leaving || (restoreId == null && !canConfirm)) return
+        if (busy || isLeaving() || (restoreId == null && !canConfirm)) return
         busy = true
         failed = false
         clearTextFocus()
         val staged = draft
-        scope.launch {
+        scope.launch(Dispatchers.Main.immediate) {
             try {
-                val id = if (restoreId != null) { onRestore(restoreId); restoreId } else onCreate(staged)
-                // Do not re-enable feedback when the coroutine finishes; the
-                // outgoing composable is retained during its transition.
-                leaving = true
-                onSaved(id)
+                committedId = if (restoreId != null) { onRestore(restoreId); restoreId } else onCreate(staged)
             } catch (e: CancellationException) { throw e }
-            catch (_: Exception) { leaving = false; failed = true }
-            finally { busy = false }
+            catch (e: Exception) {
+                Log.e(EDITOR_LOG_TAG, "Template database save failed", e)
+                failed = true
+            } finally { busy = false }
         }
     }
     fun finishConfirmation() {
@@ -283,7 +291,7 @@ fun TemplateCreationScreen(
         else save()
     }
     fun confirm() {
-        if (busy || leaving || archivePromptId != null) return
+        if (busy || isLeaving() || archivePromptId != null) return
         // The confirmation path must also resolve pending matches even if the IME has not blurred.
         val pending = allNameIds.firstOrNull(::hasArchiveMatch)
         if (pending != null) { archivePromptId = pending; clearTextFocus(); return }
@@ -436,7 +444,7 @@ fun TemplateCreationScreen(
     }
     if (discardDialog) AlertDialog(onDismissRequest = { discardDialog = false },
         title = { Text(stringResource(R.string.discard_title)) }, text = { Text(stringResource(R.string.discard_message)) },
-        confirmButton = { RatingListDialogButton(onClick = { leaving = true; discardDialog = false; leaveEditor() }) { Text(stringResource(R.string.action_discard)) } },
+        confirmButton = { RatingListDialogButton(onClick = { leavingManually = true; discardDialog = false; leaveEditor() }) { Text(stringResource(R.string.action_discard)) } },
         dismissButton = { RatingListDialogButton(onClick = { discardDialog = false }) { Text(stringResource(R.string.action_keep_editing)) } })
     // A name match only offers a choice; restoration always uses an explicit stored ID.
     val prompt = archivePromptId
@@ -561,6 +569,7 @@ fun TemplateCreationScreen(
         confirmButton = { RatingListDialogButton(onClick = { deleteFieldId = null; removeField(deleting.field.id, FieldRemoval.DELETE) }) {
             Text(stringResource(R.string.action_delete_permanently), color = colors.duplicate)
         } }, dismissButton = { RatingListDialogButton(onClick = { deleteFieldId = null }) { Text(stringResource(R.string.action_cancel)) } })
+    SavedEditorNavigation(committedId != null, committedId, { onSaved(requireNotNull(it)) }, onBack)
     if (failed) AlertDialog(onDismissRequest = { failed = false }, title = { Text(stringResource(R.string.save_error_title)) },
         text = { Text(stringResource(R.string.save_error_message)) },
         confirmButton = { RatingListDialogButton(onClick = { failed = false }) { Text(stringResource(R.string.action_close)) } })
@@ -573,7 +582,7 @@ private fun DraftTextField(value: String, onChange: (String) -> Unit, label: Str
     val colors = RatingListTokens.colors
     val invalid = requiredMissing
     val border = when { invalid -> colors.duplicate; archived -> colors.archive; duplicate -> colors.duplicateWarning; else -> colors.border }
-    OutlinedTextField(value, onChange, modifier = modifier.fillMaxWidth().semantics { contentDescription = label },
+    EndOnFocusOutlinedTextField(value, onChange, modifier = modifier.fillMaxWidth().semantics { contentDescription = label },
         placeholder = { Text(label, color = colors.muted, fontStyle = FontStyle.Italic) },
         singleLine = true, enabled = enabled, isError = invalid, shape = MaterialTheme.shapes.medium,
         colors = OutlinedTextFieldDefaults.colors(
@@ -749,4 +758,5 @@ fun FieldType.labelResource(): Int = when (this) {
     FieldType.DURATION -> R.string.type_duration
     FieldType.CHOICE -> R.string.type_choice
     FieldType.TAGS -> R.string.type_tags
+    FieldType.IMAGES -> R.string.type_images
 }

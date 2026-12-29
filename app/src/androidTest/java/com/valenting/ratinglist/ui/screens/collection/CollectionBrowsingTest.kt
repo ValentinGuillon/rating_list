@@ -30,6 +30,8 @@ import org.junit.runner.RunWith
 class CollectionBrowsingTest {
     @get:Rule val compose = createComposeRule()
     private var opened: String? = null
+    private var openedOrder = emptyList<String>()
+    private var deletedIds = emptySet<String>()
     private var savedSort: Triple<String, Boolean, String?>? = null
     private var savedStrategy = "DEFAULT"
     private var sortRequests = 0
@@ -73,7 +75,7 @@ class CollectionBrowsingTest {
                     var expanded by remember { mutableStateOf(false) }
                     CollectionScreen(data, onBack = { backRequests++ }, onArchive = {}, onDelete = {}, onRemoved = {},
                         collections = emptyList(), onEdit = {}, onRename = {}, onRenamed = {},
-                        onAddCard = { addRequests++ }, onOpenCard = { opened = it },
+                        onAddCard = { addRequests++ }, onOpenCard = { id, order -> opened = id; openedOrder = order },
                         searchToken = searchToken, onSearchChange = { searchToken = it },
                         listState = rememberLazyListState(), searchExpanded = expanded,
                         onSearchExpandedChange = { expanded = it }, onSort = { field, reverse, strategy, criteria ->
@@ -83,7 +85,10 @@ class CollectionBrowsingTest {
                             savedStrategy = strategy
                             data = data.copy(collection = data.collection.copy(sortFieldId = field, descending = reverse,
                                 sortStrategy = strategy, searchCriteria = criteria, sortChoiceId = null, sortTagKeys = null))
-                        }, onSorted = {})
+                        }, onSorted = {}, onDeleteCards = { ids ->
+                            deletedIds = ids
+                            data = data.copy(cards = data.cards.filterNot { it.id in ids }, values = data.values.filterNot { it.cardId in ids })
+                        })
                 }
             }
         }
@@ -714,7 +719,8 @@ class CollectionBrowsingTest {
         compose.onNodeWithTag("sortEntry-FIRST").performClick()
         assertCompleteNote(tag, expected)
         selectField(ADDED_SORT)
-        compose.onNodeWithTag(tag, useUnmergedTree = true).assertDoesNotExist()
+        // Added now has its own localized timestamp preview, rather than no extra value.
+        compose.onNodeWithTag(tag, useUnmergedTree = true).assertExists()
     }
 
     @Test fun additionalSortPreviewKeepsEveryNumberEntryAndRepeatedOccurrence() {
@@ -969,12 +975,15 @@ class CollectionBrowsingTest {
     @Test fun addedOrderOptionsAndEmptyValueCardsStayIndependentOfSearch() {
         openBrowser()
         selectField(ADDED_SORT)
-        assertBefore("ete", "alpha")
-        assertBefore("alpha", "none")
+        assertBefore("none", "alpha")
+        assertBefore("alpha", "ete")
+        assertDirection(descending = true)
+        compose.onNodeWithTag("sortPreview-ete", useUnmergedTree = true).assertExists()
         compose.onNodeWithTag("sortValueCount").assertDoesNotExist()
         compose.onNodeWithTag("sortStrategyButton").assertDoesNotExist()
         compose.onNodeWithTag("sortDirection").performClick()
-        assertBefore("none", "alpha")
+        assertBefore("ete", "alpha")
+        assertBefore("alpha", "none")
         selectField("year")
         compose.onNodeWithTag("sortStrategyButton").assertExists()
         compose.onNodeWithTag("sortStrategyButton").performClick()
@@ -1109,16 +1118,16 @@ class CollectionBrowsingTest {
     }
 
     @Test fun unknownAddedCardsStayMutedClickableAndOutsideRandom() {
-        openBrowser(initial.copy(cards = initial.cards.map { if (it.id == "none") it.copy(creationOrder = null) else it }))
+        openBrowser(initial.copy(cards = initial.cards.map { if (it.id == "none") it.copy(addedAt = null) else it }))
         selectField(ADDED_SORT)
         val unknown = compose.onNodeWithTag("preview-none")
         val muted = SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Empty sorting value")
-        assertBefore("ete", "alpha")
-        assertBefore("alpha", "none")
-        unknown.assertIsEnabled().assert(muted)
-        compose.onNodeWithTag("sortDirection").performClick()
         assertBefore("alpha", "ete")
         assertBefore("ete", "none")
+        unknown.assertIsEnabled().assert(muted)
+        compose.onNodeWithTag("sortDirection").performClick()
+        assertBefore("ete", "alpha")
+        assertBefore("alpha", "none")
         unknown.assertIsEnabled().assert(muted)
         repeat(5) {
             compose.onNodeWithTag("randomCard").performClick()
@@ -1133,6 +1142,103 @@ class CollectionBrowsingTest {
         selectField("title")
         unknown.assertIsEnabled().assert(!muted)
         compose.onNodeWithTag("randomCard").assertIsEnabled()
+    }
+
+    @Test fun multiDeletionSelectsWithoutOpeningAndKeepsZeroCount() {
+        openBrowser()
+        compose.onNodeWithTag("preview-alpha").performTouchInput { longClick() }
+        compose.onNodeWithTag("selectedCardCount").assertTextEquals("1")
+        compose.onNodeWithTag("sortCards").assertDoesNotExist()
+        compose.onNodeWithTag("randomCard").assertDoesNotExist()
+        compose.onNodeWithTag("resetBrowsing").assertDoesNotExist()
+        compose.onNodeWithTag("preview-alpha").performClick()
+        compose.onNodeWithTag("selectedCardCount").assertTextEquals("0")
+        compose.onNodeWithTag("deleteSelectedCards").assertIsNotEnabled()
+        compose.onNodeWithTag("preview-alpha").performClick()
+        compose.onNodeWithTag("preview-ete").performClick()
+        compose.onNodeWithTag("selectedCardCount").assertTextEquals("2")
+        compose.onNodeWithTag("deleteSelectedCards").performClick()
+        compose.onNodeWithTag("deleteSelected-alpha").assertTextEquals("Alpha")
+        compose.onNodeWithTag("deleteSelected-ete").assertTextEquals("Été")
+        compose.onNodeWithText("Cancel").performClick()
+        compose.onNodeWithTag("selectedCardCount").assertTextEquals("2")
+        compose.runOnIdle { assertTrue(deletedIds.isEmpty()); assertNull(opened) }
+        compose.onNodeWithTag("deleteSelectedCards").performClick()
+        compose.onNodeWithTag("confirmDeleteSelectedCards").performClick()
+        compose.runOnIdle { assertEquals(setOf("alpha", "ete"), deletedIds) }
+        compose.onNodeWithTag("preview-none").assertExists()
+        compose.onNodeWithTag("preview-alpha").assertDoesNotExist()
+        compose.onNodeWithTag("sortCards").assertExists()
+    }
+
+    @Test fun deletionMenuEntersAtZeroAndBackRestoresBrowsing() {
+        openBrowser()
+        compose.onNodeWithContentDescription("Collection menu").performClick()
+        compose.onNodeWithText("Delete cards").performClick()
+        compose.onNodeWithTag("selectedCardCount").assertTextEquals("0")
+        compose.onNodeWithTag("deleteSelectedCards").assertIsNotEnabled()
+        compose.onNodeWithContentDescription("Back").performClick()
+        compose.onNodeWithTag("sortCards").assertExists()
+        compose.runOnIdle { assertEquals(0, backRequests); assertTrue(deletedIds.isEmpty()) }
+    }
+
+    @Test fun openingPreviewCapturesAllVisibleIdsIncludingMuted() {
+        openBrowser()
+        selectField("year")
+        compose.onNodeWithTag("preview-alpha").performClick()
+        compose.runOnIdle {
+            assertEquals("alpha", opened)
+            assertEquals(listOf("ete", "alpha", "none"), openedOrder)
+        }
+    }
+
+
+    @Test fun relativeDateSortKeepsFullPreviewsAndMutesOnlyIneligibleCards() {
+        val data = initial.copy(values = initial.values.map {
+            when {
+                it.cardId == "ete" && it.fieldId == "year" -> it.copy(textValue = "9000,9002,9000")
+                it.cardId == "alpha" && it.fieldId == "year" -> it.copy(textValue = "9001,1900")
+                else -> it
+            }
+        })
+        openBrowser(data)
+        selectField("year")
+        fun choose(entry: String) {
+            compose.onNodeWithTag("sortStrategyButton").performClick()
+            compose.onNodeWithTag("sortEntry-$entry").performScrollTo().performClick()
+            compose.onNodeWithTag("sortStrategy").assertDoesNotExist()
+            compose.runOnIdle { assertEquals("START:$entry", savedStrategy) }
+        }
+        val muted = SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Empty sorting value")
+        val noPastDate = SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "No qualifying past date")
+        val direction = compose.onNodeWithTag("sortDirection")
+        choose("FUTURE")
+        direction.assertContentDescriptionEquals("Closest first. Reverse order")
+        compose.onNodeWithTag("sortArrowDown", useUnmergedTree = true).assertExists()
+        compose.onNodeWithTag("sortValueCount").assertTextEquals("2 / 3 cards")
+        assertBefore("ete", "alpha")
+        assertBefore("alpha", "none")
+        assertCompleteNote("sortPreview-ete", "9000\n9002\n9000")
+        direction.performClick()
+        direction.assertContentDescriptionEquals("Farthest first. Reverse order")
+        compose.onNodeWithTag("sortArrowUp", useUnmergedTree = true).assertExists()
+        assertBefore("alpha", "ete")
+        assertBefore("ete", "none")
+        choose("PAST")
+        compose.onNodeWithTag("sortValueCount").assertTextEquals("1 / 3 cards")
+        assertBefore("alpha", "ete")
+        compose.onNodeWithTag("preview-ete").assertIsEnabled().assert(noPastDate)
+        compose.onNodeWithTag("preview-none").assertIsEnabled().assert(muted)
+        assertCompleteNote("sortPreview-ete", "9000\n9002\n9000")
+        repeat(3) {
+            compose.onNodeWithTag("randomCard").performClick()
+            compose.runOnIdle { assertEquals("alpha", opened) }
+        }
+        compose.onNodeWithTag("preview-ete").performClick()
+        compose.runOnIdle { assertEquals("ete", opened); assertEquals(3, openedOrder.size) }
+        compose.onNodeWithTag("sortStrategyButton").performClick()
+        compose.onNodeWithTag("sortEntry-MINIMUM").performScrollTo().performClick()
+        compose.onNodeWithTag("preview-ete").assertIsEnabled().assert(!noPastDate).assert(!muted)
     }
 
 }

@@ -34,6 +34,7 @@ object CardValueDraft {
             }
             FieldType.CHOICE -> FieldValue.Choice(raw)
             FieldType.TAGS -> FieldValue.Tags(TagValues.decode(raw))
+            FieldType.IMAGES -> FieldValue.Images(ImageValues.decode(raw))
         }
     }
 
@@ -71,5 +72,6 @@ fun primaryEqualityKey(value: FieldValue?): Any? = when (value) {
     is FieldValue.Periods -> value.values.sorted().takeIf { it.isNotEmpty() }?.let { FieldValue.Periods(it) }
     is FieldValue.Durations -> value.values.map(StandaloneDuration::encode).sorted().takeIf { it.isNotEmpty() }
     is FieldValue.Tags -> value.values.map(TagValues::key).toSet().takeIf { it.isNotEmpty() }
+    is FieldValue.Images -> value.hashes.toSet().takeIf { it.isNotEmpty() }
     else -> value
 }

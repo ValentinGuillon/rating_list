@@ -18,3 +18,30 @@ data class AppPreferences(
     val readFailed: Boolean = false,
     val use24HourClock: Boolean = true,
 )
+
+/** Local startup state is not part of the portable profile preferences. */
+data class LocalAppSettings(
+    val preferences: AppPreferences,
+    // null means the store could not be read, not that no language was chosen.
+    val languageSelected: Boolean?,
+    val themeSelected: Boolean? = languageSelected?.let { preferences.darkTheme != null },
+    // Device-local acknowledgment. Null means settings could not be read.
+    val welcomeAcknowledged: Boolean? = languageSelected?.let { false },
+) {
+    companion object {
+        fun fromStored(languageTag: String?, darkTheme: Boolean?, use24HourClock: Boolean?,
+            themeChosen: Boolean? = null, welcomeAcknowledged: Boolean? = null): LocalAppSettings =
+            LocalAppSettings(
+                preferences = AppPreferences(
+                    language = AppLanguage.fromTag(languageTag),
+                    darkTheme = darkTheme,
+                    use24HourClock = use24HourClock ?: true,
+                ),
+                languageSelected = AppLanguage.entries.any { it.tag == languageTag },
+                themeSelected = darkTheme != null || themeChosen == true,
+                welcomeAcknowledged = welcomeAcknowledged == true,
+            )
+
+        fun readFailure(): LocalAppSettings = LocalAppSettings(AppPreferences(readFailed = true), null)
+    }
+}

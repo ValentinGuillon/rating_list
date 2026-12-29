@@ -1,5 +1,6 @@
 package com.valenting.ratinglist.ui.screens.collection
 
+import com.valenting.ratinglist.ui.components.EndOnFocusOutlinedTextField
 import com.valenting.ratinglist.ui.components.DuplicateCollectionNotice
 import com.valenting.ratinglist.ui.components.RatingListDialogButton
 import androidx.compose.foundation.layout.*
@@ -69,7 +70,7 @@ internal fun RenameCollectionDialog(id: String, original: String, collections: L
         title = { Text(stringResource(R.string.action_rename_collection)) },
         text = { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             ClearFocusOnKeyboardDismiss(enabled = !busy && !leaving, focusSessionKey = focused)
-            OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth().focusRequester(requester)
+            EndOnFocusOutlinedTextField(name, { name = it }, Modifier.fillMaxWidth().focusRequester(requester)
                 .onFocusChanged { state -> if (focused && !state.isFocused) checked = true; focused = state.isFocused }
                 .textInputRegion(regions, "renameCollection").testTag("renameCollectionName"),
                 enabled = !busy, singleLine = true, isError = !busy && !leaving && missing,

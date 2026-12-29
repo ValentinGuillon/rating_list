@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="welcome_menu">Introduction</string>
+    <string name="welcome_title">Rating List</string>
+    <string name="welcome_purpose">Créez vos propres collections de fiches pour décrire, organiser ou noter tout ce que vous souhaitez.</string>
+    <string name="welcome_features">Personnalisez chaque collection avec les champs dont vous avez besoin, ajoutez des images et des GIF animés, et programmez des rappels pour les dates importantes.</string>
+    <string name="welcome_advanced_action">Options avancées</string>
+    <string name="welcome_advanced_title">Interactions avancées</string>
+    <string name="welcome_gesture_reorder">Maintenez le doigt sur une collection de l\'écran d\'accueil pour réorganiser vos collections.</string>
+    <string name="welcome_gesture_delete">Maintenez le doigt sur un aperçu de fiche pour sélectionner les fiches à supprimer.</string>
+    <string name="welcome_gesture_swipe">Balayez vers la gauche ou la droite dans la vue d\'une fiche pour parcourir les fiches.</string>
+    <string name="welcome_gesture_quick_edit">Touchez deux fois un champ dans la vue d\'une fiche pour le modifier directement.</string>
+    <string name="welcome_done">Terminé</string>
+</resources>

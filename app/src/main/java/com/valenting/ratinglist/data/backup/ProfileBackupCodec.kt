@@ -4,6 +4,12 @@ import com.valenting.ratinglist.data.local.*
 import com.valenting.ratinglist.data.preferences.AppLanguage
 import com.valenting.ratinglist.data.preferences.AppPreferences
 import com.valenting.ratinglist.domain.CollectionRules as Rules
+import com.valenting.ratinglist.domain.AddedTimestamp
+import com.valenting.ratinglist.domain.DateEntryMetadata
+import com.valenting.ratinglist.domain.DateEntryMetadataCodec
+import com.valenting.ratinglist.domain.DateReminder
+import com.valenting.ratinglist.domain.PartialDate
+import java.time.LocalDateTime
 import org.json.JSONArray
 import org.json.JSONObject
 import org.json.JSONTokener
@@ -15,16 +21,21 @@ import java.nio.charset.CodingErrorAction
 /** UTF-8 JSON. Explicit fields and schema version; no serialization of SQLite internals. */
 object ProfileBackupCodec {
     const val FORMAT = "rating-list-profile"
-    const val VERSION = 15
+    const val VERSION = 19
     const val MAX_BYTES = 32 * 1024 * 1024
 
     fun encode(profile: ProfileBackup): ByteArray {
         ProfileBackupValidation.validate(profile)
+        val metadata = requireNotNull(profile.metadata) { "Missing backup identity" }
         val root = obj("format" to FORMAT, "version" to VERSION,
+            "metadata" to obj("profileId" to metadata.head.profileId, "revision" to metadata.head.revision,
+                "stateId" to metadata.head.stateId, "parentStateId" to metadata.head.parentStateId,
+                "backupId" to metadata.backupId, "previousBackupId" to metadata.previousBackupId,
+                "exportedAt" to AddedTimestamp.encode(metadata.exportedAt), "contentHash" to metadata.contentHash),
             "preferences" to obj("language" to profile.preferences.language.tag, "darkTheme" to profile.preferences.darkTheme,
                 "use24HourClock" to profile.preferences.use24HourClock),
             "collections" to arr(profile.collections.map(::encodeCollection)))
-        return root.toString(2).toByteArray(Charsets.UTF_8).also { require(it.size <= MAX_BYTES) { "Backup too large" } }
+        return root.toString(2).toByteArray(Charsets.UTF_8).also { if (it.size > MAX_BYTES) throw BackupSizeLimitExceeded() }
     }
 
     fun read(input: InputStream): ProfileBackup {
@@ -33,14 +44,14 @@ object ProfileBackupCodec {
         while (true) {
             val size = input.read(buffer)
             if (size == -1) break
-            require(bytes.size() + size <= MAX_BYTES) { "Backup too large" }
+            if (size > MAX_BYTES - bytes.size()) throw BackupSizeLimitExceeded()
             bytes.write(buffer, 0, size)
         }
         return decode(bytes.toByteArray())
     }
 
     fun decode(bytes: ByteArray): ProfileBackup {
-        require(bytes.size <= MAX_BYTES)
+        if (bytes.size > MAX_BYTES) throw BackupSizeLimitExceeded()
         val text = Charsets.UTF_8.newDecoder().onMalformedInput(CodingErrorAction.REPORT)
             .onUnmappableCharacter(CodingErrorAction.REPORT).decode(ByteBuffer.wrap(bytes)).toString().removePrefix("\uFEFF")
         checkDepth(text)
@@ -54,10 +65,14 @@ object ProfileBackupCodec {
         val lang = AppLanguage.entries.singleOrNull { it.tag == prefs.str("language") } ?: error("Unknown language")
         val profile = ProfileBackup(AppPreferences(lang, prefs.optional("darkTheme")?.let { it as? Boolean ?: error("Invalid theme") },
             use24HourClock = prefs.bool("use24HourClock")),
-            root.objects("collections").map(::decodeCollection))
+            root.objects("collections").map(::decodeCollection), decodeMetadata(root.getJSONObject("metadata")))
         ProfileBackupValidation.validate(profile)
         return profile
     }
+
+    private fun decodeMetadata(j: JSONObject): ProfileBackupMetadata = ProfileBackupMetadata(
+        ProfileHead(j.str("profileId"), j.long("revision"), j.str("stateId"), j.nullStr("parentStateId")),
+        j.str("backupId"), j.nullStr("previousBackupId"), AddedTimestamp.decode(j.str("exportedAt")), j.str("contentHash"))
 
     private fun checkDepth(text: String) {
         var depth = 0; var quote = false; var escape = false
@@ -82,11 +97,16 @@ object ProfileBackupCodec {
             "secondaryFieldId" to c.secondaryFieldId, "sortChoiceId" to c.sortChoiceId, "sortTagKeys" to c.sortTagKeys, "sortStrategy" to c.sortStrategy, "searchCriteria" to c.searchCriteria,
             "fields" to arr(s.fields.map { f -> obj("id" to f.id, "name" to f.name, "type" to f.type, "position" to f.position,
                 "sortable" to f.sortable, "primary" to f.isPrimary, "archived" to f.archived) }),
-            "cards" to arr(s.cards.map { k -> obj("id" to k.id, "creationOrder" to k.creationOrder) }),
+            "cards" to arr(s.cards.map { k -> obj("id" to k.id, "addedAt" to k.addedAt?.let(AddedTimestamp::encode)) }),
             "choiceOptions" to arr(s.choiceOptions.map { o -> obj("id" to o.id, "fieldId" to o.fieldId, "label" to o.label, "position" to o.position) }),
             "values" to arr(s.values.map { v -> obj("cardId" to v.cardId, "fieldId" to v.fieldId, "text" to v.textValue,
                 "number" to v.numberValue, "firstYear" to v.firstYear, "latestYear" to v.latestYear,
-                "choiceOptionId" to v.choiceOptionId) }))
+                "choiceOptionId" to v.choiceOptionId,
+                "dateEntries" to v.dateEntryMetadata?.let { raw -> arr(DateEntryMetadataCodec.decode(raw).map { entry ->
+                    obj("id" to entry.id, "reminder" to entry.reminder?.let { r -> obj(
+                        "pattern" to r.pattern.encode(), "repeat" to r.repeat, "offsetSeconds" to r.offsetSeconds,
+                        "enabled" to r.enabled, "onceAt" to r.onceAt?.toString()) })
+                }) }) }))
     }
 
     private fun decodeCollection(j: JSONObject): CollectionSnapshot {
@@ -98,11 +118,24 @@ object ProfileBackupCodec {
             FieldEntity(f.str("id"), id, n, Rules.nameKey(n), f.str("type"), f.int("position"), f.bool("sortable"), f.bool("primary"), f.bool("archived"))
         }
         val cardRows = j.objects("cards")
-        val cards = cardRows.map { k -> CardEntity(k.str("id"), id, k.nullLong("creationOrder")) }
+        val cards = cardRows.map { k -> CardEntity(k.str("id"), id, k.nullStr("addedAt")?.let(AddedTimestamp::decode)) }
         val options = j.objects("choiceOptions").map { o -> val n = o.str("label"); ChoiceOptionEntity(o.str("id"), o.str("fieldId"), n, Rules.nameKey(n), o.int("position")) }
         val values = j.objects("values").map { v -> FieldValueEntity(v.str("cardId"), v.str("fieldId"), id,
-            v.nullStr("text"), v.nullStr("number"), v.nullInt("firstYear"), v.nullInt("latestYear"), v.nullStr("choiceOptionId")) }
-        require(cardRows.none { it.has("name") }) { "Obsolete card name in typed profile" }
+            v.nullStr("text"), v.nullStr("number"), v.nullInt("firstYear"), v.nullInt("latestYear"), v.nullStr("choiceOptionId"),
+            v.optional("dateEntries")?.let { raw ->
+                val entries = raw as? JSONArray ?: error("Invalid date entries")
+                DateEntryMetadataCodec.encode(List(entries.length()) { index ->
+                    val e = entries.getJSONObject(index)
+                    require(!e.has("activation")) { "Device activation is not portable" }
+                    val reminder = e.optional("reminder")?.let { item ->
+                        val r = item as? JSONObject ?: error("Invalid reminder")
+                        DateReminder(PartialDate.decode(r.str("pattern")), r.bool("repeat"), r.long("offsetSeconds"),
+                            r.bool("enabled"), r.nullStr("onceAt")?.let { value -> LocalDateTime.parse(value).also { require(it.toString() == value) } })
+                    }
+                    DateEntryMetadata(e.str("id"), reminder)
+                })
+            }) }
+        require(cardRows.none { it.has("name") || it.has("creationOrder") }) { "Obsolete card property in typed profile" }
         require(j.objects("values").none { it.has("status") || it.has("ratingOptionId") }) { "Obsolete value payload" }
         return CollectionSnapshot(c, fields, cards, values, options)
     }
@@ -118,7 +151,6 @@ object ProfileBackupCodec {
         is Int -> value.toLong(); is Long -> value; else -> error("Expected integer")
     }
     private fun JSONObject.long(key: String): Long = integer(get(key))
-    private fun JSONObject.nullLong(key: String): Long? = optional(key)?.let(::integer)
     private fun checkedInt(value: Long) = value.also { require(it in Int.MIN_VALUE.toLong()..Int.MAX_VALUE.toLong()) }.toInt()
     private fun JSONObject.int(key: String): Int = checkedInt(long(key))
     private fun JSONObject.nullInt(key: String): Int? = optional(key)?.let { checkedInt(integer(it)) }

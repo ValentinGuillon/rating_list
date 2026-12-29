@@ -89,7 +89,9 @@ class InterchangeablePrimaryTest {
             Example(FieldType.PERIOD, "2020:2021,2022:2023", "2022:2023,2020:2021", "2024:2025", "2027:2028"),
             Example(FieldType.DURATION, "::::90:,:::::0", ":::::0,::::90:", ":::1:30:", "::5:::"),
             Example(FieldType.CHOICE, "a", "a", "b", "c"),
-            Example(FieldType.TAGS, "Com\ncom", "com\nCom", "Comedy", "Unique"))
+            Example(FieldType.TAGS, "Com\ncom", "com\nCom", "Comedy", "Unique"),
+            Example(FieldType.IMAGES, listOf("a".repeat(64), "b".repeat(64)).joinToString(","),
+                listOf("b".repeat(64), "a".repeat(64)).joinToString(","), "c".repeat(64), "d".repeat(64)))
         assertEquals(FieldType.selectable.toSet(), examples.map { it.type }.toSet())
         for (example in examples) {
             fun parsed(raw: String) = CardValueDraft.parse(example.type, raw)

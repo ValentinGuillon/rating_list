@@ -1,8 +1,19 @@
 package com.valenting.ratinglist.ui.screens.card
 
 import android.content.res.Resources
+import android.util.Log
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.updateTransition
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.layout.*
 import com.valenting.ratinglist.ui.components.RatingListLazyColumn
 import androidx.compose.foundation.lazy.items
@@ -25,6 +36,11 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
@@ -37,6 +53,7 @@ import com.valenting.ratinglist.ui.theme.RatingListTokens
 import com.valenting.ratinglist.ui.localization.LocalUse24HourClock
 import com.valenting.ratinglist.ui.screens.template.labelResource
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import java.time.Year
 import java.time.Month
@@ -66,6 +83,7 @@ internal fun formatCardValue(field: FieldEntity, raw: String, options: List<Choi
     return when (FieldType.valueOf(field.type)) {
         FieldType.CHOICE -> options.firstOrNull { it.id == raw && it.fieldId == field.id }?.label.orEmpty()
         FieldType.TAGS -> TagValues.decode(raw).joinToString(if (multiline) "\n" else ", ")
+        FieldType.IMAGES -> resources.getString(R.string.image_value_count, ImageValues.decode(raw).size)
         FieldType.NUMBER -> MultipleEntryDraft.filledRows(FieldType.NUMBER, raw).joinToString(if (multiline) "\n" else "; ")
         FieldType.MONTH_YEAR -> (CardValueDraft.parse(FieldType.MONTH_YEAR, raw) as FieldValue.MonthYear).let {
             "${monthLabel(it.month, locale)} ${it.year}"
@@ -85,18 +103,32 @@ private fun monthLabel(month: Int): String = monthLabel(month, LocalResources.cu
 private fun monthLabel(month: Int, locale: java.util.Locale): String =
     Month.of(month).getDisplayName(TextStyle.FULL, locale).replaceFirstChar { it.titlecase(locale) }
 
+private data class DetailPage(val snapshot: CollectionSnapshot, val card: CardEntity, val reminderFields: Set<String>?)
+
 @Composable
 fun CardViewScreen(snapshot: CollectionSnapshot, card: CardEntity, onBack: () -> Unit,
     onEdit: () -> Unit, onDelete: suspend () -> Unit, onDeleted: () -> Unit,
-    clock: () -> LocalDateTime = { LocalDateTime.now() }) {
+    clock: () -> LocalDateTime = { LocalDateTime.now() }, onSwipe: ((Boolean) -> Unit)? = null,
+    onQuickEdit: ((String) -> Unit)? = null, navigationForward: Boolean = true,
+    canSwipeBackward: Boolean = true, canSwipeForward: Boolean = true,
+    reminderFieldsByCard: Map<String, Set<String>>? = null, activeReminderActivations: Set<String> = emptySet(),
+    onSaveReminder: (suspend (String, PartialDate, DateEntryMetadata, DateReminder?) -> Unit)? = null) {
     val fields = remember(snapshot) { snapshot.activeFields() }
     val values = remember(snapshot, card.id) { snapshot.cardDraft(card.id) }
-    val viewClock = remember(snapshot, card.id) { clock() }
     val colors = RatingListTokens.colors
     val scope = rememberCoroutineScope()
-    var confirmDelete by rememberSaveable { mutableStateOf(false) }
+    var confirmDelete by rememberSaveable(card.id) { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf(false) }
+    var reminderFieldId by rememberSaveable(card.id) { mutableStateOf<String?>(null) }
+    var reminderEntryId by rememberSaveable(card.id) { mutableStateOf<String?>(null) }
+    fun closeReminder() { reminderFieldId = null; reminderEntryId = null }
+    val transition = updateTransition(DetailPage(snapshot, card, reminderFieldsByCard?.let { it[card.id].orEmpty() }), label = "cardDetailPage")
+    // Same-card refreshes (including quick edits) reuse the page and its scroll state.
+    val switching = transition.currentState.card.id != card.id || transition.isRunning
+    val swipe = rememberUpdatedState(onSwipe)
+    val swipeAvailable = rememberUpdatedState(canSwipeBackward to canSwipeForward)
+    val quickEdit = rememberUpdatedState(onQuickEdit)
     BackHandler(enabled = busy) { }
     Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))) {
         ScreenTopBar(onBack = onBack, backEnabled = !busy, actionWidth = 100.dp) {
@@ -111,38 +143,29 @@ fun CardViewScreen(snapshot: CollectionSnapshot, card: CardEntity, onBack: () ->
                 }
             }
         }
-        RatingListLazyColumn(Modifier.weight(1f).fillMaxWidth().testTag("cardViewFields"), contentPadding = PaddingValues(22.dp, 20.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically)) {
-            items(fields, key = { it.id }) { field ->
-                val display = cardValueDisplay(field, values[field.id].orEmpty(), snapshot.choiceOptions, multiline = true)
-                Column(Modifier.fillMaxWidth().testTag("cardViewField-${field.id}"),
-                    horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                    Text(field.name, style = MaterialTheme.typography.bodyMedium, color = colors.text,
-                        textAlign = TextAlign.Center, modifier = Modifier.testTag("cardViewLabel-${field.id}"))
-                    RatingListCard(Modifier.fillMaxWidth().testTag("cardViewValue-${field.id}"), detail = true) {
-                        val type = FieldType.valueOf(field.type)
-                        if (type in listOf(FieldType.PERIOD, FieldType.PERIODS) && display.isNotBlank()) {
-                            val periods = remember(values[field.id]) { PartialPeriod.decodeList(values[field.id].orEmpty()) }
-                            val locale = LocalResources.current.configuration.locales[0]
-                            val use24HourClock = LocalUse24HourClock.current
-                            val dayLabel = stringResource(R.string.date_component_day)
-                            val presentLabel = stringResource(R.string.period_present)
-                            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                periods.forEachIndexed { index, period ->
-                                    val duration = remember(period, viewClock) { period.durationAt(viewClock) }
-                                    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                        Text(periodLabel(period, locale, use24HourClock, dayLabel, presentLabel),
-                                            Modifier.fillMaxWidth().testTag("periodViewEntry-${field.id}-$index"),
-                                            style = MaterialTheme.typography.titleLarge, color = colors.text, textAlign = TextAlign.Center)
-                                        Text(durationRangeLabel(duration), Modifier.fillMaxWidth().testTag("periodViewDuration-${field.id}-$index"),
-                                            style = MaterialTheme.typography.bodyMedium, color = colors.text, textAlign = TextAlign.Center)
-                                    }
-                                }
-                            }
-                        } else Text(display.ifBlank { if (field.isPrimary) "-" else "—" }, modifier = Modifier.fillMaxWidth(),
-                            style = MaterialTheme.typography.titleLarge, color = colors.text, textAlign = TextAlign.Center)
-                    }
-                }
+        transition.AnimatedContent(
+            modifier = Modifier.weight(1f).fillMaxWidth().clipToBounds(),
+            transitionSpec = {
+                slideInHorizontally(tween(260, easing = FastOutSlowInEasing)) { if (navigationForward) it else -it } togetherWith
+                    slideOutHorizontally(tween(260, easing = FastOutSlowInEasing)) { if (navigationForward) -it else it }
+            },
+            contentKey = { it.card.id },
+        ) { page ->
+            val interactive = page.card.id == card.id && !busy && !confirmDelete && !switching
+            val boundary = remember(page.card.id) { SwipeBoundaryFeedback() }
+            val swipeModifier = if (interactive && onSwipe != null) Modifier.cardDetailSwipe(page.card.id) { forward ->
+                val available = if (forward) swipeAvailable.value.second else swipeAvailable.value.first
+                if (available) { boundary.clear(); swipe.value?.invoke(forward) }
+                else boundary.show(forward)
+            } else Modifier
+            Box(Modifier.fillMaxSize().testTag("detailPage-${page.card.id}")) {
+                CardDetailFields(page.snapshot, page.card.id, clock, swipeModifier,
+                    onQuickEdit = if (interactive && onQuickEdit != null) { field -> quickEdit.value?.invoke(field) } else null,
+                    galleryEnabled = interactive, reminderFields = page.reminderFields, activeReminderActivations = activeReminderActivations,
+                    onReminder = if (interactive && onSaveReminder != null) { field, occurrence ->
+                        reminderFieldId = field; reminderEntryId = occurrence
+                    } else null)
+                SwipeBoundaryFade(boundary)
             }
         }
         Spacer(Modifier.navigationBarsPadding())
@@ -152,7 +175,10 @@ fun CardViewScreen(snapshot: CollectionSnapshot, card: CardEntity, onBack: () ->
         text = {
             val primary = fields.single { it.isPrimary }
             val label = cardValueDisplay(primary, values[primary.id].orEmpty(), snapshot.choiceOptions).ifBlank { "-" }
-            Text(stringResource(R.string.delete_card_message, label))
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(stringResource(R.string.delete_card_message, label))
+                if (primary.type == FieldType.IMAGES.name) ImagePreview(ImageValues.decode(values[primary.id].orEmpty()))
+            }
         },
         confirmButton = { RatingListDialogButton(onClick = {
             confirmDelete = false; busy = true
@@ -164,18 +190,164 @@ fun CardViewScreen(snapshot: CollectionSnapshot, card: CardEntity, onBack: () ->
             }
         }) { Text(stringResource(R.string.action_delete_permanently), color = colors.duplicate) } },
         dismissButton = { RatingListDialogButton(onClick = { confirmDelete = false }) { Text(stringResource(R.string.action_cancel)) } })
+    val selectedField = fields.firstOrNull { it.id == reminderFieldId }
+    val selectedRow = snapshot.values.firstOrNull { it.cardId == card.id && it.fieldId == reminderFieldId }
+    val selectedEntries = selectedRow?.dateEntryMetadata?.let(DateEntryMetadataCodec::decode).orEmpty()
+    val selectedIndex = selectedEntries.indexOfFirst { it.id == reminderEntryId }
+    val selectedDate = if (selectedIndex >= 0) PartialDate.decodeList(selectedRow?.textValue.orEmpty()).getOrNull(selectedIndex) else null
+    if (selectedField != null && selectedDate != null && onSaveReminder != null) {
+        val entry = selectedEntries[selectedIndex]
+        key(card.id, selectedField.id, entry.id, selectedDate, entry.reminder) {
+            ReminderEditor(selectedDate, entry.reminder, onClose = { closeReminder() }, onConfirm = { next ->
+                if (!busy) {
+                    closeReminder()
+                    busy = true
+                    scope.launch {
+                        try { onSaveReminder(selectedField.id, selectedDate, entry, next) }
+                        catch (e: CancellationException) { throw e }
+                        catch (_: Exception) { error = true }
+                        finally { busy = false }
+                    }
+                }
+            })
+        }
+    }
     if (busy) CardSavingDialog()
     if (error) CardSaveError { error = false }
+}
+
+
+@Composable
+private fun CardDetailFields(snapshot: CollectionSnapshot, cardId: String, clock: () -> LocalDateTime,
+    swipeModifier: Modifier, onQuickEdit: ((String) -> Unit)?, galleryEnabled: Boolean,
+    reminderFields: Set<String>?, activeReminderActivations: Set<String>, onReminder: ((String, String) -> Unit)?) {
+    val fields = remember(snapshot) { snapshot.activeFields() }
+    val values = remember(snapshot, cardId) { snapshot.cardDraft(cardId) }
+    val viewClock = remember(snapshot, cardId) { clock() }
+    val sortTarget = snapshot.sortTargetId()
+    // Initial position only: same-card edits and recomposition retain the user's scroll.
+    // Normal collection browsing keeps its existing top-of-card behavior.
+    val firstReminder = fields.indexOfFirst { reminderFields?.contains(it.id) == true }.coerceAtLeast(0)
+    val listState = rememberLazyListState(initialFirstVisibleItemIndex = firstReminder)
+    var galleryField by rememberSaveable(cardId) { mutableStateOf<String?>(null) }
+    var galleryIndex by rememberSaveable(cardId) { mutableIntStateOf(0) }
+    val colors = RatingListTokens.colors
+    RatingListLazyColumn(Modifier.fillMaxSize().then(swipeModifier).testTag("cardViewFields"),
+        state = listState, contentPadding = PaddingValues(vertical = 20.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically)) {
+        items(fields, key = { it.id }) { field ->
+            val display = cardValueDisplay(field, values[field.id].orEmpty(), snapshot.choiceOptions, multiline = true)
+            val quickEdit = rememberUpdatedState(onQuickEdit)
+            val quickLabel = stringResource(R.string.action_quick_edit_field)
+            val imageHashes = if (field.type == FieldType.IMAGES.name) ImageValues.decode(values[field.id].orEmpty()) else emptyList()
+            val hasDateRows = field.type in listOf(FieldType.DATE.name, FieldType.DATES.name) && display.isNotBlank()
+            val quickTap = if (onQuickEdit != null) Modifier.pointerInput(field.id) {
+                // A hold is deliberately a no-op, not the first tap of a double-tap.
+                detectTapGestures(onLongPress = {}, onDoubleTap = { quickEdit.value?.invoke(field.id) })
+            } else Modifier
+            val quickModifier = (if (imageHashes.isEmpty() && !hasDateRows) quickTap else Modifier).then(if (onQuickEdit != null) Modifier.semantics {
+                customActions = listOf(CustomAccessibilityAction(quickLabel) { quickEdit.value?.invoke(field.id); true })
+            } else Modifier)
+            Column(Modifier.fillMaxWidth().then(quickModifier).testTag("cardViewField-${field.id}"),
+                horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                Text(field.name, style = MaterialTheme.typography.bodyMedium, color = colors.text,
+                    textAlign = TextAlign.Center, modifier = Modifier.then(if (imageHashes.isNotEmpty() || hasDateRows) quickTap else Modifier).testTag("cardViewLabel-${field.id}"))
+                val highlighted = reminderFields?.contains(field.id) ?: (field.id == sortTarget)
+                val highlightLabel = stringResource(if (reminderFields == null) R.string.current_sort_field else R.string.reminder_highlighted_field)
+                RatingListCard(Modifier.fillMaxWidth().testTag("cardViewValue-${field.id}")
+                    .then(if (highlighted) Modifier.semantics { stateDescription = highlightLabel } else Modifier),
+                    detail = true, highlighted = highlighted) {
+                    val type = FieldType.valueOf(field.type)
+                    if (imageHashes.isNotEmpty()) {
+                        ImageDetailPanel(imageHashes, galleryEnabled, onOpen = { index -> galleryIndex = index; galleryField = field.id },
+                            onQuickEdit = onQuickEdit?.let { edit -> { edit(field.id) } },
+                            playAnimation = galleryEnabled && galleryField == null)
+                    } else if (type in listOf(FieldType.DATE, FieldType.DATES) && display.isNotBlank()) {
+                        val dates = PartialDate.decodeList(values[field.id].orEmpty())
+                        val entries = snapshot.values.firstOrNull { it.cardId == cardId && it.fieldId == field.id }
+                            ?.dateEntryMetadata?.let { DateEntryMetadataCodec.forDates(dates, it) }
+                        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            dates.forEachIndexed { index, date ->
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                    verticalAlignment = Alignment.CenterVertically) {
+                                    val entry = entries?.get(index)
+                                    val status = entry.reminderIndicator(date, activeReminderActivations)
+                                    // Keep the date's quick-edit touch region separate from its bell.
+                                    Box(Modifier.weight(1f).heightIn(min = 48.dp).then(quickTap), contentAlignment = Alignment.Center) {
+                                        Text(cardValueDisplay(field, date.encode(), snapshot.choiceOptions),
+                                            Modifier.fillMaxWidth().testTag("dateViewEntry-$cardId-${field.id}-$index"),
+                                            style = MaterialTheme.typography.titleLarge, color = colors.text, textAlign = TextAlign.Center)
+                                    }
+                                    val description = stringResource(status.label)
+                                    RatingListSquareButton(onClick = { if (entry != null) onReminder?.invoke(field.id, entry.id) },
+                                        modifier = Modifier.testTag("dateReminderIndicator-$cardId-${field.id}-$index")
+                                            .semantics { contentDescription = description },
+                                        enabled = entry != null && onReminder != null) {
+                                        Icon(painterResource(status.icon), contentDescription = null, modifier = Modifier.size(24.dp))
+                                    }
+                                }
+                            }
+                        }
+                    } else if (type in listOf(FieldType.PERIOD, FieldType.PERIODS) && display.isNotBlank()) {
+                        val periods = remember(values[field.id]) { PartialPeriod.decodeList(values[field.id].orEmpty()) }
+                        val locale = LocalResources.current.configuration.locales[0]
+                        val use24HourClock = LocalUse24HourClock.current
+                        val dayLabel = stringResource(R.string.date_component_day)
+                        val presentLabel = stringResource(R.string.period_present)
+                        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            periods.forEachIndexed { index, period ->
+                                val duration = remember(period, viewClock) { period.durationAt(viewClock) }
+                                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    Text(periodLabel(period, locale, use24HourClock, dayLabel, presentLabel),
+                                        Modifier.fillMaxWidth().testTag("periodViewEntry-${field.id}-$index"),
+                                        style = MaterialTheme.typography.titleLarge, color = colors.text, textAlign = TextAlign.Center)
+                                    Text(durationRangeLabel(duration), Modifier.fillMaxWidth().testTag("periodViewDuration-${field.id}-$index"),
+                                        style = MaterialTheme.typography.bodyMedium, color = colors.text, textAlign = TextAlign.Center)
+                                }
+                            }
+                        }
+                    } else Text(display.ifBlank { if (field.isPrimary) "-" else "—" }, modifier = Modifier.fillMaxWidth(),
+                        style = MaterialTheme.typography.titleLarge, color = colors.text, textAlign = TextAlign.Center)
+                }
+            }
+        }
+    }
+    val gallery = fields.firstOrNull { it.id == galleryField }
+    if (gallery != null && galleryEnabled) {
+        val hashes = ImageValues.decode(values[gallery.id].orEmpty())
+        if (galleryIndex in hashes.indices) ImageGallery(gallery.name, hashes, galleryIndex) { galleryField = null }
+    }
 }
 
 @Composable
 fun CardEditorScreen(snapshot: CollectionSnapshot, cardId: String?, onBack: () -> Unit,
     onSave: suspend (Map<String, FieldValue?>) -> String?, onSaved: (String?) -> Unit,
-    onDelete: suspend () -> Unit) {
-    val fields = remember(snapshot) { snapshot.activeFields() }
-    val primary = fields.single { it.isPrimary }
+    onDelete: suspend () -> Unit, quickFieldId: String? = null, imageDraftId: String? = null,
+    initialFocusReady: Boolean = true) {
+    val localDraftId = rememberSaveable { CollectionRules.newId() }
+    val imageDraft = imageDraftId ?: localDraftId
+    val imageStore = currentImageStore()
+    val allFields = remember(snapshot) { snapshot.activeFields() }
+    val quickField = allFields.firstOrNull { it.id == quickFieldId }
+    val fields = if (quickField == null) allFields else listOf(quickField)
+    val primary = allFields.single { it.isPrimary }
+    val quick = quickField != null && cardId != null
+    val quickChoice = quick && quickField?.type == FieldType.CHOICE.name
     val initial = remember(snapshot, cardId) { snapshot.cardDraft(cardId) }
     var draft by rememberSaveable(stateSaver = CardDraftSaver) { mutableStateOf(initial) }
+    val initialMetadata = remember(snapshot, cardId) {
+        allFields.filter { it.type == FieldType.DATE.name || it.type == FieldType.DATES.name }.associate { field ->
+            val dates = PartialDate.decodeList(initial[field.id].orEmpty())
+            val stored = snapshot.values.firstOrNull { it.cardId == cardId && it.fieldId == field.id }?.dateEntryMetadata
+            field.id to (stored ?: DateEntryMetadataCodec.encode(dates.mapIndexed { index, _ -> DateEntryMetadata(java.util.UUID.nameUUIDFromBytes("$cardId/${field.id}/$index".toByteArray()).toString()) }))
+        }
+    }
+    var dateMetadata by rememberSaveable(stateSaver = CardDraftSaver) { mutableStateOf(initialMetadata) }
+    fun metadata(id: String) = DateEntryMetadataCodec.decode(dateMetadata[id].orEmpty())
+    fun changeMetadata(id: String, entries: List<DateEntryMetadata>) {
+        dateMetadata = dateMetadata + (id to DateEntryMetadataCodec.encode(entries))
+    }
+    fun metadataChanged(id: String) = dateMetadata[id] != initialMetadata[id]
     // Raw "" is shared by an absent Number field and a newly opened blank row.
     // Track the latter as UI-only state; neither is persisted as a field value.
     var singleEmptyNumberRows by rememberSaveable(stateSaver = CheckedFieldsSaver) { mutableStateOf<List<String>>(emptyList()) }
@@ -192,9 +364,16 @@ fun CardEditorScreen(snapshot: CollectionSnapshot, cardId: String?, onBack: () -
     var pendingMonthYear by rememberSaveable { mutableStateOf<Int?>(null) }
     var pendingEntryIndex by rememberSaveable { mutableStateOf<Int?>(null) }
     var busy by remember { mutableStateOf(false) }
-    var leaving by remember { mutableStateOf(false) }
+    // A null result can be a successful card deletion. Track the commit
+    // explicitly, and retain its result across Activity recreation.
+    var committed by rememberSaveable { mutableStateOf(false) }
+    var committedId by rememberSaveable { mutableStateOf<String?>(null) }
+    var leavingManually by remember { mutableStateOf(false) }
+    fun isLeaving() = leavingManually || committed
+    val leaving = isLeaving()
     var error by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
+    val editorListState = rememberLazyListState()
     val focus = LocalFocusManager.current
     val keyboard = LocalSoftwareKeyboardController.current
     val density = LocalDensity.current
@@ -217,20 +396,32 @@ fun CardEditorScreen(snapshot: CollectionSnapshot, cardId: String?, onBack: () -
             stored[field.id]?.let { field to it.rawValue(FieldType.valueOf(field.type)) }
         }
     }
-    val hasVisibleValues = fields.any { MultipleEntryDraft.hasContent(FieldType.valueOf(it.type), draft[it.id].orEmpty()) }
+    val hasVisibleValues = allFields.any { MultipleEntryDraft.hasContent(FieldType.valueOf(it.type), draft[it.id].orEmpty()) }
     val showFeedback = !busy && !leaving && !discardDialog && !saveChangesDialog && !emptyCardDialog
     val visibleInvalid = invalidFields.filter { it in checkedFields && focusedId != it }.toSet()
     val hasInvalid = invalidFields.isNotEmpty()
     val hasUncheckedError = invalidFields.any { it !in visibleInvalid }
-    val confirmEnabled = !busy && !leaving && (cardId != null || hasVisibleValues) && (!hasInvalid || hasUncheckedError)
+    val quickChanged = quick && !hasInvalid && fields.any {
+        val type = FieldType.valueOf(it.type)
+        metadataChanged(it.id) || CardValueDraft.parse(type, draft[it.id].orEmpty()) != CardValueDraft.parse(type, initial[it.id].orEmpty())
+    }
+    val confirmEnabled = !busy && !leaving && (if (quick) quickChanged else if (cardId == null) hasVisibleValues && !hasInvalid
+        else !hasInvalid || hasUncheckedError)
+    val canRequestInitialFocus = initialFocusReady && !busy && !leaving && selectorId == null &&
+        !discardDialog && !saveChangesDialog && !emptyCardDialog
     fun onInputFocus(fieldId: String, inputKey: String, focused: Boolean) {
-        if (focused) { focusedId = fieldId; focusedInputKey = inputKey }
+        if (focused) {
+            // A manual focus before the transition ends also consumes the one-time
+            // initial request; never steal focus from an input the user chose.
+            requested = true
+            focusedId = fieldId; focusedInputKey = inputKey
+        }
         else if (focusedInputKey == inputKey) {
             focusedId = null; focusedInputKey = null
             if (fieldId !in checkedFields) checkedFields = checkedFields + fieldId
         }
     }
-    fun dismissInput() { focus.clearFocus(); keyboard?.hide() }
+    fun dismissInput() { requested = true; focus.clearFocus(); keyboard?.hide() }
     fun change(id: String, value: String) { draft = draft + (id to value) }
     fun numberRows(id: String): List<String> = MultipleEntryDraft.numberEditorRows(
         draft[id].orEmpty(), id in singleEmptyNumberRows)
@@ -240,19 +431,19 @@ fun CardEditorScreen(snapshot: CollectionSnapshot, cardId: String?, onBack: () -
         }
         change(id, MultipleEntryDraft.join(FieldType.NUMBER, rows))
     }
-    fun exit() { leaving = true; dismissInput(); onBack() }
+    fun exit() { runCatching { imageStore.discard(imageDraft) }; leavingManually = true; dismissInput(); onBack() }
     fun cancel() {
-        if (busy || leaving) return
-        val changed = if (invalidFields.isNotEmpty()) draft != initial else {
+        if (busy || isLeaving()) return
+        val changed = if (invalidFields.isNotEmpty()) draft != initial || dateMetadata != initialMetadata else {
             fields.any {
                 val type = FieldType.valueOf(it.type)
-                CardValueDraft.parse(type, draft[it.id].orEmpty()) != CardValueDraft.parse(type, initial[it.id].orEmpty())
+                metadataChanged(it.id) || CardValueDraft.parse(type, draft[it.id].orEmpty()) != CardValueDraft.parse(type, initial[it.id].orEmpty())
             }
         }
         if (changed) { discardDialog = true; dismissInput() } else exit()
     }
     fun confirm(confirmed: Boolean = false) {
-        if (busy || leaving) return
+        if (busy || isLeaving()) return
         if (invalidFields.isNotEmpty()) {
             checkedFields = fields.map { it.id }; dismissInput(); return
         }
@@ -260,8 +451,9 @@ fun CardEditorScreen(snapshot: CollectionSnapshot, cardId: String?, onBack: () -
             val type = FieldType.valueOf(field.type)
             val value = CardValueDraft.parse(type, draft[field.id].orEmpty())
             val before = CardValueDraft.parse(type, initial[field.id].orEmpty())
-            if (cardId == null) { if (value == null) null else field.id to value }
-            else if (value == before) null else field.id to value
+            val payload = if (value is FieldValue.Dates) value.copy(entryMetadata = metadata(field.id)) else value
+            if (cardId == null) { if (payload == null) null else field.id to payload }
+            else if (value == before && !metadataChanged(field.id)) null else field.id to payload
         }.toMap()
         if (!hasVisibleValues) {
             if (cardId == null) return
@@ -270,25 +462,34 @@ fun CardEditorScreen(snapshot: CollectionSnapshot, cardId: String?, onBack: () -
             if (archivedValues.isEmpty()) return
         }
         if (cardId != null && changes.isEmpty()) { exit(); return }
-        if (!confirmed && (cardId != null || newDuplicate)) {
+        if (!confirmed && ((cardId != null && !quick) || newDuplicate)) {
             saveChangesDialog = true; dismissInput(); return
         }
         busy = true; dismissInput()
-        scope.launch {
-            try { val id = onSave(changes); leaving = true; onSaved(id) }
-            catch (e: CancellationException) { throw e }
-            catch (_: Exception) { error = true }
+        error = false
+        scope.launch(Dispatchers.Main.immediate) {
+            try {
+                committedId = onSave(changes)
+                committed = true
+                runCatching { imageStore.discard(imageDraft) }
+            } catch (e: CancellationException) { throw e }
+            catch (e: Exception) { Log.e(EDITOR_LOG_TAG, "Card database save failed", e); error = true }
             finally { busy = false }
         }
     }
     fun deleteEmptiedCard() {
-        if (busy || leaving || cardId == null) return
+        if (busy || isLeaving() || cardId == null) return
         emptyCardDialog = false
         busy = true; dismissInput()
-        scope.launch {
-            try { onDelete(); leaving = true; onSaved(null) }
-            catch (e: CancellationException) { throw e }
-            catch (_: Exception) { error = true }
+        error = false
+        scope.launch(Dispatchers.Main.immediate) {
+            try {
+                onDelete()
+                committedId = null
+                committed = true
+                runCatching { imageStore.discard(imageDraft) }
+            } catch (e: CancellationException) { throw e }
+            catch (e: Exception) { Log.e(EDITOR_LOG_TAG, "Card database deletion failed", e); error = true }
             finally { busy = false }
         }
     }
@@ -306,9 +507,24 @@ fun CardEditorScreen(snapshot: CollectionSnapshot, cardId: String?, onBack: () -
         }
     }
     Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
-        .imePadding().clearTextFocusOnOutsideTap(regions, !busy && !leaving && selectorId == null && !saveChangesDialog && !emptyCardDialog)) {
-        ScreenTopBar(onBack = ::cancel, backEnabled = !busy && !leaving)
-        RatingListLazyColumn(Modifier.weight(1f).fillMaxWidth().testTag("cardEditorFields"), contentPadding = PaddingValues(22.dp, 16.dp),
+        .imePadding().clearTextFocusOnOutsideTap(regions, !busy && !leaving && selectorId == null && !saveChangesDialog && !emptyCardDialog,
+            onDismiss = ::dismissInput)) {
+        ScreenTopBar(title = if (quick) quickField?.name.orEmpty() else "", onBack = ::cancel, backEnabled = !busy && !leaving)
+        if (quickChoice && quickField != null) {
+            val entries = listOf("" to "-") + choices[quickField.id].orEmpty().sortedBy { it.position }.map { it.id to it.label }
+            RatingListLazyColumn(Modifier.weight(1f).fillMaxWidth().testTag("quickChoiceOptions"),
+                contentPadding = PaddingValues(22.dp, 16.dp)) {
+                items(entries, key = { it.first }) { entry ->
+                    ChoiceRow(entry.second, draft[quickField.id].orEmpty() == entry.first, !busy && !leaving,
+                        Modifier.testTag("valueChoice-${entry.first}")) { change(quickField.id, entry.first) }
+                }
+                if (showFeedback && quickField.isPrimary && newDuplicate) item {
+                    Text(stringResource(R.string.card_name_duplicate), color = colors.duplicateWarning,
+                        style = MaterialTheme.typography.bodySmall)
+                }
+            }
+        } else RatingListLazyColumn(Modifier.weight(1f).fillMaxWidth().testTag("cardEditorFields"),
+            state = editorListState, contentPadding = PaddingValues(22.dp, 16.dp),
             verticalArrangement = Arrangement.spacedBy(18.dp)) {
             items(fields, key = { it.id }) { field ->
                 val type = FieldType.valueOf(field.type)
@@ -318,28 +534,51 @@ fun CardEditorScreen(snapshot: CollectionSnapshot, cardId: String?, onBack: () -
                     Text(field.name, style = MaterialTheme.typography.titleMedium, color = colors.text)
                     when (type) {
                         FieldType.TEXT, FieldType.LONG_TEXT -> {
-                            val placeholder = field.name
-                            OutlinedTextField(raw, { change(field.id, it) }, Modifier.fillMaxWidth()
-                                .then(if (field.isPrimary) Modifier.focusRequester(primaryRequester) else Modifier)
-                                .onFocusChanged { state -> onInputFocus(field.id, field.id, state.isFocused) }.textInputRegion(regions, field.id).testTag("cardInput-${field.id}"),
-                                enabled = !busy && !leaving, singleLine = type != FieldType.LONG_TEXT,
-                                minLines = if (type == FieldType.LONG_TEXT) 4 else 1,
-                                maxLines = if (type == FieldType.LONG_TEXT) 12 else 1,
+                            val inputModifier = Modifier.fillMaxWidth()
+                                .then(if (field.isPrimary || quick) Modifier.focusRequester(primaryRequester) else Modifier)
+                                .onFocusChanged { state -> onInputFocus(field.id, field.id, state.isFocused) }
+                                .textInputRegion(regions, field.id).testTag("cardInput-${field.id}")
+                            val inputColors = OutlinedTextFieldDefaults.colors(focusedContainerColor = colors.input,
+                                unfocusedContainerColor = colors.input, errorContainerColor = colors.input,
+                                focusedBorderColor = if (showFeedback && field.isPrimary && newDuplicate) colors.duplicateWarning else colors.border,
+                                unfocusedBorderColor = if (showFeedback && field.isPrimary && newDuplicate) colors.duplicateWarning else colors.border,
+                                errorBorderColor = colors.duplicate,
+                                cursorColor = colors.text, errorCursorColor = colors.duplicate)
+                            val placeholder: @Composable () -> Unit = {
+                                Text(field.name, color = colors.muted, fontStyle = FontStyle.Italic)
+                            }
+                            val singleLine = type != FieldType.LONG_TEXT
+                            EndOnFocusOutlinedTextField(raw, { change(field.id, it) }, inputModifier,
+                                enabled = !busy && !leaving, singleLine = singleLine,
+                                minLines = if (singleLine) 1 else 4, maxLines = if (singleLine) 1 else 12,
                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text),
-                                placeholder = { Text(placeholder, color = colors.muted, fontStyle = FontStyle.Italic) },
-                                isError = fieldError, shape = MaterialTheme.shapes.medium,
-                                colors = OutlinedTextFieldDefaults.colors(focusedContainerColor = colors.input,
-                                    unfocusedContainerColor = colors.input, errorContainerColor = colors.input,
-                                    focusedBorderColor = if (showFeedback && field.isPrimary && newDuplicate) colors.duplicateWarning else colors.border,
-                                    unfocusedBorderColor = if (showFeedback && field.isPrimary && newDuplicate) colors.duplicateWarning else colors.border,
-                                    errorBorderColor = colors.duplicate,
-                                    cursorColor = colors.text, errorCursorColor = colors.duplicate))
-                            if (field.isPrimary && cardId == null) LaunchedEffect(Unit) {
-                                if (!requested) { withFrameNanos { }; primaryRequester.requestFocus(); requested = true }
+                                placeholder = placeholder, isError = fieldError, shape = MaterialTheme.shapes.medium,
+                                colors = inputColors)
+                            if ((field.isPrimary && cardId == null) || quick) LaunchedEffect(canRequestInitialFocus) {
+                                if (!canRequestInitialFocus || requested) return@LaunchedEffect
+                                // Allow the newly placed input to receive focus after navigation.
+                                // Like the template field handoff, retry only on a bounded
+                                // number of frames and verify the actual focus callback.
+                                repeat(8) {
+                                    withFrameNanos { }
+                                    if (requested) return@LaunchedEffect
+                                    primaryRequester.requestFocus()
+                                    if (focusedInputKey == field.id) {
+                                        if (ime.getBottom(density) == 0) keyboard?.show()
+                                        return@LaunchedEffect
+                                    }
+                                }
+                                // Do not reopen the keyboard on later recomposition or resume
+                                // if the platform ultimately declines the initial request.
+                                requested = true
                             }
                         }
+                        FieldType.IMAGES -> ImageFieldEditor(field.id, field.name, ImageValues.decode(raw), imageDraft,
+                            !busy && !leaving, onBusy = { busy = it }, onChange = { change(field.id, ImageValues.encode(it)) },
+                            onReorderScroll = { editorListState.followFieldEntry(field.id, it) })
                         FieldType.TAGS -> TagFieldEditor(field.id, TagValues.decode(raw), !busy && !leaving,
-                            onSelect = { select(field.id, it) }, onChange = { change(field.id, TagValues.encode(it)) })
+                            onSelect = { select(field.id, it) }, onChange = { change(field.id, TagValues.encode(it)) },
+                            onReorderScroll = { editorListState.followFieldEntry(field.id, it) })
                         FieldType.YEAR, FieldType.MONTH_YEAR, FieldType.CHOICE -> {
                             val display = cardValueDisplay(field, raw, choices[field.id].orEmpty())
                             SelectorValue(if (type == FieldType.CHOICE) display.ifBlank { "-" } else display,
@@ -369,7 +608,15 @@ fun CardEditorScreen(snapshot: CollectionSnapshot, cardId: String?, onBack: () -
                             MultipleEntryListEditor(field.id, rows, type, enabled = !busy && !leaving,
                                 onStructureChange = { next -> dismissInput(); change(field.id, MultipleEntryDraft.join(type, next)) },
                                 onAdd = { select(field.id, "$mode:${rows.size}") },
-                                onRemove = { select(field.id, "entryRemove:$it") }) { index, entry, modifier ->
+                                onRemove = { select(field.id, "entryRemove:$it") },
+                                onReorderScroll = { editorListState.followFieldEntry(field.id, it) },
+                                onMove = { index, direction ->
+                                    if (type == FieldType.DATE || type == FieldType.DATES) {
+                                        val next = metadata(field.id).toMutableList()
+                                        java.util.Collections.swap(next, index, index + direction)
+                                        changeMetadata(field.id, next)
+                                    }
+                                }) { index, entry, modifier ->
                                 val display = cardValueDisplay(field, entry, choices[field.id].orEmpty())
                                 RatingListButton(display, { select(field.id, "$mode:$index") },
                                     modifier.testTag("entrySelect-${field.id}-$index"), enabled = !busy && !leaving,
@@ -388,7 +635,8 @@ fun CardEditorScreen(snapshot: CollectionSnapshot, cardId: String?, onBack: () -
                                 },
                                 onRemove = { select(field.id, "entryRemove:$it") },
                                 addEnabled = enabled && rows.none { it.isBlank() },
-                                addModifier = Modifier.focusPreservingRegion(regions, "numberAdd-${field.id}")) { index, entry, modifier ->
+                                addModifier = Modifier.focusPreservingRegion(regions, "numberAdd-${field.id}"),
+                                onReorderScroll = { editorListState.followFieldEntry(field.id, it) }) { index, entry, modifier ->
                                 val inputKey = "${field.id}:$index"
                                 val requester = remember { FocusRequester() }
                                 val entryError = fieldError && !CardValueDraft.valid(type, entry)
@@ -438,7 +686,8 @@ fun CardEditorScreen(snapshot: CollectionSnapshot, cardId: String?, onBack: () -
             RatingListButton(stringResource(R.string.action_cancel), ::cancel,
                 Modifier.weight(1f).focusPreservingRegion(regions, "cardCancel"), enabled = !busy && !leaving)
             RatingListButton(stringResource(R.string.action_confirm), { confirm() },
-                Modifier.weight(1f).focusPreservingRegion(regions, "cardConfirm").testTag("confirmCard"), primary = true, enabled = confirmEnabled)
+                Modifier.weight(1f).focusPreservingRegion(regions, "cardConfirm").testTag(if (quickChoice) "confirmQuickChoice" else "confirmCard"),
+                primary = true, enabled = confirmEnabled)
         }
     }
     val selecting = fields.firstOrNull { it.id == selectorId }
@@ -455,7 +704,13 @@ fun CardEditorScreen(snapshot: CollectionSnapshot, cardId: String?, onBack: () -
                 confirmButton = { RatingListDialogButton(onClick = {
                     val next = MultipleEntryDraft.remove(rows, index)
                     if (type == FieldType.NUMBER) changeNumberRows(selecting.id, next)
-                    else change(selecting.id, MultipleEntryDraft.join(type, next))
+                    else {
+                        if (type == FieldType.DATE || type == FieldType.DATES) {
+                            val entries = metadata(selecting.id)
+                            changeMetadata(selecting.id, entries.filterIndexed { i, _ -> i != index })
+                        }
+                        change(selecting.id, MultipleEntryDraft.join(type, next))
+                    }
                     close()
                 }, modifier = Modifier.testTag("confirmRemoveEntry")) { Text(stringResource(R.string.entry_remove), color = colors.duplicate) } },
                 dismissButton = { RatingListDialogButton(onClick = close, modifier = Modifier.testTag("cancelRemoveEntry")) { Text(stringResource(R.string.action_cancel)) } })
@@ -465,7 +720,15 @@ fun CardEditorScreen(snapshot: CollectionSnapshot, cardId: String?, onBack: () -
                 val index = pendingEntryIndex?.takeIf { it in 0..rows.size }
                 if (index != null) {
                     val existing = rows.getOrNull(index)?.let(PartialDate::decode)
+                    val entries = metadata(selecting.id)
                     DateEntryDialog(selecting.name, existing, selecting.id, index, onClose = close, onConfirm = { next ->
+                        val changed = entries.toMutableList()
+                        if (index < changed.size) {
+                            if (next == null) changed.removeAt(index)
+                        } else if (next != null) changed.add(DateEntryMetadata())
+                        // Reminder settings are edited only in Card View. Retain the occurrence;
+                        // the repository recalculates its latest saved configuration on commit.
+                        changeMetadata(selecting.id, changed)
                         change(selecting.id, MultipleEntryDraft.join(type,
                             MultipleEntryDraft.commitSelection(rows, index, next?.encode())))
                         if (selecting.id !in checkedFields) checkedFields = checkedFields + selecting.id
@@ -572,7 +835,8 @@ fun CardEditorScreen(snapshot: CollectionSnapshot, cardId: String?, onBack: () -
             if (cardId != null) Text(stringResource(R.string.confirm_card_changes_message))
             if (newDuplicate) {
                 Text(stringResource(R.string.card_name_duplicate), color = colors.duplicateWarning)
-                Text(cardValueDisplay(primary, primaryRaw, snapshot.choiceOptions), style = MaterialTheme.typography.titleSmall)
+                if (primaryType == FieldType.IMAGES) ImagePreview(ImageValues.decode(primaryRaw), draftId = imageDraft)
+                else Text(cardValueDisplay(primary, primaryRaw, snapshot.choiceOptions), style = MaterialTheme.typography.titleSmall)
                 Text(stringResource(R.string.duplicate_card_count, duplicateCount))
             }
         } }, confirmButton = { RatingListDialogButton(onClick = { saveChangesDialog = false; confirm(confirmed = true) },
@@ -591,23 +855,25 @@ fun CardEditorScreen(snapshot: CollectionSnapshot, cardId: String?, onBack: () -
                         Text(stringResource(R.string.duplicate_field_item, field.position + 1, field.name,
                             stringResource(FieldType.valueOf(field.type).labelResource())), color = colors.archive,
                             style = MaterialTheme.typography.titleSmall)
-                        Text(cardValueDisplay(field, raw, snapshot.choiceOptions, multiline = true), color = colors.text)
+                        if (field.type == FieldType.IMAGES.name) ImagePreview(ImageValues.decode(raw))
+                        else Text(cardValueDisplay(field, raw, snapshot.choiceOptions, multiline = true), color = colors.text)
                     }
                 }
             }
         },
         confirmButton = {
-            RatingListDialogButton(onClick = ::deleteEmptiedCard, modifier = Modifier.testTag("deleteEmptiedCard")) {
-                Text(stringResource(R.string.action_delete_card), color = colors.duplicate)
-            }
             if (archivedValues.isNotEmpty()) RatingListDialogButton(onClick = {
                 emptyCardDialog = false; confirm(confirmed = true)
             }, modifier = Modifier.testTag("keepArchivedCard")) { Text(stringResource(R.string.action_confirm)) }
+            RatingListDialogButton(onClick = ::deleteEmptiedCard, modifier = Modifier.testTag("deleteEmptiedCard")) {
+                Text(stringResource(R.string.action_delete_card), color = colors.duplicate)
+            }
         },
         dismissButton = { RatingListDialogButton(onClick = { emptyCardDialog = false }, modifier = Modifier.testTag("cancelEmptyCard")) {
             Text(stringResource(R.string.action_keep_editing))
         } })
     if (busy && !leaving) CardSavingDialog()
+    SavedEditorNavigation(committed, committedId, onSaved, onBack)
     if (error) CardSaveError { error = false }
 }
 

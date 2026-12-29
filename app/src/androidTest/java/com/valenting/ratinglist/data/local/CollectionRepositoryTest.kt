@@ -1,6 +1,9 @@
 package com.valenting.ratinglist.data.local
 
 import android.content.Context
+import com.valenting.ratinglist.data.images.ImageBlobStore
+import com.valenting.ratinglist.data.images.AndroidImageStorage
+import java.io.File
 import androidx.room.Room
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -18,13 +21,18 @@ import java.math.BigDecimal
 class CollectionRepositoryTest {
     private lateinit var db: RatingListDatabase
     private lateinit var repo: CollectionRepository
+    private lateinit var imageRoot: File
+    private lateinit var images: ImageBlobStore
     private val context: Context get() = InstrumentationRegistry.getInstrumentation().targetContext
     private val name = FieldDraft("Name", FieldType.TEXT, isPrimary = true)
     @Before fun setup() {
         db = Room.inMemoryDatabaseBuilder(context, RatingListDatabase::class.java).build()
-        repo = CollectionRepository(db)
+        var clock = 1L
+        imageRoot = File(context.cacheDir, "image-repository-test-${CollectionRules.newId()}")
+        images = ImageBlobStore(File(imageRoot, "originals"), File(imageRoot, "drafts"), AndroidImageStorage::validate)
+        repo = CollectionRepository(db, images) { clock++ }
     }
-    @After fun close() { db.close() }
+    @After fun close() { db.close(); imageRoot.deleteRecursively() }
 
     @Test fun duplicateNamesKeepIndependentIdsValuesAndArchives() = runBlocking {
         val a = repo.createCollection(" Anime ", listOf(name, FieldDraft("Name", FieldType.TEXT), FieldDraft("Name", FieldType.TEXT)))
@@ -39,7 +47,7 @@ class CollectionRepositoryTest {
         val other = repo.createNamedCard(a, " TITLE ")
         assertNotEquals(card, other)
         repo.createNamedCard(b, "Title")
-        assertEquals(listOf(2, 1), repo.collections.first().map { it.cardCount })
+        assertEquals(listOf(1, 2), repo.collections.first().map { it.cardCount })
         val saved = repo.snapshot(a)!!
         assertEquals(3, saved.fields.size)
         assertEquals(mapOf(optional[0].id to "One", optional[1].id to "Two"), saved.values.filter { it.fieldId in optional.map { f -> f.id } }.associate { it.fieldId to it.textValue })
@@ -48,7 +56,7 @@ class CollectionRepositoryTest {
         repo.deleteCard(other)
         assertEquals(saved.values.filterNot { it.cardId == other }.toSet(), repo.snapshot(a)!!.values.toSet())
         repo.renameCollection(b, "ANIME")
-        assertEquals(listOf(a, b), repo.collections.first().map { it.id })
+        assertEquals(listOf(b, a), repo.collections.first().map { it.id })
     }
 
     @Test fun archiveRetainsValuesAndDeletionCascades() = runBlocking {
@@ -348,7 +356,7 @@ class CollectionRepositoryTest {
         assertEquals("Franchise", repo.snapshot(id)!!.values.single().textValue)
     }
 
-    @Test fun collectionsKeepOriginalOrderAfterRestoreAndRename() = runBlocking {
+    @Test fun restoredAndNewCollectionsAppendWithoutRenamingReorderingThem() = runBlocking {
         val first = repo.createCollection("Zulu", listOf(name))
         val second = repo.createCollection("Alpha", listOf(name))
         val third = repo.createCollection("Middle", listOf(name))
@@ -357,11 +365,74 @@ class CollectionRepositoryTest {
         repo.renameCollection(second, "Zzz")
         assertEquals(listOf(second, third), repo.collections.first().filterNot { it.archived }.map { it.id })
         repo.setCollectionArchived(first, false)
-        assertEquals(listOf(first, second, third), repo.collections.first().map { it.id })
+        assertEquals(listOf(second, third, first), repo.collections.first().map { it.id })
         repo.deleteCollection(second)
         val fourth = repo.createCollection("Aaa", listOf(name))
-        assertEquals(listOf(first, third, fourth), repo.collections.first().map { it.id })
-        assertEquals(1L, repo.snapshot(first)!!.collection.creationOrder)
+        assertEquals(listOf(third, first, fourth), repo.collections.first().map { it.id })
+        assertEquals(4L, repo.snapshot(first)!!.collection.creationOrder)
+    }
+
+    @Test fun reorderCollectionsPreservesDataArchivesAndProfileOrder() = runBlocking {
+        val first = repo.createCollection("Same", listOf(name))
+        val archived = repo.createCollection("Archived", listOf(name))
+        val second = repo.createCollection("Same", listOf(name))
+        val third = repo.createCollection("Other", listOf(name))
+        repo.createNamedCard(first, "Keep me")
+        repo.setCollectionArchived(archived, true)
+        val before = listOf(first, archived, second, third).associateWith { repo.snapshot(it)!! }
+        val original = listOf(first, second, third)
+        val ordered = listOf(third, first, second)
+        repo.reorderCollections(original, ordered)
+        assertEquals(ordered, repo.collections.first().filterNot { it.archived }.map { it.id })
+        for ((id, snapshot) in before) {
+            val actual = repo.snapshot(id)!!
+            assertEquals(snapshot, actual.copy(collection = actual.collection.copy(creationOrder = snapshot.collection.creationOrder)))
+        }
+        assertEquals(before.getValue(archived), repo.snapshot(archived))
+        val saved = repo.exportProfile(com.valenting.ratinglist.data.preferences.AppPreferences())
+        repo.replaceProfileWithTestBackup(saved)
+        assertEquals(ordered, repo.collections.first().filterNot { it.archived }.map { it.id })
+        repo.restoreArchivedCollection(archived)
+        val new = repo.createCollection("New", listOf(name))
+        assertEquals(ordered + archived + new, repo.collections.first().map { it.id })
+    }
+
+    @Test fun invalidOrStaleCollectionReorderDoesNotWriteAnything() = runBlocking {
+        val first = repo.createCollection("First", listOf(name))
+        val second = repo.createCollection("Second", listOf(name))
+        val third = repo.createCollection("Third", listOf(name))
+        val original = listOf(first, second, third)
+        val before = db.collectionDao().allCollections()
+        for (requested in listOf(listOf(first, first, third), listOf(first, second), listOf(first, second, "foreign"))) {
+            try { repo.reorderCollections(original, requested); fail("Invalid order accepted") }
+            catch (_: IllegalArgumentException) { }
+            assertEquals(before, db.collectionDao().allCollections())
+        }
+        repo.reorderCollections(original, original)
+        assertEquals(before, db.collectionDao().allCollections())
+        repo.setCollectionArchived(second, true)
+        val afterArchive = db.collectionDao().allCollections()
+        try { repo.reorderCollections(original, original.reversed()); fail("Stale order accepted") }
+        catch (_: IllegalArgumentException) { }
+        assertEquals(afterArchive, db.collectionDao().allCollections())
+    }
+
+    @Test fun collectionAppendCompactsExhaustedOrderSlotsWithoutChangingRelativeOrder() = runBlocking {
+        val first = repo.createCollection("First", listOf(name))
+        val second = repo.createCollection("Second", listOf(name))
+        val third = repo.createCollection("Third", listOf(name))
+        repo.setCollectionArchived(second, true)
+        db.collectionDao().updateCollectionOrder(first, Long.MAX_VALUE - 3)
+        db.collectionDao().updateCollectionOrder(second, Long.MAX_VALUE - 2)
+        db.collectionDao().updateCollectionOrder(third, Long.MAX_VALUE - 1)
+        repo.restoreArchivedCollection(second)
+        val fourth = repo.createCollection("Fourth", listOf(name))
+        assertEquals(listOf(first, third, second, fourth), repo.collections.first().map { it.id })
+        val keys = db.collectionDao().allCollections().map { it.creationOrder }
+        assertEquals(keys.size, keys.toSet().size)
+        assertTrue(keys.all { it > 0 && it < Long.MAX_VALUE })
+        com.valenting.ratinglist.data.backup.ProfileBackupValidation.validate(
+            repo.exportProfile(com.valenting.ratinglist.data.preferences.AppPreferences()))
     }
 
     @Test fun cardDraftsSupportAllTypesAndKeepArchivedValuesWhenEdited() = runBlocking {
@@ -500,6 +571,7 @@ class CollectionRepositoryTest {
             val start = repo.snapshot(id)!!
             val primary = start.primaryField()
             val other = start.activeFields().last()
+            val draft = CollectionRules.newId()
             val value = when (type) {
                 FieldType.TEXT -> FieldValue.Text("Été")
                 FieldType.LONG_TEXT -> FieldValue.Text("Line one\nLine two")
@@ -509,13 +581,15 @@ class CollectionRepositoryTest {
                 FieldType.DURATION -> FieldValue.Durations(StandaloneDuration.decodeList("::::135:,:::::0,::::135:"))
                 FieldType.CHOICE -> FieldValue.Choice(start.choiceOptions.first().id)
                 FieldType.TAGS -> FieldValue.Tags(listOf("Horror", "Comedy"))
+                FieldType.IMAGES -> FieldValue.Images(listOf(stageSyntheticImage(images, draft)))
                 else -> error("Unexpected selectable type")
             }
             assertEquals(type.defaultSortDescending(), start.collection.descending)
             assertTrue(runCatching { repo.createCard(id) }.isFailure)
             val empty = repo.createCard(id, mapOf(other.id to FieldValue.Text("Missing primary")))
-            val filled = repo.createCard(id, mapOf(primary.id to value, other.id to FieldValue.Text("retained")))
-            val duplicate = repo.createCard(id, mapOf(primary.id to value))
+            val filled = repo.createCard(id, mapOf(primary.id to value, other.id to FieldValue.Text("retained")), draft)
+            val duplicate = repo.createCard(id, mapOf(primary.id to value), draft)
+            images.discard(draft)
             val snapshot = repo.snapshot(id)!!
             assertEquals(3, snapshot.cards.size)
             assertEquals("", snapshot.primaryRaw(empty))
@@ -712,7 +786,7 @@ class CollectionRepositoryTest {
         val restored = com.valenting.ratinglist.data.backup.ProfileBackupCodec.decode(
             com.valenting.ratinglist.data.backup.ProfileBackupCodec.encode(profile))
         assertEquals(profile, restored)
-        repo.replaceProfile(restored)
+        repo.replaceProfileWithTestBackup(restored)
         assertEquals(snapshot, repo.snapshot(id))
         assertEquals(setOf(a, b), snapshot.browseCards("").map { it.id }.toSet())
         assertEquals(listOf(a), snapshot.browseCards("A").map { it.id })
@@ -723,7 +797,7 @@ class CollectionRepositoryTest {
         assertTrue(snapshot.tagFilterRequiresAll())
         assertEquals(listOf(a), snapshot.browseCards("").map { it.id })
         val allProfile = repo.exportProfile(com.valenting.ratinglist.data.preferences.AppPreferences())
-        repo.replaceProfile(com.valenting.ratinglist.data.backup.ProfileBackupCodec.decode(
+        repo.replaceProfileWithTestBackup(com.valenting.ratinglist.data.backup.ProfileBackupCodec.decode(
             com.valenting.ratinglist.data.backup.ProfileBackupCodec.encode(allProfile)))
         assertEquals(snapshot, repo.snapshot(id))
         repo.updateSorting(id, tags.id, false, TagValues.filterToken(setOf("Horror", "Comedy"), true))
@@ -763,7 +837,7 @@ class CollectionRepositoryTest {
         assertEquals("3\n3\n-2.5", repo.snapshot(id)!!.cardDraft(card)[number])
         repo.setFieldArchived(id, date, true)
         val profile = repo.exportProfile(com.valenting.ratinglist.data.preferences.AppPreferences())
-        repo.replaceProfile(profile)
+        repo.replaceProfileWithTestBackup(profile)
         val restored = repo.snapshot(id)!!
         assertEquals("2025,1999,2025", restored.values.single { it.fieldId == date }.textValue)
         assertEquals("2024:2025,1999:2000,2024:2025", restored.cardDraft(card)[period])
@@ -798,8 +872,8 @@ class CollectionRepositoryTest {
         assertEquals(1, updated.primaryDuplicateCount(fraction, value("1/2")))
         assertEquals(0, updated.newPrimaryDuplicateCount(fraction, value("1/2")))
         val profile = repo.exportProfile(com.valenting.ratinglist.data.preferences.AppPreferences())
-        repo.replaceProfile(profile)
-        assertEquals(profile, repo.exportProfile(profile.preferences))
+        repo.replaceProfileWithTestBackup(profile)
+        assertSameProfileContent(profile, repo.exportProfile(profile.preferences))
         assertEquals("1/3", repo.snapshot(id)!!.primaryRaw(third))
     }
 
@@ -827,7 +901,7 @@ class CollectionRepositoryTest {
         val decoded = com.valenting.ratinglist.data.backup.ProfileBackupCodec.decode(
             com.valenting.ratinglist.data.backup.ProfileBackupCodec.encode(profile))
         assertEquals(profile, decoded)
-        repo.replaceProfile(decoded)
+        repo.replaceProfileWithTestBackup(decoded)
         assertEquals("@5/0,@1/2/29,@5/0", repo.snapshot(id)!!.values.single { it.fieldId == archived }.textValue)
         assertEquals("@3/15/30", repo.snapshot(id)!!.primaryRaw(later))
     }
@@ -846,7 +920,7 @@ class CollectionRepositoryTest {
         val restored = com.valenting.ratinglist.data.backup.ProfileBackupCodec.decode(
             com.valenting.ratinglist.data.backup.ProfileBackupCodec.encode(profile))
         assertEquals(profile, restored)
-        repo.replaceProfile(restored)
+        repo.replaceProfileWithTestBackup(restored)
         val reopened = repo.snapshot(id)!!
         assertEquals(values, ids.map { reopened.primaryRaw(it) })
     }
@@ -879,7 +953,7 @@ class CollectionRepositoryTest {
         val decoded = com.valenting.ratinglist.data.backup.ProfileBackupCodec.decode(
             com.valenting.ratinglist.data.backup.ProfileBackupCodec.encode(profile))
         assertEquals(profile, decoded)
-        repo.replaceProfile(decoded)
+        repo.replaceProfileWithTestBackup(decoded)
         repo.setFieldArchived(id, archived, false)
         val restored = repo.snapshot(id)!!
         assertEquals("2000:PRESENT,$wrapped,2000:PRESENT", restored.cardDraft(times)[archived])
@@ -916,7 +990,7 @@ class CollectionRepositoryTest {
         val decoded = com.valenting.ratinglist.data.backup.ProfileBackupCodec.decode(
             com.valenting.ratinglist.data.backup.ProfileBackupCodec.encode(profile))
         assertEquals(profile, decoded)
-        repo.replaceProfile(decoded)
+        repo.replaceProfileWithTestBackup(decoded)
         repo.setFieldArchived(id, archived, false)
         assertEquals(repeated, repo.snapshot(id)!!.cardDraft(a)[archived])
         assertEquals(":::1:30:", repo.snapshot(id)!!.primaryRaw(b))
@@ -939,12 +1013,33 @@ class CollectionRepositoryTest {
         val after = repo.snapshot(id)!!
         assertEquals(criteria + (tags.id to SearchCriterion.Tags(setOf("Comedy"))), after.savedSearch())
         val c = repo.createNamedCard(id, "Third")
-        assertTrue(requireNotNull(repo.snapshot(id)!!.cards.single { it.id == c }.creationOrder) > requireNotNull(after.cards.single { it.id == b }.creationOrder))
+        assertTrue(requireNotNull(repo.snapshot(id)!!.cards.single { it.id == c }.addedAt) > requireNotNull(after.cards.single { it.id == b }.addedAt))
         repo.setFieldArchived(id, tags.id, true)
         assertEquals(mapOf(choice.id to criteria.getValue(choice.id)), repo.snapshot(id)!!.savedSearch())
         repo.updateSearch(id, SearchCodec.encode(mapOf(primary.id to SearchCriterion.Text("Second"))))
         repo.updateAdvancedSorting(id, primary.id, false, "DEFAULT")
         assertTrue(repo.snapshot(id)!!.savedSearch().isEmpty())
+    }
+
+    @Test fun bulkDeletionIsScopedAtomicAndPrunesSearch() = runBlocking<Unit> {
+        val id = repo.createCollection("Selection", listOf(name, FieldDraft("Tags", FieldType.TAGS)))
+        val tags = repo.snapshot(id)!!.fields.single { it.type == "TAGS" }
+        val a = repo.createNamedCard(id, "A", mapOf(tags.id to FieldValue.Tags(listOf("Unique"))))
+        val b = repo.createNamedCard(id, "B")
+        val c = repo.createNamedCard(id, "C", mapOf(tags.id to FieldValue.Tags(listOf("Keep"))))
+        val other = repo.createCollection("Other", listOf(name))
+        val foreign = repo.createNamedCard(other, "Foreign")
+        repo.updateSearch(id, SearchCodec.encode(mapOf(tags.id to SearchCriterion.Tags(setOf("Unique", "Keep")))))
+        val before = repo.snapshot(id)!!
+        assertTrue(runCatching { repo.deleteCards(id, setOf(a, foreign)) }.isFailure)
+        assertTrue(runCatching { repo.deleteCards(id, setOf(a, "missing")) }.isFailure)
+        assertEquals(before, repo.snapshot(id))
+        repo.deleteCards(id, setOf(a, b))
+        val after = repo.snapshot(id)!!
+        assertEquals(listOf(c), after.cards.map { it.id })
+        assertTrue(after.values.all { it.cardId == c })
+        assertEquals(mapOf(tags.id to SearchCriterion.Tags(setOf("Keep"))), after.savedSearch())
+        assertEquals(listOf(foreign), repo.snapshot(other)!!.cards.map { it.id })
     }
 
 }

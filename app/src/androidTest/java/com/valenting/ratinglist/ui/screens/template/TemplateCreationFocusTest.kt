@@ -42,7 +42,8 @@ class TemplateCreationFocusTest {
     private var savedDraft: TemplateCreationDraft? = null
     private var editorView: View? = null
 
-    private fun openEditor(initialCollections: List<CollectionSummary> = emptyList(), editing: CollectionSnapshot? = null) {
+    private fun openEditor(initialCollections: List<CollectionSummary> = emptyList(), editing: CollectionSnapshot? = null,
+        afterSave: (String) -> Unit = {}) {
         var collections by mutableStateOf(initialCollections)
         compose.setContent {
             RatingListTheme(darkTheme = false) {
@@ -60,7 +61,7 @@ class TemplateCreationFocusTest {
                         }, onRestore = { id ->
                             restores++
                             collections = collections.map { if (it.id == id) it.copy(archived = false) else it }
-                        }, onSaved = { savedId = it }, editing = editing)
+                        }, onSaved = { savedId = it; afterSave(it) }, editing = editing)
                 }
             }
         }
@@ -169,14 +170,20 @@ class TemplateCreationFocusTest {
         }
     }
 
-    @Test fun collectionNameAutofocusAndConfirmationRevealsRequiredError() {
+    @Test fun collectionNameAutofocusAndConfirmRequiresValidDraft() {
         openEditor()
-        compose.onNodeWithTag("collectionName").assertIsFocused()
+        val name = compose.onNodeWithTag("collectionName").assertIsFocused()
         compose.onNodeWithTag("templateValidation").assertDoesNotExist()
-        compose.onNodeWithText("Confirm").assertIsEnabled().clickWhenStable()
-        compose.onNodeWithTag("collectionName").assertIsNotFocused()
+        compose.onNodeWithTag("templateConfirm").assertIsNotEnabled()
+        name.performTextInput("Films")
+        compose.onNodeWithTag("templateConfirm").assertIsEnabled()
+        name.performTextReplacement("")
+        compose.onNodeWithTag("templateConfirm").assertIsNotEnabled()
+        val label = compose.onNodeWithTag("primarySelectorLabel")
+        awaitStableTapTarget(label)
+        label.performTouchInput { click() }
+        name.assertIsNotFocused()
         compose.onNodeWithTag("templateValidation").assertTextEquals("Enter a collection name.")
-        compose.onNodeWithText("Confirm").assertIsNotEnabled()
         compose.runOnIdle { assertEquals(0, saves) }
     }
 
@@ -389,6 +396,27 @@ class TemplateCreationFocusTest {
             assertEquals(1, saves)
             assertEquals(listOf("Name", "Rating"), savedDraft!!.fields.map { it.name })
         }
+    }
+
+    @Test fun committedCollectionNavigationRetryDoesNotCreateAnotherCollection() {
+        var attempts = 0
+        openEditor(afterSave = { id ->
+            assertEquals("new-collection", id)
+            assertEquals(android.os.Looper.getMainLooper(), android.os.Looper.myLooper())
+            attempts++
+            if (attempts == 1) error("Simulated post-commit navigation failure")
+        })
+        compose.onNodeWithTag("collectionName").assertIsFocused().performTextInput("My collection")
+        compose.onNodeWithTag("templateConfirm").clickWhenStable()
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("retrySavedNavigation").fetchSemanticsNodes().size == 1 }
+        compose.onNodeWithText("Saved successfully").assertIsDisplayed()
+        compose.onNodeWithText("Could not save").assertDoesNotExist()
+        compose.onNodeWithTag("templateConfirm").assertIsNotEnabled()
+        compose.runOnIdle { assertEquals(1, saves); assertEquals(1, attempts) }
+        compose.onNodeWithTag("retrySavedNavigation").performClick()
+        compose.waitUntil(5_000) { compose.runOnIdle { attempts == 2 } }
+        compose.onNodeWithTag("retrySavedNavigation").assertDoesNotExist()
+        compose.runOnIdle { assertEquals(1, saves); assertEquals("new-collection", savedId) }
     }
 
     @Test fun successfulSaveDoesNotRevealTheNewCollectionsOwnNameAsADuplicate() {

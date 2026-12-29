@@ -25,6 +25,7 @@ import com.valenting.ratinglist.R
 import com.valenting.ratinglist.domain.FieldType
 import com.valenting.ratinglist.domain.PartialPeriod
 import com.valenting.ratinglist.ui.localization.LocalUse24HourClock
+import com.valenting.ratinglist.ui.screens.card.ImagePreview
 import com.valenting.ratinglist.ui.screens.card.cardValueDisplay
 import com.valenting.ratinglist.ui.screens.card.durationRangeLabel
 import com.valenting.ratinglist.ui.screens.card.periodLabel
@@ -61,7 +62,8 @@ internal fun previewValue(field: FieldEntity, raw: String, choices: List<ChoiceO
  * The inline width budget is a layout decision only, never a truncation limit. */
 @Composable
 internal fun CardPreviewContent(cardId: String, primary: String, secondary: String, sorting: String,
-    secondaryIsNotepad: Boolean, muted: Boolean) {
+    secondaryIsNotepad: Boolean, muted: Boolean, primaryImages: List<String> = emptyList(),
+    secondaryImages: List<String> = emptyList(), sortImages: List<String> = emptyList()) {
     val titleStyle = MaterialTheme.typography.titleMedium
     val bodyStyle = MaterialTheme.typography.bodySmall
     val secondaryStyle = if (secondaryIsNotepad) bodyStyle else titleStyle
@@ -70,7 +72,7 @@ internal fun CardPreviewContent(cardId: String, primary: String, secondary: Stri
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val badgeBudget = maxWidth * 0.4f
         val textBudget = with(density) { badgeBudget.roundToPx() - 2 * 10.dp.roundToPx() }
-        val inline = secondary.isNotBlank() && '\n' !in secondary && '\r' !in secondary && textBudget > 0 &&
+        val inline = secondaryImages.isEmpty() && secondary.isNotBlank() && '\n' !in secondary && '\r' !in secondary && textBudget > 0 &&
             measurer.measure(AnnotatedString(secondary), style = secondaryStyle, maxLines = 1,
                 overflow = TextOverflow.Clip, constraints = Constraints(maxWidth = textBudget)).let {
                 !it.hasVisualOverflow && it.lineCount == 1 && it.getLineEnd(0) == secondary.length
@@ -79,14 +81,17 @@ internal fun CardPreviewContent(cardId: String, primary: String, secondary: Stri
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Column(Modifier.weight(1f)) {
-                    PreviewText(primary, Modifier.fillMaxWidth().testTag("primaryPreview-$cardId"), titleStyle)
-                    if (sorting.isNotBlank()) PreviewText(sorting,
+                    if (primaryImages.isNotEmpty()) ImagePreview(primaryImages, Modifier.testTag("primaryPreview-$cardId"))
+                    else PreviewText(primary, Modifier.fillMaxWidth().testTag("primaryPreview-$cardId"), titleStyle)
+                    if (sortImages.isNotEmpty()) ImagePreview(sortImages, Modifier.testTag("sortPreview-$cardId"))
+                    else if (sorting.isNotBlank()) PreviewText(sorting,
                         Modifier.fillMaxWidth().testTag("sortPreview-$cardId"), bodyStyle)
                 }
                 if (inline) SecondaryBadge(cardId, secondary, secondaryStyle, secondaryIsNotepad, muted,
                     Modifier.widthIn(max = badgeBudget))
             }
-            if (secondary.isNotBlank() && !inline)
+            if (secondaryImages.isNotEmpty()) ImagePreview(secondaryImages, Modifier.align(Alignment.End).testTag("secondaryPreview-$cardId"))
+            else if (secondary.isNotBlank() && !inline)
                 SecondaryBadge(cardId, secondary, secondaryStyle, secondaryIsNotepad, muted, Modifier.align(Alignment.End))
         }
     }

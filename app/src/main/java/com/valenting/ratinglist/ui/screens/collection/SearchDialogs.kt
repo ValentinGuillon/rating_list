@@ -62,6 +62,7 @@ private fun durationSearchSummary(s: DurationSearch): String = if (s.exact) s.lo
 internal fun searchSummary(criterion: SearchCriterion?, snapshot: CollectionSnapshot): String {
     if (criterion == null || !criterion.active) return stringResource(R.string.action_select_value)
     return when (criterion) {
+        is SearchCriterion.Images -> stringResource(if (criterion.populated) R.string.image_search_present else R.string.image_search_absent)
         is SearchCriterion.Text -> criterion.text
         is SearchCriterion.Number -> with(criterion.range) {
             if (lower != null && upper != null && lower.compareMagnitude(upper) == 0) lower.toPlainString()
@@ -173,6 +174,19 @@ internal fun FieldSearchDialog(snapshot: CollectionSnapshot, field: FieldEntity,
         FieldType.PERIOD -> PeriodSearchDialog(title, (initial as? SearchCriterion.Period)?.search ?: PeriodSearch(), onClose) { onConfirm(SearchCriterion.Period(it)) }
         FieldType.DURATION -> DurationSearchDialog(title, (initial as? SearchCriterion.Duration)?.search ?: DurationSearch(), onClose) { onConfirm(SearchCriterion.Duration(it)) }
         FieldType.CHOICE, FieldType.TAGS -> LabelsSearchDialog(snapshot, field, initial, title, onClose, onConfirm)
+        FieldType.IMAGES -> {
+            var selected by rememberSaveable { mutableStateOf((initial as? SearchCriterion.Images)?.populated) }
+            SearchForm(title, onClose, { onConfirm(selected?.let { SearchCriterion.Images(it) }) }, tag = "imageSearch") {
+                for (value in listOf<Boolean?>(null, true, false)) {
+                    val label = when (value) {
+                        true -> R.string.image_search_present
+                        false -> R.string.image_search_absent
+                        null -> R.string.image_search_any
+                    }
+                    ChoiceRow(stringResource(label), selected == value, true) { selected = value }
+                }
+            }
+        }
         else -> error("Expected a structured search field")
     }
 }
@@ -390,6 +404,8 @@ internal fun SortStrategyDialog(type: FieldType, initial: SortOptions, onClose: 
                 EntryOrder.FIRST -> R.string.sort_first
                 EntryOrder.LAST -> R.string.sort_last
                 EntryOrder.ALPHABETICAL -> R.string.sort_alphabetical
+                EntryOrder.FUTURE -> R.string.sort_future
+                EntryOrder.PAST -> R.string.sort_past
                 EntryOrder.MINIMUM -> if (chronological) R.string.sort_earliest else if (duration) R.string.sort_shortest else R.string.sort_lowest
                 EntryOrder.MAXIMUM -> if (chronological) R.string.sort_latest else if (duration) R.string.sort_longest else R.string.sort_highest
             }

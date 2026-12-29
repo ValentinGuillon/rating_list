@@ -1,5 +1,61 @@
 # Changelog
 
+## Redesign 14 R39 — Initial card focus after navigation
+
+- The R38 device regression run passed 303 of 304 instrumentation tests, with build, JVM tests and lint successful. The sole failure was initial Primary text focus in `NormalNavigationTest`. Delay new-card/quick-text autofocus until the navigation entry resumes; verify focus with bounded frame retries and respect manual focus/dismissal. Preserve creation, editing, validation, and committed-save navigation behavior. Keep the end-to-end autofocus assertion and add deferred-focus/no-stealing regressions. Root cause is a likely focus timing race; Android retest is required. No schema or profile changes.
+
+## Redesign 14 R38 — Contact before backups
+
+- Swap Contact and Import / Export in the Home overflow menu. Update the English and French visual-order regression assertions. No other behavior changes.
+
+## Redesign 14 R37 — Home menu order
+
+- Order the Home overflow actions as theme, language, time format, Introduction, Import / Export and Contact. Preserve labels, icons, settings and actions. Add English and French visual-order regression assertions. No database or profile changes.
+
+## Redesign 14 R36 — Large backup limits
+
+- Replace the 2 GiB aggregate backup ceiling with a shared 32 GiB expanded-content budget and a separate 32 GiB + 256 MiB ZIP-wire budget. Keep the 32 MiB JSON, 64 MiB per-image, 100 million pixel and 100,000 unique-image guards. Use overflow-safe Long accounting and consistent image/entry limits. Preflight cloud snapshot sizes, index remote blobs by name, and show localized size-limit failures without recording a successful receipt. No Room or portable format change. Large real-device transfers remain unverified.
+
+## Redesign 14 R35 — Repository links
+
+- Add a direct link to the latest published GitHub release in README and reference the repository-local [Figma design file](design/RatingList.fig) in project documentation instead of the original shared design URL. Documentation only; no application or database changes.
+
+## Redesign 14 R21 — Profile identity and backup protection
+
+- Add atomic content revisions and independent profile/state/backup UUIDs, backup creation timestamp and canonical content fingerprint. Show amber Home warning when current content needs backup. Exclude browsing preferences, display preferences and device activation from dirty tracking.
+- Capture after destination selection, protect referenced images during export, record success only after stream close and an exact-head check. Require a successful protective export before replacing nonempty data; preserve intact restored lineage and flag edited imported content.
+- Advance Room to 15 and portable profile to 19. Preserve previous schemas; Android build generates schema 15. Retain all fixture data and provide optional non-destructive format-18 conversion. Google Drive not yet implemented. Android verification pending.
+
+## Redesign 14 R5 — Relative Date sorting
+
+- Add Future and Past options for Date(s). Default compares the closest qualifying occurrence first; Reverse reverses the distance ordering without changing the chosen occurrence. Ordinary chronological strategies keep their established precision groups.
+- Interpret missing finer components as the whole specified civil-time interval and missing coarser components as recurrence. Use exact Gregorian arithmetic, including leap-day skips, short months, BC and arbitrary years. Current intervals qualify for both strategies.
+- Mute cards without a qualifying occurrence, keep them clickable and outside Random, count eligible cards independently of search, and retain every saved entry in the previews and frozen navigation order. Persist both strategies using the existing canonical sort token. No schema or fixture changes. Android verification pending.
+
+## Redesign 14 R4 — Focus and active detail controls
+
+- Keep Delete and Edit enabled and visually unchanged while detail pages slide; actions target the newly selected card, and actual saves/deletions still guard against concurrent operations.
+- Move the caret to the end every time an input gains focus across outlined and compact inputs, without resetting selection while editing or changing stored data on focus alone. Retain the existing layout, IME options and validation. Add regression coverage; Android validation pending.
+
+## Redesign 14 R3 — Quick text cursor
+
+- Place the initial cursor at the end of Text and Notepad content in quick editing, preserving subsequent selection and cursor movement. The full editor, validation, storage and profile are unchanged. Add focused instrumentation regressions. Android validation pending.
+
+## Redesign 14 R2 — Detail interactions
+
+- Recognize moderately diagonal horizontal swipes before vertical scrolling consumes them; keep deliberate vertical scrolling and require a completed horizontal displacement. Slide outgoing and incoming card pages together under the fixed top bar, retaining same-card scroll on refresh and resetting each new page.
+- Replace long-press quick field editing with double-tap only; expose the equivalent custom accessibility action. Quick Choice directly presents its staged selection in the animated edit screen.
+- Highlight only the effective ordinary sorting field with a thicker yellow value-panel border, even when empty. Added highlights no field.
+- Enter all editing destinations from the top, creation from below; reverse the corresponding motion on Back. No storage, profile, sorting or selection-mode changes. Android validation pending.
+
+## Redesign 14 R1 — Core refinements
+
+- Disable initially empty creation Confirm actions; retain archive recovery and switch archived-card Confirm/Delete order.
+- Replace card creationOrder with nullable ISO-exported addedAt timestamps; Added defaults to latest first with localized preview dates. Extend ties to Primary, Secondary, latest Added and ID.
+- Add atomic multi-card deletion with long press or overflow entry and a zero-inclusive counter.
+- Freeze detail navigation IDs for horizontal swipes and choose a surviving neighbor after deletion. Add isolated long-press quick field editing while keeping the full pencil editor.
+- Advance schema to 13 and portable profile to 16. Generate the actual Room schema from the Android build; reset debug only. Update the synthetic fixture and tests. Android validation pending. Remaining R14 groups are not implemented here.
+
 ## Field-system redesign 13 — Adaptive card previews
 
 - Redesign 12 (field-type conversions) was cancelled before implementation; retain the existing type lock and manual field replacement workflow.
@@ -7,8 +63,8 @@
 - R2: supersede the representative-only preview from R1. Show all saved entries on separate lines for Primary, Secondary and additional sorting fields, preserving order, repetitions, number representation, date precision, Tags spelling and Duration units. Every Period includes both endpoints and its calculated duration/range in parentheses, including unavailable durations. The browser shares one clock between sorting and previews. Restore the original Redesign 11 sorting implementation; sorting does not change preview contents. Never duplicate a Primary or Secondary value.
 - R3: keep longer/multiline Secondary values below the main text, but let the badge wrap its content, aligned to the right with centered text and bounded by the available card width. Preserve the inline layout for short single-line values.
 - R4: left-align text inside every Secondary badge, retaining the R3 content width, right alignment and inline placement rules.
-- Preserve sorting/search, Added, Random, muted interaction, card details, all stored values and the existing synthetic profile. Schema 12 and profile 15 are unchanged. Add complete-value and preview-layout regressions; remove the R1-only representative-projection tests for the superseded API. Android validation pending.
-- Redesign 14 is reserved for separately agreed refinements and possible new features.
+- Preserve sorting/search, Added, Random, muted interaction, card details, all stored values and the existing synthetic profile. Schema 12 and profile 15 are unchanged. Add complete-value and preview-layout regressions; remove the R1-only representative-projection tests for the superseded API. Approved and merged (PR #13, `cfda0ef`).
+- Redesign 14 addresses separately agreed refinements and features.
 
 ## Field-system redesign 11 — Advanced sorting, filtering and searching
 
@@ -188,7 +244,7 @@
 - Enable live case/accent-insensitive Primary-field search with clear and count; Random selects uniformly from matches.
 - Sort by any active sortable field, persist direction, compare typed values and put missing values last. Use the Primary field as the ascending tie-breaker, including first-year ties. Show distinct selected sort values in previews.
 - Keep query and lazy-list state in the collection navigation destination; reset scroll on explicit search/sort changes.
-- Lock entire rating scales while used; open read-only scale dialogs. Capitalize localized month names; clarify field removal counts. Try original pre-bronze colors for Card View only. Exact Figma fill verification blocked by tool rate limit.
+- Lock entire rating scales while used; open read-only scale dialogs. Capitalize localized month names; clarify field removal counts. Try original pre-bronze colors for Card View only. Exact fill verification against the [Figma design](design/RatingList.fig) was blocked by the tool rate limit.
 - 26 standalone Kotlin tests, 210 assertions passed. New UI and Room tests included; Android build and device checks pending. No new dependencies or database migrations.
 
 ## Unreleased — Card view and field refinements 16
@@ -282,7 +338,7 @@
 - Validate active duplicates in red; archived collection names use blue and require confirmation to restore the original template instead of replacing it. Confirm saves the complete template and preview choice in one Room transaction. Back/Cancel warns only about changed drafts.
 - Enable collection archive, archive-list restoration, name-based restoration and two-step permanent deletion. Existing template editing/rename, card editing, search, sort and random remain disabled.
 - Add English/French resources and tests for draft validation, state restoration, preview references and collection restoration. 24 standalone Kotlin checks passed; Android build and updated instrumentation tests pending.
-- Preserve schema v1 and the approved colour palette. Reordering currently uses up/down buttons, rating labels use a one-per-line editor, and the final Figma visual comparison remains pending.
+- Preserve schema v1 and the approved colour palette. Reordering currently uses up/down buttons, rating labels use a one-per-line editor, and the final visual comparison against the [Figma design](design/RatingList.fig) remains pending.
 
 ## Database 03 (2026-12-18)
 
@@ -315,3 +371,141 @@
 
 - Generated Kotlin/Compose project, initial build and run on physical device confirmed by user.
 - Initial GitHub repository configured.
+
+## Redesign 14 R6 — Image(s)
+
+Added the ninth field type, multi-select photo picker, ordered image editing, first-image previews with additional count, detailed image panel, gallery swipe/pinch/pan, image presence sorting/search, shared content-addressed original storage, archive-safe reference collection and validated portable ZIP backups. Bumped profile format to 17 without changing Room schema 13. Added image fixture and regression tests; actual Android validation pending. R5 was approved.
+
+## Redesign 14 R7 — Full-width viewing and entry reorder anchoring
+
+Remove extra horizontal margins from detailed card panels and the gallery main image; retain safe system insets, panel interior padding, vertical spacing and aspect-fit rendering. Match the template editor when moving any of the six multi-entry types in full or quick editing: preserve the moved row's viewport position as far as scrolling permits. Use measured adjacent-row height and spacing, including unequal heights; for Image(s), spend the scroll distance in the bounded inner list first and pass any remaining movement to the outer editor. No schema, profile, image storage or fixture changes. Added layout, row-order and scroll-planning regressions.
+
+## Redesign 14 R8 — Reorder regression test setup
+
+Correct the instrumentation fixture to establish sufficient upward scroll capacity before asserting exact anchoring. Keep the 2 dp tolerance and saved-order assertions; add an explicit top-edge clamp regression. R7 production code, schema and profile are unchanged. Device retest required.
+
+## Redesign 14 R9 — Blocked swipe cues and animated images
+
+Add a short, accent-colored edge fade when a card or gallery swipe cannot navigate further. Preserve frozen card order, zoom/pan and existing transitions. Loop animated GIF and supported WebP main detail/gallery images using native drawable playback on API 28+ with a guarded older GIF fallback; keep previews, editor rows and thumbnails still. Stop hidden playback, retain originals, remove detailed-image tap ripple without removing single/double-tap actions. Added targeted regression tests and small animated fixtures. Room schema 13, profile format 17 and user image backup formats unchanged; actual Android validation pending.
+
+## Redesign 14 R10 — Image tap regression synchronization
+
+The R9 targeted device run passed five of six tests. The remaining test asserted a single-tap callback before the combined single/double-tap gesture had necessarily resolved. Await the actual touch callbacks with a bounded timeout and verify the exact action sequence, retaining static-thumbnail and real touch assertions. Test-only change; device retest required to confirm the suspected timing issue.
+
+## Redesign 14 R11 — Swipe fade color
+
+Use the current theme background rather than the yellow primary accent for blocked card and gallery swipe fades, matching the color revealed by vertical scroll fades. Timing, opacity, geometry and gesture behavior remain unchanged. No storage or profile changes.
+
+## Redesign 14 R12 — Swipe fade field color
+
+Use the themed detailed field panel color (`detailPanel`) for blocked card and gallery swipes instead of the R11 screen background, which had insufficient contrast in Light mode. Keep timing, opacity, geometry and gestures unchanged. No storage or profile changes.
+
+## Redesign 14 R13 — Theme-specific swipe fade
+
+Restore the R11 background color and 36 dp maximum depth in Dark mode. In Light mode, keep the field-panel color and increase the maximum depth from 36 dp to 112 dp. Both modes retain the one-third-width cap, 300 ms timing, opacity and existing gestures. No storage or profile changes.
+
+## Redesign 14 R14 — Still GIF indicator
+
+Label GIFs whenever displayed as a still bitmap. Apply a compact, noninteractive white GIF label on a translucent dark background at the upper-left of the shared image area, leaving the bottom-right additional-image count unchanged. Detect the format from the stored original signature, not its filename. Do not label other formats or successfully decoded animated drawables. Preserve animation, gestures, originals and backup formats. Extend the image UI regressions and add a single-frame GIF fixture.
+
+## Redesign 14 R15 — Date(s) reminders (pending validation)
+
+- Stable Date(s) occurrence UUIDs and optional portable reminder configuration, preserving original date values and duplicate identity. Room schema 14, profile format 18; historical schema 13 retained.
+- Home bell and shared Upcoming/Inactive segmented selector; Period Start/End shares the contiguous split control.
+- One-time/recurring reminders with configurable missing finer components and elapsed offsets, explicit device activation after import, archive suspension and deletion cleanup.
+- Group simultaneous notifications across collections and open a frozen cross-collection card session without altering ordinary browsing.
+- Add reminder domain, Room and UI regression tests and extend synthetic profile fixtures. Android build, KSP export and delivery checks remain required.
+
+## Redesign 14 R16 — Active reminder bells and detail context
+
+- Use a filled bell for reminders with a valid scheduled activation on this device; outline configured inactive reminders and omit the entry indicator when unconfigured. Date dialog action stays available with an outline before configuration. No premature active indicator for unsaved drafts. Home navigation and notification icon stay unchanged.
+- Opening from Reminders highlights the concerned Date(s) fields using the existing detail border, initially positioning the list at the first visible target in template order. The tapped time group selects the opened card's fields; other cards in the frozen reminder session use their relevant visible-tab fields. Notification sessions use their batch fields. Keep normal collection sort highlighting, same-card scroll retention and cross-collection swipe behavior. Archived fields remain hidden in Card View.
+- UI-only refinement: no Room, profile, alarm delivery or permission changes. User reported R15 notifications work; R16 Android verification still required.
+
+## Redesign 14 R17 — Home refinements
+
+- Stage collection reordering from a long press on Home, with Return/check actions and scroll anchoring. Persist the selected active order atomically using the existing order slots; creation and restoration append, and portable backups preserve the order.
+- Fill the Home bell only when a reminder is actually scheduled. Open Home Reminders from the left and Archives from below, reversing on Back. No schema or profile version change. Android validation pending.
+
+## Redesign 14 R18 — Home reorder scroll anchoring
+
+- R17 device validation: 9 of 10 tests passed; the first-visible collection reorder test failed its unchanged 2 dp scroll-position assertion. Request the moved row's new index only after the reordered item provider has been committed, preserving the measured row offset and normal boundary clamping. Extend coverage for first-visible and middle rows and the top boundary. No persistence, notification, schema or profile changes. Device retest pending.
+
+### Redesign 14 R19 — Direct Date(s) reminder configuration
+
+- Replace the nested Date entry reminder editor with one right-aligned square bell per saved Date(s) occurrence in Card View. Distinguish active (filled), inactive (crossed outline) and unconfigured (original outline). Remove reminder controls from full/quick card editors. Preserve date text double-tap quick editing.
+- Confirm/remove writes only the selected occurrence in a guarded Room transaction; Cancel changes nothing. Date editor saves retain stable IDs, preserve the latest reminder configuration and recalculate it if the date changes, without automatically activating imported reminders.
+- Preserve the existing runtime, Home bell, grouped notification navigation, highlighting, R18 collection reorder and portable format. Schema 14 / profile 18 unchanged. Add targeted indicator, repository and UI regressions.
+
+### Redesign 14 R20 - Reminder icon mapping
+
+- Keep the filled bell for active reminders. Use the plain outline for configured inactive reminders and the crossed outline for dates without a configured reminder. Keep the date-row layout, Home bell, scheduling, labels and storage unchanged. Update the indicator regression and current documentation.
+
+### Redesign 14 R22 - Home reorder return icon
+
+- Replace the text Return action with the existing back-arrow vector in the standard 48 dp top-left icon button. Preserve the localized accessibility description, disabled state, discard confirmation and all reorder behavior. Update Home UI tests to interact with the icon rather than text. Backup status, schema 15 and profile format 19 are unchanged.
+
+### Redesign 14 R23 — optional Google Drive backups
+
+- Add account authorization, device-local link settings, persistent automatic backup work and manual Back up now.
+- Immutable format-19 cloud history, SHA-256 original image reuse, conservative five-version retention and protected branch tips.
+- Extend Import / Export with Google Drive controls and explicit validated restore; preserve manual backup safety and imported reminder activation.
+- Schema 15 / profile 19 unchanged. Live OAuth/Drive device validation pending.
+
+
+### Redesign 14 R24 — first-launch language selection
+
+- Bilingual first-launch screen with direct English/French choices; reuse the persisted language key to distinguish explicit selection from fallback English.
+- Preserve existing and restored selections, theme/clock, normal Home language toggle, portable preferences and content revision semantics.
+- Handle preference read/write errors without assuming a successful choice; add isolated preference and Compose startup regression tests.
+- Room schema 15 and profile format 19 unchanged. Device validation pending.
+
+### Redesign 14 R25 - Contact
+
+- Add Contact to the existing Home overflow with a localized dialog and underlined public email action.
+- Use recipient-only ACTION_SENDTO mailto intent, handle unavailable clients, never send or attach data automatically. The single non-translatable support address resource remains empty until the actual dedicated address is confirmed.
+- Preserve schema 15/profile 19, reminders, backups and existing Home controls. Device validation and final support address configuration pending.
+
+### Redesign 14 R26 — Contact address
+
+- Configure the dedicated public support address `ratinglist.app@gmail.com` and verify its presence in both Home Contact languages in the instrumentation regression. No other runtime code or storage changes. Device validation pending.
+
+
+### Redesign 14 R27 — interactive tutorials
+
+- Offer the introduction on Home after language selection; follow existing collection/template/card navigation, with no unsolicited data creation.
+- Add 17 localized contextual and replayable lessons (collection order, template, sorting/search, Advanced search, card editing/detail, Date(s), Period(s), Duration(s), images/gallery, reminder setup/list, archives, backups and Contact, plus introduction).
+- Add Home Tutorials menu, individual Skip/Done and persistent global automatic-tutorial switch. Explicit replay remains independent. Save in-progress UI session across recreation. Store completion/opt-out only in local DataStore; preserve existing portable preferences and data revision semantics.
+- Existing confirmation, gesture, backup and reminder behavior stays authoritative. No new dependencies, Room schema or profile version. Standalone policy/controller checks use compatibility shims; Android validation pending.
+
+### Redesign 14 R28 — first-launch theme and restrictive introduction
+
+- Save an explicit light/dark theme during startup after language selection; keep independent local setup state and preserve existing portable settings.
+- Replace Start/Next-based coaching with the user's action-driven introduction, default template, real Confirm saves, pencil, quiet edit and completion after returning to Card View. Disable unrelated controls and automatic focus during guided editing; preserve validity and safeguards. Keep explicit Skip/Disable and independent replay.
+- Suspend the unapproved R27 generic advanced/contextual coaching while individual restrictive sequences are designed. Restore underlying contextual screens to their exact R26 bytes; retain topic IDs and draft text.
+- Add isolated startup/theme persistence, action-order and full navigation UI regressions. No Room/profile schema changes; Android validation pending.
+
+### Redesign 14 R29 — introduction selector regression correction
+
+- R28 device report: 11 of 13 targeted tests passed. Both full introduction flows stopped at the same Primary selector disabled-state assertion. The selector tag identifies the outer layout Box, while its nested RatingListButton already receives the restrictive enabled flag. Assert the real clickable descendant for both Primary and Secondary selectors, matching the established template-test pattern; retain the disabled-state requirements and all remaining flow assertions. No production, resource, storage or dependency changes. Device retest pending.
+
+### Redesign 14 R30 — introduction card-save retest synchronization
+
+- R29 device report: both flows progressed beyond the role-selector assertions and timed out waiting for Card View after confirming the first card. The exact cause is not yet established. Reuse the existing card-editor test pattern of waiting for stable real IME insets and visible button bounds, then clicking once. No production behavior changed.
+- Check the entered text and persisted first card independently of completion; report isolated database counts and all Compose roots on a stage timeout, distinguishing a missed action, save failure, unexpected dialog or navigation problem. Keep all original flow/restriction/persistence assertions. Android retest required.
+
+### Redesign 14 R31 — separate editor commits from navigation
+
+- R30 real-device diagnostics show both introduction tests committed exactly one collection but remained on the template screen with a generic save error. The old editor catch covered both the write and the post-save navigation callback, so it could misreport a successful commit as a failed save and permit a duplicate retry. The original exception was swallowed; its exact class/cause cannot be recovered from the supplied report.
+- Collection/template and card editors now retain successful commit results in saveable state, immediately lock repeat mutations, and complete navigation separately after composition, on Android's main dispatcher. A failed navigation displays a distinct localized saved-successfully dialog; retry opens the destination using the same result, without repeating the write. A nullable card result still represents successful deletion. Actual database failures keep the existing retryable error. UI-thread dispatch is defensive and a candidate correction for the intermittent post-save navigation failure; real-device validation is still required.
+- Log caught save and navigation exceptions separately under `RatingListEditor`, and include the process's filtered log in the full-flow tutorial failure diagnostics. Add explicit post-commit failure/retry tests in both editors, with single-write and main-thread callback assertions. No tutorial restrictions, database schema, profile format, reminders or cloud logic changed. Android test execution pending.
+
+### Redesign 14 R32 — remove tutorials
+
+At the user’s request, cancel and remove all introduction/contextual tutorial functionality, menu/replay, resources, state, tests, and action/focus restrictions. Restore normal R26 navigation and interactions, keep R28 first-launch language and color-theme selection, and retain the independent R31 post-commit navigation safeguard and its regressions. Replace the tutorial navigation tests with ordinary creation/editing navigation coverage. No schema/profile change or backup limit change.
+
+### Redesign 14 R33 — welcome and advanced interactions
+
+- Add a short localized informational welcome after the persisted language and theme choices. Explain customizable collections, images/animated GIFs and date reminders; optional Advanced options explains four existing gestures. Done is the only exit; the dedicated page contains no unrelated app actions and ignores Back.
+- Persist only the one-time device-local welcome acknowledgment. Await a successful write/read, handle read/write failures and preserve normal navigation after an acknowledged session. Existing installations without this key see the welcome once; portable preference restore never changes the acknowledgment.
+- Home's Introduction item, after Contact, replays both pages without changing local acknowledgment or profile content. Normal Home state, editors, autofocus, navigation and gestures are otherwise unchanged. Add preference and UI regressions; no schema, profile, dependency or backup-limit changes. Android validation pending.
