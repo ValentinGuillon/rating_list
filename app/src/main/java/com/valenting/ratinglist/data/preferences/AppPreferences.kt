@@ -27,10 +27,13 @@ data class LocalAppSettings(
     val themeSelected: Boolean? = languageSelected?.let { preferences.darkTheme != null },
     // Device-local acknowledgment. Null means settings could not be read.
     val welcomeAcknowledged: Boolean? = languageSelected?.let { false },
+    // Opening the highlighted Home menu is a separate, device-local choice.
+    val homeMenuAcknowledged: Boolean? = languageSelected?.let { false },
 ) {
     companion object {
         fun fromStored(languageTag: String?, darkTheme: Boolean?, use24HourClock: Boolean?,
-            themeChosen: Boolean? = null, welcomeAcknowledged: Boolean? = null): LocalAppSettings =
+            themeChosen: Boolean? = null, welcomeAcknowledged: Boolean? = null,
+            homeMenuAcknowledged: Boolean? = null): LocalAppSettings =
             LocalAppSettings(
                 preferences = AppPreferences(
                     language = AppLanguage.fromTag(languageTag),
@@ -40,6 +43,7 @@ data class LocalAppSettings(
                 languageSelected = AppLanguage.entries.any { it.tag == languageTag },
                 themeSelected = darkTheme != null || themeChosen == true,
                 welcomeAcknowledged = welcomeAcknowledged == true,
+                homeMenuAcknowledged = homeMenuAcknowledged == true,
             )
 
         fun readFailure(): LocalAppSettings = LocalAppSettings(AppPreferences(readFailed = true), null)

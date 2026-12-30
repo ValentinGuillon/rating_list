@@ -348,6 +348,7 @@
     <string name="period_search_present_only">End is Present</string>
     <string name="action_delete_cards">Delete cards</string>
     <string name="delete_cards_message">Permanently delete these %1$d selected cards?</string>
+    <string name="card_link_open_failed">Unable to open this link.</string>
     <string name="action_quick_edit_field">Quick edit field</string>
     <string name="current_sort_field">Current sort field</string>
     <string name="sort_future">Future</string>
@@ -445,6 +446,9 @@
     <string name="cloud_title">Google Drive</string>
     <string name="cloud_description">Optional private Google Drive backups. Rating List does not access your other Drive files.</string>
     <string name="cloud_connect">Connect Google account</string>
+    <string name="cloud_storage_title">Google Drive storage</string>
+    <string name="cloud_storage_warning">Rating List uses your Google Drive storage to save and synchronize your collections, cards and images.\n\nThis data counts toward your Google account\'s storage limit, which is shared with your other content.\n\nYour data is stored in a dedicated application folder. Rating List does not access or modify your other files, and its own files cannot be accessed directly through Google Drive.</string>
+    <string name="cloud_storage_connect">Connect</string>
     <string name="cloud_connecting">Connecting to Drive… This may take a few minutes.</string>
     <string name="cloud_reconnect">Reconnect Google account</string>
     <string name="cloud_disconnect">Disconnect</string>
@@ -575,4 +579,10 @@
     <string name="sync_legacy_restore_warning">This replaces all current local collections, including archives, with the selected older backup and starts sharing that restored content. Existing backups will not be deleted.</string>
     <string name="sync_disconnect_pending">Disconnection is incomplete. Automatic synchronization is stopped. Connect to the internet and retry Disconnect. New edits remain local until disconnection is completed.</string>
     <string name="sync_device_inactive">This device registration expired or was disconnected. Automatic synchronization cannot resume. Disconnect this local copy online, then connect again to retrieve the current shared profile. Any unsynchronized local changes will stay on this device.</string>
+    <string name="sync_attention_needed">Synchronization needs attention</string>
+    <string name="image_gallery_zoom">Zoom: %1$d%%</string>
+    <string name="action_download_image">Download</string>
+    <string name="image_downloaded">Image downloaded.</string>
+    <string name="image_download_failed">Unable to download this image.</string>
+    <string name="image_download_permission_denied">Storage permission is required to download images on this device.</string>
 </resources>

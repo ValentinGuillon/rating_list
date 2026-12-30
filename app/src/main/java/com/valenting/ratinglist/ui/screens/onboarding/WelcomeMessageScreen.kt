@@ -43,6 +43,7 @@ import kotlinx.coroutines.launch
 fun WelcomeMessageHost(
     acknowledged: Boolean?,
     onAcknowledge: suspend () -> Unit,
+    driveContent: @Composable (onFinish: () -> Unit, saving: Boolean) -> Unit,
     content: @Composable () -> Unit,
 ) {
     var previouslyComplete by rememberSaveable { mutableStateOf(false) }
@@ -57,20 +58,24 @@ fun WelcomeMessageHost(
             Text(stringResource(R.string.settings_read_error), textAlign = TextAlign.Center)
         }
     } else {
-        WelcomeMessageScreen(onFinish = onAcknowledge)
+        WelcomeMessageScreen(onFinish = onAcknowledge, driveContent = driveContent)
     }
 }
 
-/** A short, blocking information screen, not an interactive tutorial.
+private enum class WelcomePage { INTRODUCTION, ADVANCED, CONTACT, DRIVE }
+
+/** A short, blocking information sequence, not an interactive tutorial.
  * Used both at startup and on explicit replay. No underlying app actions are composed.
  */
 @Composable
-fun WelcomeMessageScreen(onFinish: suspend () -> Unit) {
-    var advanced by rememberSaveable { mutableStateOf(false) }
+fun WelcomeMessageScreen(onFinish: suspend () -> Unit,
+    driveContent: (@Composable (onFinish: () -> Unit, saving: Boolean) -> Unit)? = null,
+) {
+    var page by rememberSaveable { mutableStateOf(WelcomePage.INTRODUCTION) }
     var saving by remember { mutableStateOf(false) }
     var writeFailed by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
-    BackHandler { /* The only exit is Done; Android Home remains available. */ }
+    BackHandler { /* Require an explicit final decision; Android Home remains available. */ }
 
     fun finish() {
         if (saving) return
@@ -90,26 +95,38 @@ fun WelcomeMessageScreen(onFinish: suspend () -> Unit) {
 
     val colors = RatingListTokens.colors
     Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).padding(24.dp)
-        .testTag(if (advanced) "welcomeAdvanced" else "welcomeIntroduction"),
+        .testTag(when (page) {
+            WelcomePage.INTRODUCTION -> "welcomeIntroduction"
+            WelcomePage.ADVANCED -> "welcomeAdvanced"
+            WelcomePage.CONTACT -> "welcomeContact"
+            WelcomePage.DRIVE -> "welcomeDrive"
+        }),
         contentAlignment = Alignment.Center) {
-        key(advanced) {
+        key(page) {
             Column(
                 Modifier.widthIn(max = 520.dp).fillMaxWidth().verticalScroll(rememberScrollState()),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(20.dp),
             ) {
                 Text(
-                    stringResource(if (advanced) R.string.welcome_advanced_title else R.string.welcome_title),
+                    stringResource(when (page) {
+                        WelcomePage.INTRODUCTION -> R.string.welcome_title
+                        WelcomePage.ADVANCED -> R.string.welcome_advanced_title
+                        WelcomePage.CONTACT -> R.string.contact_title
+                        WelcomePage.DRIVE -> R.string.cloud_title
+                    }),
                     style = MaterialTheme.typography.headlineSmall,
                     textAlign = TextAlign.Center,
                 )
                 Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                    val paragraphs = if (advanced) listOf(
-                        R.string.welcome_gesture_reorder,
-                        R.string.welcome_gesture_delete,
-                        R.string.welcome_gesture_swipe,
-                        R.string.welcome_gesture_quick_edit,
-                    ) else listOf(R.string.welcome_purpose, R.string.welcome_features)
+                    val paragraphs = when (page) {
+                        WelcomePage.INTRODUCTION -> listOf(R.string.welcome_purpose, R.string.welcome_categories,
+                            R.string.welcome_category_list, R.string.welcome_sort_search, R.string.welcome_features)
+                        WelcomePage.ADVANCED -> listOf(R.string.welcome_gesture_reorder, R.string.welcome_gesture_delete,
+                            R.string.welcome_gesture_swipe, R.string.welcome_gesture_quick_edit)
+                        WelcomePage.CONTACT -> listOf(R.string.contact_message, R.string.contact_email)
+                        WelcomePage.DRIVE -> listOf(R.string.welcome_drive_save, R.string.welcome_drive_sync)
+                    }
                     for (paragraph in paragraphs) {
                         Text(stringResource(paragraph), style = MaterialTheme.typography.bodyLarge)
                     }
@@ -118,22 +135,50 @@ fun WelcomeMessageScreen(onFinish: suspend () -> Unit) {
                     Text(stringResource(R.string.settings_write_error), color = colors.duplicate,
                         textAlign = TextAlign.Center)
                 }
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    verticalAlignment = Alignment.CenterVertically) {
-                    if (!advanced) RatingListButton(
-                        label = stringResource(R.string.welcome_advanced_action),
-                        onClick = { advanced = true }, enabled = !saving,
-                        modifier = Modifier.weight(1f).testTag("welcomeOpenAdvanced"),
-                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 10.dp),
-                    )
-                    RatingListButton(
-                        label = stringResource(R.string.welcome_done),
-                        onClick = ::finish, enabled = !saving, primary = true,
-                        modifier = Modifier.weight(1f).testTag("welcomeDone"),
-                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 10.dp),
-                    )
+                if (page == WelcomePage.DRIVE && driveContent != null) {
+                    // The production slot owns authorization and recovery. No Home content
+                    // is composed until the explicit decision is persisted.
+                    driveContent(::finish, saving)
+                } else {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalAlignment = Alignment.CenterVertically) {
+                        if (page == WelcomePage.INTRODUCTION) RatingListButton(
+                            label = stringResource(R.string.welcome_advanced_action),
+                            onClick = { page = WelcomePage.ADVANCED }, enabled = !saving,
+                            modifier = Modifier.weight(1f).testTag("welcomeOpenAdvanced"),
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 10.dp),
+                        )
+                        RatingListButton(
+                            label = stringResource(if (page == WelcomePage.DRIVE) R.string.welcome_done else R.string.welcome_next),
+                            onClick = {
+                                when (page) {
+                                    WelcomePage.INTRODUCTION, WelcomePage.ADVANCED -> page = WelcomePage.CONTACT
+                                    WelcomePage.CONTACT -> page = WelcomePage.DRIVE
+                                    WelcomePage.DRIVE -> finish()
+                                }
+                            }, enabled = !saving, primary = true,
+                            modifier = Modifier.weight(1f).testTag(if (page == WelcomePage.DRIVE) "welcomeDone" else "welcomeNext"),
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 10.dp),
+                        )
+                    }
                 }
             }
         }
+    }
+}
+
+/** First-launch choice, shared with the existing Drive controls. */
+@Composable
+internal fun WelcomeDriveDecision(onLater: () -> Unit, onConnect: () -> Unit,
+    enabled: Boolean, connectEnabled: Boolean = enabled) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.CenterVertically) {
+        RatingListButton(stringResource(R.string.welcome_maybe_later), onLater,
+            Modifier.weight(1f).testTag("welcomeMaybeLater"), enabled = enabled,
+            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 10.dp))
+        RatingListButton(stringResource(R.string.welcome_connect_drive), onConnect,
+            Modifier.weight(1.4f).testTag("welcomeConnectDrive"), primary = true,
+            enabled = enabled && connectEnabled,
+            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 10.dp))
     }
 }

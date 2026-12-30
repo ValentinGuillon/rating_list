@@ -59,6 +59,20 @@ internal fun syncConflictNeedsAttention(report: SyncManualReport?, link: CloudLi
     binding: SyncEnrollmentRow?, namespace: String): Boolean =
     report?.result == SyncManualResult.CONFLICT && syncAutoTarget(link, binding, namespace) != null
 
+/** Home only flags an actual reported issue on a connected account. Ordinary
+ * polling, local edits, contention retries and editor deferrals are not errors.
+ * A mismatched binding or unfinished online unlink needs attention as well. */
+internal fun syncProblemNeedsAttention(report: SyncManualReport?, phase: CloudPhase, link: CloudLink?,
+    binding: SyncEnrollmentRow?, namespace: String): Boolean {
+    if (!sharedSyncAvailable(namespace) || link == null) return false
+    if (binding != null && (binding.accountId != link.account.permissionId || binding.namespace != namespace)) return true
+    if (link.disconnecting && phase != CloudPhase.BUSY) return true
+    if (phase in setOf(CloudPhase.RETRY, CloudPhase.AUTH_REQUIRED, CloudPhase.SIZE_LIMIT)) return true
+    return report?.result in setOf(SyncManualResult.CONFLICT, SyncManualResult.RECOVERY_REQUIRED,
+        SyncManualResult.JOIN_MISMATCH, SyncManualResult.WRONG_ACCOUNT, SyncManualResult.NOT_ENROLLED,
+        SyncManualResult.DEVICE_INACTIVE)
+}
+
 /** The runtime mutex owns this process-local throttle. No persistent work or
  * user setting is needed for best-effort maintenance. An interrupted attempt
  * can be tried again in a later window, or after restarting the application. */

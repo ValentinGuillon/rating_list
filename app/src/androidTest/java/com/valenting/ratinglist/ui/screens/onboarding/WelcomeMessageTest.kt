@@ -2,6 +2,7 @@ package com.valenting.ratinglist.ui.screens.onboarding
 
 import androidx.activity.ComponentActivity
 import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -19,6 +20,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.valenting.ratinglist.data.preferences.AppLanguage
 import com.valenting.ratinglist.data.preferences.LocalAppSettings
 import com.valenting.ratinglist.ui.localization.RatingListLanguage
+import com.valenting.ratinglist.ui.screens.backup.DriveStorageWarningDialog
 import com.valenting.ratinglist.ui.screens.home.HomeCollection
 import com.valenting.ratinglist.ui.screens.home.HomeScreen
 import com.valenting.ratinglist.ui.theme.RatingListTheme
@@ -45,7 +47,10 @@ class WelcomeMessageTest {
                         WelcomeMessageHost(settings.welcomeAcknowledged, onAcknowledge = {
                             acknowledgments++
                             settings = settings.copy(welcomeAcknowledged = true)
-                        }) { HomeScreen(true, {}, {}) }
+                        }, driveContent = { finish, saving -> TestDriveChoice(finish, saving) }) {
+                            HomeScreen(true, {}, {}, homeMenuRequired = settings.homeMenuAcknowledged == false,
+                                onAcknowledgeHomeMenu = { settings = settings.copy(homeMenuAcknowledged = true) })
+                        }
                     }
                 }
             }
@@ -60,27 +65,49 @@ class WelcomeMessageTest {
         compose.onNodeWithText("Options avancées").performScrollTo().performClick()
         compose.onNodeWithText("Interactions avancées").assertIsDisplayed()
         compose.onNodeWithContentDescription("Menu principal").assertDoesNotExist()
-        compose.onNodeWithText("Terminé").performScrollTo().performClick()
-        compose.onNodeWithContentDescription("Menu principal").assertIsEnabled()
+        next()
+        compose.onNodeWithTag("welcomeContact").assertIsDisplayed()
+        compose.onNodeWithText("ratinglist.app@gmail.com").performScrollTo().assertIsDisplayed()
+        next()
+        compose.onNodeWithTag("welcomeDrive").assertIsDisplayed()
+        compose.onNodeWithText("Connecter Google Drive").performScrollTo().assertIsEnabled()
+        compose.onNodeWithContentDescription("Menu principal").assertDoesNotExist()
+        compose.runOnIdle { compose.activity.onBackPressedDispatcher.onBackPressed() }
+        compose.onNodeWithTag("welcomeDrive").assertIsDisplayed()
+        later()
+        compose.onNodeWithTag("homeMenuHighlighted").assertIsEnabled()
+        compose.onNodeWithContentDescription("Menu principal").assertIsEnabled().performClick()
+        compose.onNodeWithText("Contact").assertIsDisplayed()
+        compose.onNodeWithText("Contact").performClick()
+        compose.onNodeWithText("Fermer").performClick()
+        compose.onNodeWithTag("homeMenuHighlighted").assertDoesNotExist()
         compose.onNodeWithTag("welcomeAdvanced").assertDoesNotExist()
-        compose.runOnIdle { assertEquals(1, acknowledgments) }
+        compose.runOnIdle { assertEquals(1, acknowledgments); assertEquals(true, settings.homeMenuAcknowledged) }
     }
 
-    @Test fun doneSkipsOptionalAdvancedPageButWaitsForPersistedAcknowledgment() {
+    @Test fun mandatoryDriveChoiceWaitsForPersistedAcknowledgment() {
         var acknowledged by mutableStateOf<Boolean?>(false)
         var writes = 0
         compose.setContent {
             RatingListTheme(false) {
                 RatingListLanguage(AppLanguage.ENGLISH) {
-                    WelcomeMessageHost(acknowledged, onAcknowledge = { writes++ }) { Text("Normal content") }
+                    WelcomeMessageHost(acknowledged, onAcknowledge = { writes++ },
+                        driveContent = { finish, saving -> TestDriveChoice(finish, saving) }) { Text("Normal content") }
                 }
             }
         }
         compose.onNodeWithText("Rating List").assertIsDisplayed()
-        compose.onNodeWithText("Advanced options").assertIsDisplayed()
-        compose.onNodeWithTag("welcomeDone").performScrollTo().performClick()
-        compose.onNodeWithTag("welcomeDone").assertIsNotEnabled()
-        compose.onNodeWithTag("welcomeOpenAdvanced").assertIsNotEnabled()
+        compose.onNodeWithText("From the collection selection screen", substring = true).assertDoesNotExist()
+        compose.onNodeWithText("Advanced options").performScrollTo().assertIsDisplayed()
+        next()
+        compose.onNodeWithTag("welcomeContact").assertIsDisplayed()
+        compose.onNodeWithText("Normal content").assertDoesNotExist()
+        next()
+        compose.onNodeWithTag("welcomeDrive").assertIsDisplayed()
+        compose.runOnIdle { assertEquals(0, writes) }
+        later()
+        compose.onNodeWithTag("welcomeMaybeLater").assertIsNotEnabled()
+        compose.onNodeWithTag("welcomeConnectDrive").assertIsNotEnabled()
         compose.onNodeWithText("Normal content").assertDoesNotExist()
         compose.runOnIdle { assertEquals(1, writes); acknowledged = true }
         compose.onNodeWithText("Normal content").assertIsDisplayed()
@@ -94,7 +121,8 @@ class WelcomeMessageTest {
         compose.setContent {
             RatingListTheme(false) {
                 RatingListLanguage(AppLanguage.ENGLISH) {
-                    WelcomeMessageHost(acknowledged, onAcknowledge = { error("Unexpected acknowledgment") }) {
+                    WelcomeMessageHost(acknowledged, onAcknowledge = { error("Unexpected acknowledgment") },
+                        driveContent = { _, _ -> error("Unexpected Drive decision") }) {
                         val entry = remember { ++entries }
                         Text("Content $entry")
                     }
@@ -119,7 +147,7 @@ class WelcomeMessageTest {
                     WelcomeMessageHost(acknowledged, onAcknowledge = {
                         if (++writes == 1) throw IOException("Simulated write failure")
                         acknowledged = true
-                    }) { Text("Normal content") }
+                    }, driveContent = { finish, saving -> TestDriveChoice(finish, saving) }) { Text("Normal content") }
                 }
             }
         }
@@ -127,15 +155,17 @@ class WelcomeMessageTest {
         compose.onNodeWithTag("welcomeIntroduction").assertDoesNotExist()
         compose.onNodeWithText("Normal content").assertDoesNotExist()
         compose.runOnIdle { acknowledged = false }
-        compose.onNodeWithTag("welcomeDone").performScrollTo().performClick()
+        next()
+        next()
+        later()
         compose.onNodeWithText("Could not save your preference. Please try again.").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Normal content").assertDoesNotExist()
-        compose.onNodeWithTag("welcomeDone").performScrollTo().assertIsEnabled().performClick()
+        compose.onNodeWithTag("welcomeMaybeLater").performScrollTo().assertIsEnabled().performClick()
         compose.onNodeWithText("Normal content").assertIsDisplayed()
         compose.runOnIdle { assertEquals(2, writes) }
     }
 
-    @Test fun homeReplaysBothPagesWithoutExposingUnderlyingControls() {
+    @Test fun homeReplaysInformationWithoutForcingAnotherDriveDecision() {
         var opened = 0
         compose.setContent {
             RatingListTheme(false) {
@@ -166,6 +196,12 @@ class WelcomeMessageTest {
                 compose.runOnIdle { compose.activity.onBackPressedDispatcher.onBackPressed() }
                 compose.onNodeWithTag("welcomeAdvanced").assertIsDisplayed()
             }
+            next()
+            compose.onNodeWithTag("welcomeContact").assertIsDisplayed()
+            next()
+            compose.onNodeWithTag("welcomeDrive").assertIsDisplayed()
+            compose.onNodeWithTag("welcomeConnectDrive").assertDoesNotExist()
+            compose.onNodeWithTag("welcomeMaybeLater").assertDoesNotExist()
             compose.onNodeWithTag("welcomeDone").performScrollTo().performClick()
             compose.onNodeWithText("+ Collection").assertIsEnabled()
             compose.onNodeWithContentDescription("Home menu").assertIsEnabled()
@@ -174,4 +210,53 @@ class WelcomeMessageTest {
         compose.onNodeWithText("My collection").performClick()
         compose.runOnIdle { assertEquals(1, opened) }
     }
+
+    @Test fun storageWarningCancelDoesNotAcknowledgeOrRequestAuthorization() {
+        var acknowledged by mutableStateOf<Boolean?>(false)
+        var warning by mutableStateOf(false)
+        var requests = 0
+        var connected by mutableStateOf(false)
+        compose.setContent {
+            RatingListTheme(false) {
+                RatingListLanguage(AppLanguage.ENGLISH) {
+                    WelcomeMessageHost(acknowledged, onAcknowledge = { acknowledged = true },
+                        driveContent = { finish, saving ->
+                            WelcomeDriveDecision(finish, { warning = true }, enabled = !saving)
+                            if (warning) DriveStorageWarningDialog(
+                                onDismiss = { warning = false },
+                                onConfirm = { warning = false; requests++ },
+                            )
+                            // A controllable stand-in for the successful connection callback.
+                            androidx.compose.runtime.LaunchedEffect(connected) { if (connected) finish() }
+                        }) { Text("Normal content") }
+                }
+            }
+        }
+        next()
+        next()
+        compose.onNodeWithTag("welcomeConnectDrive").performScrollTo().performClick()
+        compose.onNodeWithText("Google Drive storage").assertIsDisplayed()
+        compose.onNodeWithText("Would you like to continue?", substring = true).assertDoesNotExist()
+        compose.onNodeWithTag("driveStorageCancel").performClick()
+        compose.runOnIdle { assertEquals(0, requests); assertEquals(false, acknowledged) }
+        compose.onNodeWithTag("welcomeDrive").assertIsDisplayed()
+        compose.onNodeWithTag("welcomeConnectDrive").performScrollTo().performClick()
+        compose.onNodeWithTag("driveStorageConnect").performClick()
+        compose.runOnIdle { assertEquals(1, requests); assertEquals(false, acknowledged) }
+        compose.onNodeWithText("Normal content").assertDoesNotExist()
+        // A cancelled or failed authorization leaves the final choice accessible.
+        compose.onNodeWithTag("welcomeMaybeLater").performScrollTo().assertIsEnabled()
+        compose.onNodeWithTag("welcomeConnectDrive").performScrollTo().assertIsEnabled()
+        compose.runOnIdle { connected = true }
+        compose.onNodeWithText("Normal content").assertIsDisplayed()
+    }
+
+    private fun next() = compose.onNodeWithTag("welcomeNext").performScrollTo().performClick()
+    private fun later() = compose.onNodeWithTag("welcomeMaybeLater").performScrollTo().performClick()
+
+    @Composable
+    private fun TestDriveChoice(finish: () -> Unit, saving: Boolean) {
+        WelcomeDriveDecision(finish, {}, enabled = !saving)
+    }
+
 }

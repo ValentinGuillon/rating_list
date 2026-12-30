@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.padding
 import com.valenting.ratinglist.data.images.AndroidImageStorage
 import com.valenting.ratinglist.data.cloud.CloudRuntime
 import com.valenting.ratinglist.data.cloud.syncConflictNeedsAttention
+import com.valenting.ratinglist.data.cloud.syncProblemNeedsAttention
 import com.valenting.ratinglist.data.local.CollectionRepository
 import com.valenting.ratinglist.data.local.RatingListDatabase
 import com.valenting.ratinglist.data.reminders.ReminderRuntime
@@ -26,6 +27,7 @@ import com.valenting.ratinglist.ui.navigation.RatingListNavigation
 import com.valenting.ratinglist.ui.screens.backup.ProfileBackupHost
 import com.valenting.ratinglist.ui.screens.onboarding.FirstLaunchLanguageHost
 import com.valenting.ratinglist.ui.screens.onboarding.WelcomeMessageHost
+import com.valenting.ratinglist.ui.screens.onboarding.WelcomeDriveDecision
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.catch
 import androidx.compose.material3.Text
@@ -35,6 +37,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -95,11 +98,17 @@ class MainActivity : ComponentActivity() {
             }
             val systemDark = isSystemInDarkTheme()
             val settings by repository.localSettings.collectAsState(initial = null)
+            // Do not re-lock an already unlocked Home during a transient read failure.
+            var homeMenuComplete by rememberSaveable { mutableStateOf(false) }
+            SideEffect { if (settings?.homeMenuAcknowledged == true) homeMenuComplete = true }
+            val homeMenuRequired = !homeMenuComplete && settings?.homeMenuAcknowledged != true
             val collectionState by collections.collectAsState(initial = null)
             val profileState by profileStates.collectAsState(initial = null)
             val sharedBinding by cloud.syncEnrollment.collectAsState(initial = null)
             val cloudLink by cloud.link.collectAsState()
             val syncReport by cloud.syncReport.collectAsState()
+            val cloudPhase by cloud.phase.collectAsState()
+            val syncProblem = syncProblemNeedsAttention(syncReport, cloudPhase, cloudLink, sharedBinding, cloud.namespace)
             val syncConflict = cloud.syncPreviewAvailable &&
                 syncConflictNeedsAttention(syncReport, cloudLink, sharedBinding, cloud.namespace)
             val darkTheme = settings?.preferences?.darkTheme ?: systemDark
@@ -119,6 +128,23 @@ class MainActivity : ComponentActivity() {
                             WelcomeMessageHost(
                                 acknowledged = settings?.welcomeAcknowledged,
                                 onAcknowledge = repository::acknowledgeWelcome,
+                                driveContent = { finish, saving ->
+                                    val loaded = collectionState
+                                    if (loaded?.isSuccess == true && profileState != null) {
+                                        // Use the same connection, legacy recovery and import
+                                        // controls as the normal Home dialog. The introduction
+                                        // stays in place until the explicit decision is saved.
+                                        ProfileBackupHost(collectionRepository, repository,
+                                            loaded.getOrThrow().isNotEmpty(), profileState,
+                                            welcomeFinish = finish, welcomeSaving = saving) { _, _, cloudSection ->
+                                            cloudSection { /* A staged restore stays on this page. */ }
+                                        }
+                                    } else {
+                                        if (loaded?.isFailure == true) Text(stringResource(R.string.database_read_error))
+                                        else CircularProgressIndicator()
+                                        WelcomeDriveDecision(finish, {}, enabled = !saving, connectEnabled = false)
+                                    }
+                                },
                             ) {
                                 val loaded = collectionState
                                 if (loaded == null) {
@@ -134,7 +160,12 @@ class MainActivity : ComponentActivity() {
                                             repository = collectionRepository,
                                             onImport = onImport, onExport = onExport, cloudSection = cloudSection,
                                             collections = rows, backupState = profileState, sharedProfile = sharedBinding != null,
-                                            syncConflict = syncConflict,
+                                            syncConflict = syncConflict, syncProblem = syncProblem,
+                                            homeMenuRequired = homeMenuRequired,
+                                            onAcknowledgeHomeMenu = {
+                                                repository.acknowledgeHomeMenu()
+                                                homeMenuComplete = true
+                                            },
                                             notificationBatchId = notificationBatchId,
                                             onNotificationOpened = { notificationBatchId = null },
                                             darkTheme = darkTheme,
@@ -159,7 +190,7 @@ class MainActivity : ComponentActivity() {
                                             },
                                         )
                                     }
-                                    ReminderAccessHost(reminders)
+                                    if (!homeMenuRequired) ReminderAccessHost(reminders)
                                 }
                                 if (writeFailed) {
                                     AlertDialog(

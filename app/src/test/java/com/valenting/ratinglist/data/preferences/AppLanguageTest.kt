@@ -59,6 +59,17 @@ class AppLanguageTest {
         assertEquals(true, restored.themeSelected)
         assertNull(restored.preferences.darkTheme)
     }
+    @Test fun homeMenuAcknowledgmentIsIndependentOfIntroductionAndPortableSettings() {
+        val fresh = LocalAppSettings.fromStored(null, null, null)
+        assertEquals(false, fresh.homeMenuAcknowledged)
+        val introduced = LocalAppSettings.fromStored("en", false, null, welcomeAcknowledged = true)
+        assertEquals(false, introduced.homeMenuAcknowledged)
+        val opened = LocalAppSettings.fromStored("en", false, null, welcomeAcknowledged = true, homeMenuAcknowledged = true)
+        assertEquals(true, opened.homeMenuAcknowledged)
+        assertEquals(introduced.copy(homeMenuAcknowledged = true), opened)
+        assertEquals(introduced.preferences, opened.preferences)
+        assertNull(LocalAppSettings.readFailure().homeMenuAcknowledged)
+    }
     @Test fun welcomeAcknowledgmentIsLocalAndIndependentOfStartupChoices() {
         val fresh = LocalAppSettings.fromStored(null, null, null)
         assertEquals(false, fresh.welcomeAcknowledged)

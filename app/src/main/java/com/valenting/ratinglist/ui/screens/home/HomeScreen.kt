@@ -3,6 +3,8 @@ package com.valenting.ratinglist.ui.screens.home
 import com.valenting.ratinglist.ui.components.RatingListDialogButton
 import androidx.annotation.DrawableRes
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.LaunchedEffect
@@ -10,10 +12,12 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import com.valenting.ratinglist.domain.moveCollection
 import com.valenting.ratinglist.ui.components.RatingListSquareButton
+import java.io.IOException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import androidx.compose.foundation.rememberScrollState
@@ -96,9 +100,14 @@ fun HomeScreen(
     cloudSection: (@Composable (onClose: () -> Unit) -> Unit)? = null,
     sharedProfile: Boolean = false,
     syncConflict: Boolean = false,
+    syncProblem: Boolean = false,
+    homeMenuRequired: Boolean = false,
+    onAcknowledgeHomeMenu: suspend () -> Unit = {},
 ) {
     val colors = RatingListTokens.colors
     var menuOpen by rememberSaveable { mutableStateOf(false) }
+    var menuSaving by remember { mutableStateOf(false) }
+    var menuSaveError by rememberSaveable { mutableStateOf(false) }
     var backupOpen by rememberSaveable { mutableStateOf(false) }
     var contactOpen by rememberSaveable { mutableStateOf(false) }
     var introductionOpen by rememberSaveable { mutableStateOf(false) }
@@ -116,7 +125,7 @@ fun HomeScreen(
     var busy by remember { mutableStateOf(false) }
     var pendingAnchor by remember { mutableStateOf<HomeReorderAnchor?>(null) }
     val savedOrder = collections.map { it.id }
-    val reordering = originalOrder.isNotEmpty()
+    val reordering = originalOrder.isNotEmpty() && !homeMenuRequired
     val collectionById = collections.associateBy { it.id }
     // Avoid a brief jump back to the old order while Room's Flow publishes the
     // committed result. Never keep an optimistic order over a different snapshot.
@@ -133,7 +142,7 @@ fun HomeScreen(
     }
     val visibleCollections = visibleOrder.mapNotNull(collectionById::get)
 
-    if (introductionOpen) {
+    if (introductionOpen && !homeMenuRequired) {
         WelcomeMessageScreen(onFinish = { introductionOpen = false })
         return
     }
@@ -160,12 +169,23 @@ fun HomeScreen(
         discardDialog = false
         orderError = false
     }
+    // A newly required first-use step cannot restore an older Home dialog or reorder draft.
+    LaunchedEffect(homeMenuRequired) {
+        if (homeMenuRequired) {
+            exitReorder()
+            menuOpen = false
+            backupOpen = false
+            contactOpen = false
+            introductionOpen = false
+            pendingCollection = false
+        }
+    }
     fun requestBack() {
         if (busy) return
         if (draftOrder != originalOrder) discardDialog = true else exitReorder()
     }
     fun startReorder() {
-        if (onReorderCollections == null || reordering || busy || savedOrder.isEmpty() || visibleOrder != savedOrder) return
+        if (homeMenuRequired || onReorderCollections == null || reordering || busy || savedOrder.isEmpty() || visibleOrder != savedOrder) return
         menuOpen = false
         backupOpen = false
         contactOpen = false
@@ -219,33 +239,54 @@ fun HomeScreen(
                 } else {
                     if (onReminders != null) {
                         val status = stringResource(if (hasActiveReminders) R.string.home_reminders_active else R.string.home_reminders_inactive)
-                        IconButton(onClick = onReminders,
+                        IconButton(onClick = onReminders, enabled = !homeMenuRequired,
                             modifier = Modifier.align(Alignment.CenterStart).padding(start = 16.dp).size(48.dp)
                                 .semantics { stateDescription = status }) {
                             MenuIcon(if (hasActiveReminders) R.drawable.ic_reminder_filled else R.drawable.ic_reminder,
                                 stringResource(R.string.reminders_title))
                         }
                     }
-                    // Shared conflicts and legacy backup warnings use the same
-                    // exclusive Home action, with the appropriate accessible label.
+                    // These flags are projected from the connected cloud runtime.
+                    // A dirty local-only library is not a synchronization problem.
                     val warning = when {
                         sharedProfile && syncConflict -> R.string.sync_review_conflicts
-                        !sharedProfile && backupState?.needsBackup == true -> R.string.backup_needed
+                        syncProblem -> R.string.sync_attention_needed
                         else -> null
                     }
                     if (warning != null) {
-                        IconButton(onClick = { backupOpen = true }, modifier = Modifier.align(Alignment.CenterEnd)
+                        IconButton(onClick = { backupOpen = true }, enabled = !homeMenuRequired, modifier = Modifier.align(Alignment.CenterEnd)
                             .padding(end = 64.dp).size(48.dp)) {
                             Icon(painterResource(R.drawable.ic_backup_needed),
                                 contentDescription = stringResource(warning),
-                                modifier = Modifier.size(24.dp), tint = colors.duplicateWarning)
+                                modifier = Modifier.size(24.dp), tint = if (homeMenuRequired) colors.muted.copy(alpha = 0.6f) else colors.duplicateWarning)
                         }
                     }
                     Box(Modifier.align(Alignment.CenterEnd).padding(end = 16.dp)) {
-                        IconButton(onClick = { menuOpen = true }, modifier = Modifier.size(48.dp)) {
-                            MenuIcon(R.drawable.ic_more_vert, stringResource(R.string.home_menu))
+                        IconButton(
+                            onClick = {
+                                if (!homeMenuRequired) menuOpen = true
+                                else if (!menuSaving) {
+                                    menuSaving = true
+                                    scope.launch {
+                                        try {
+                                            onAcknowledgeHomeMenu()
+                                            menuOpen = true
+                                        } catch (e: CancellationException) { throw e }
+                                        catch (_: IOException) { menuSaveError = true }
+                                        finally { menuSaving = false }
+                                    }
+                                }
+                            },
+                            enabled = !menuSaving,
+                            modifier = Modifier.size(48.dp).then(if (homeMenuRequired)
+                                Modifier.background(if (darkTheme) colors.primary else colors.text, CircleShape)
+                                    .testTag("homeMenuHighlighted") else Modifier),
+                        ) {
+                            if (homeMenuRequired) Icon(painterResource(R.drawable.ic_more_vert), stringResource(R.string.home_menu),
+                                modifier = Modifier.size(24.dp), tint = if (darkTheme) colors.onPrimary else colors.background)
+                            else MenuIcon(R.drawable.ic_more_vert, stringResource(R.string.home_menu))
                         }
-                        DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                        DropdownMenu(expanded = menuOpen && !homeMenuRequired, onDismissRequest = { menuOpen = false }) {
                             DropdownMenuItem(
                                 text = { Text(stringResource(if (darkTheme) R.string.light_mode else R.string.dark_mode)) },
                                 leadingIcon = { MenuIcon(if (darkTheme) R.drawable.ic_light_mode else R.drawable.ic_dark_mode) },
@@ -312,12 +353,15 @@ fun HomeScreen(
                     Row(Modifier.fillMaxWidth().testTag("homeCollection-${collection.id}"),
                         horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                         RatingListCard(
-                            modifier = Modifier.weight(1f).heightIn(min = if (reordering) 100.dp else 94.dp),
-                            onClick = if (reordering) null else {
+                            modifier = Modifier.weight(1f).heightIn(min = if (reordering) 100.dp else 94.dp)
+                                .testTag("homeCollectionTile-${collection.id}")
+                                .then(if (homeMenuRequired) Modifier.semantics { disabled() } else Modifier),
+                            muted = homeMenuRequired,
+                            onClick = if (reordering || homeMenuRequired) null else {
                                 onOpenCollection?.let { open -> { open(collection.id) } }
                                     ?: if (onReorderCollections != null) ({}) else null
                             },
-                            onLongClick = if (!reordering && onReorderCollections != null) ::startReorder else null,
+                            onLongClick = if (!homeMenuRequired && !reordering && onReorderCollections != null) ::startReorder else null,
                         ) {
                             Column(
                                 Modifier.align(Alignment.Center).fillMaxWidth(),
@@ -353,30 +397,36 @@ fun HomeScreen(
                     RatingListButton(
                         label = stringResource(R.string.action_archives),
                         onClick = { onArchives?.invoke() },
-                        enabled = onArchives != null,
+                        enabled = !homeMenuRequired && onArchives != null,
                         modifier = Modifier.weight(1f),
                     )
                 }
                 RatingListButton(
                     label = stringResource(R.string.action_add_collection),
                     onClick = { if (onAddCollection != null) onAddCollection() else pendingCollection = true },
+                    enabled = !homeMenuRequired,
                     modifier = Modifier.weight(1f),
                 )
             }
         }
     }
 
-    if (discardDialog) AlertDialog(onDismissRequest = { discardDialog = false },
+    if (menuSaveError) AlertDialog(onDismissRequest = { menuSaveError = false },
+        title = { Text(stringResource(R.string.settings_error_title)) },
+        text = { Text(stringResource(R.string.settings_write_error)) },
+        confirmButton = { RatingListDialogButton(onClick = { menuSaveError = false }) { Text(stringResource(R.string.action_close)) } })
+
+    if (!homeMenuRequired && discardDialog) AlertDialog(onDismissRequest = { discardDialog = false },
         title = { Text(stringResource(R.string.discard_title)) },
         text = { Text(stringResource(R.string.discard_message)) },
         confirmButton = { RatingListDialogButton(onClick = ::exitReorder) { Text(stringResource(R.string.action_discard)) } },
         dismissButton = { RatingListDialogButton(onClick = { discardDialog = false }) { Text(stringResource(R.string.action_keep_editing)) } })
-    if (orderError) AlertDialog(onDismissRequest = { orderError = false },
+    if (!homeMenuRequired && orderError) AlertDialog(onDismissRequest = { orderError = false },
         title = { Text(stringResource(R.string.save_error_title)) },
         text = { Text(stringResource(if (savedOrder != originalOrder) R.string.collection_order_changed else R.string.save_error_message)) },
         confirmButton = { RatingListDialogButton(onClick = { orderError = false }) { Text(stringResource(R.string.action_close)) } })
 
-    if (pendingCollection) {
+    if (!homeMenuRequired && pendingCollection) {
         AlertDialog(
             onDismissRequest = { pendingCollection = false },
             title = { Text(stringResource(R.string.action_add_collection)) },
@@ -384,8 +434,8 @@ fun HomeScreen(
             confirmButton = { RatingListDialogButton(onClick = { pendingCollection = false }) { Text(stringResource(R.string.action_close)) } },
         )
     }
-    if (contactOpen) ContactDialog(onDismiss = { contactOpen = false })
-    if (backupOpen) {
+    if (!homeMenuRequired && contactOpen) ContactDialog(onDismiss = { contactOpen = false })
+    if (!homeMenuRequired && backupOpen) {
         AlertDialog(
             onDismissRequest = { backupOpen = false },
             title = { Text(stringResource(R.string.action_import_export)) },

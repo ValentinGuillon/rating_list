@@ -10,7 +10,6 @@ import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.calculatePan
@@ -36,6 +35,10 @@ import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.onLongClick
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -72,7 +75,8 @@ private data class DecodedStoredImage(val bitmap: Bitmap? = null, val animation:
 @Composable
 internal fun StoredImage(hash: String, modifier: Modifier = Modifier, draftId: String? = null,
     maximum: Int = 512, description: String = stringResource(R.string.entry_image),
-    animated: Boolean = false, playing: Boolean = true) {
+    animated: Boolean = false, playing: Boolean = true, downloadEnabled: Boolean = true,
+    onClick: (() -> Unit)? = null, onDoubleClick: (() -> Unit)? = null) {
     val store = currentImageStore()
     key(store, hash, draftId, maximum, animated) {
         val decoded by produceState<Pair<Boolean, DecodedStoredImage?>>(false to null) {
@@ -97,9 +101,10 @@ internal fun StoredImage(hash: String, modifier: Modifier = Modifier, draftId: S
             }
             value = true to image
         }
-        Box(modifier, contentAlignment = Alignment.Center) {
-            val animation = decoded.second?.animation
-            val bitmap = decoded.second?.bitmap
+        val animation = decoded.second?.animation
+        val bitmap = decoded.second?.bitmap
+        ImageDownloadBox(hash, draftId, modifier, enabled = downloadEnabled && (animation != null || bitmap != null),
+            onClick = onClick, onDoubleClick = onDoubleClick) {
             when {
                 animation != null -> AnimatedStoredImage(animation, description, playing, Modifier.fillMaxSize())
                 bitmap != null -> {
@@ -118,10 +123,12 @@ internal fun StoredImage(hash: String, modifier: Modifier = Modifier, draftId: S
 }
 
 @Composable
-internal fun ImagePreview(hashes: List<String>, modifier: Modifier = Modifier, draftId: String? = null) {
+internal fun ImagePreview(hashes: List<String>, modifier: Modifier = Modifier, draftId: String? = null,
+    onClick: (() -> Unit)? = null) {
     if (hashes.isEmpty()) return
     Box(modifier.width(144.dp).height(112.dp), contentAlignment = Alignment.Center) {
-        StoredImage(hashes.first(), Modifier.fillMaxSize(), draftId, description = stringResource(R.string.image_position, 1, hashes.size))
+        StoredImage(hashes.first(), Modifier.fillMaxSize(), draftId, description = stringResource(R.string.image_position, 1, hashes.size),
+            onClick = onClick)
         if (hashes.size > 1) Surface(Modifier.align(Alignment.BottomEnd).testTag("additionalImages"),
             color = Color.Black.copy(alpha = 0.72f), contentColor = Color.White, shape = MaterialTheme.shapes.small) {
             Text("+${hashes.size - 1}", Modifier.padding(horizontal = 6.dp, vertical = 3.dp), style = MaterialTheme.typography.labelMedium)
@@ -134,16 +141,18 @@ internal fun ImagePreview(hashes: List<String>, modifier: Modifier = Modifier, d
 @Composable
 internal fun ImageDetailPanel(hashes: List<String>, enabled: Boolean, onOpen: (Int) -> Unit, onQuickEdit: (() -> Unit)?,
     playAnimation: Boolean = true) {
-    fun Modifier.open(index: Int): Modifier = combinedClickable(enabled = enabled, interactionSource = null, indication = null,
-        onClick = { onOpen(index) }, onDoubleClick = onQuickEdit, onLongClick = {})
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         StoredImage(hashes.first(), Modifier.weight(1f).height(224.dp)
-            .open(0).testTag("detailImage-0"), maximum = 1024,
-            description = stringResource(R.string.image_position, 1, hashes.size), animated = true, playing = playAnimation)
+            .testTag("detailImage-0"), maximum = 1024,
+            description = stringResource(R.string.image_position, 1, hashes.size), animated = true, playing = playAnimation,
+            downloadEnabled = enabled, onClick = if (enabled) ({ onOpen(0) }) else null,
+            onDoubleClick = onQuickEdit?.takeIf { enabled })
         if (hashes.size > 1) Column(verticalArrangement = Arrangement.spacedBy(5.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            for (index in 1 until minOf(hashes.size, 4)) StoredImage(hashes[index], Modifier.size(52.dp).open(index)
-                .testTag("detailImage-$index"), description = stringResource(R.string.image_position, index + 1, hashes.size))
+            for (index in 1 until minOf(hashes.size, 4)) StoredImage(hashes[index], Modifier.size(52.dp)
+                .testTag("detailImage-$index"), description = stringResource(R.string.image_position, index + 1, hashes.size),
+                downloadEnabled = enabled, onClick = if (enabled) ({ onOpen(index) }) else null,
+                onDoubleClick = onQuickEdit?.takeIf { enabled })
             if (hashes.size > 4) TextButton(onClick = { onOpen(4) }, enabled = enabled, modifier = Modifier.width(56.dp)) {
                 Text("…", style = MaterialTheme.typography.titleLarge)
             }
@@ -210,7 +219,9 @@ internal fun ImageFieldEditor(fieldId: String, fieldName: String, hashes: List<S
                 Row(Modifier.fillMaxWidth().testTag("imageEntry-$fieldId-$index"),
                     horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
                     RatingListCard(Modifier.weight(1f).height(156.dp), onClick = if (enabled) ({ viewing = index }) else null) {
-                        StoredImage(hash, Modifier.fillMaxSize(), draftId, description = stringResource(R.string.image_position, index + 1, hashes.size))
+                        StoredImage(hash, Modifier.fillMaxSize().testTag("editorImage-$fieldId-$index"), draftId,
+                            description = stringResource(R.string.image_position, index + 1, hashes.size),
+                            downloadEnabled = enabled, onClick = if (enabled) ({ viewing = index }) else null)
                     }
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         ImageAction(R.drawable.ic_sort_up, R.string.entry_move_up, "imageUp-$fieldId-$index", enabled && index > 0) {
@@ -261,15 +272,48 @@ internal fun ImageGallery(title: String, hashes: List<String>, initialIndex: Int
             Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
                 .testTag("imageGalleryContent")) {
                 ScreenTopBar(title, onClose)
-                Box(Modifier.weight(1f).fillMaxWidth().padding(vertical = 12.dp).clipToBounds().testTag("imageGalleryMain")
-                    .pointerInput(selected, hashes.size) {
+                val zoomDescription = stringResource(R.string.image_gallery_zoom, (zoom * 100).toInt())
+                val downloadLabel = stringResource(R.string.action_download_image)
+                ImageDownloadBox(hashes[selected], draftId,
+                    Modifier.weight(1f).fillMaxWidth().padding(vertical = 12.dp).clipToBounds().testTag("imageGalleryMain")
+                        .semantics { stateDescription = zoomDescription },
+                    customGestures = { hold ->
+                        val currentHold by rememberUpdatedState(hold)
+                        Modifier.semantics { onLongClick(label = downloadLabel) { currentHold(null); true } }
+                    .pointerInput(hashes[selected], selected, hashes.size) {
                         val swipeDistance = 48.dp.toPx()
+                        val taps = GalleryDoubleTap(viewConfiguration.doubleTapMinTimeMillis,
+                            viewConfiguration.doubleTapTimeoutMillis, viewConfiguration.longPressTimeoutMillis,
+                            swipeDistance)
                         awaitEachGesture {
-                            awaitFirstDown(requireUnconsumed = false)
+                            val down = awaitFirstDown(requireUnconsumed = false)
                             var displacement = Offset.Zero
                             var transformed = false
+                            var tapEligible = true
+                            var upTime = down.uptimeMillis
+                            var held = false
                             do {
-                                val event = awaitPointerEvent()
+                                val event = if (tapEligible) {
+                                    val remaining = viewConfiguration.longPressTimeoutMillis - (upTime - down.uptimeMillis)
+                                    if (remaining > 0) withTimeoutOrNull(remaining) { awaitPointerEvent() } else null
+                                } else awaitPointerEvent()
+                                if (event == null) {
+                                    taps.cancel()
+                                    held = true
+                                    currentHold(down.position)
+                                    // A held gesture must never turn into a tap, pan or swipe.
+                                    do {
+                                        val release = awaitPointerEvent()
+                                        release.changes.forEach { it.consume() }
+                                    } while (release.changes.any { it.pressed })
+                                    break
+                                }
+                                val primary = event.changes.firstOrNull { it.id == down.id }
+                                if (event.changes.size != 1 || primary == null || primary.isConsumed ||
+                                    (primary.position - down.position).getDistance() > viewConfiguration.touchSlop) {
+                                    tapEligible = false
+                                }
+                                if (primary != null) upTime = primary.uptimeMillis
                                 if (event.changes.count { it.pressed } > 1 || zoom > 1f || transformed) {
                                     transformed = true
                                     val nextZoom = (zoom * event.calculateZoom()).coerceIn(1f, 6f)
@@ -285,6 +329,29 @@ internal fun ImageGallery(title: String, hashes: List<String>, initialIndex: Int
                                     if (abs(displacement.x) > viewConfiguration.touchSlop) change.consume()
                                 }
                             } while (event.changes.any { it.pressed })
+                            if (held) return@awaitEachGesture
+                            if (tapEligible && upTime - down.uptimeMillis >= viewConfiguration.longPressTimeoutMillis) {
+                                taps.cancel()
+                                currentHold(down.position)
+                                return@awaitEachGesture
+                            }
+                            if (tapEligible && taps.tap(down.uptimeMillis, upTime, down.position.x, down.position.y)) {
+                                if (zoom > 1f) {
+                                    zoom = 1f
+                                    pan = Offset.Zero
+                                } else {
+                                    zoom = 2f
+                                    // Keep the tapped point stable while magnifying, within
+                                    // the same translation bounds as the pinch gesture.
+                                    val maxX = size.width / 2f
+                                    val maxY = size.height / 2f
+                                    pan = Offset((maxX - down.position.x).coerceIn(-maxX, maxX),
+                                        (maxY - down.position.y).coerceIn(-maxY, maxY))
+                                }
+                                boundary.clear()
+                            } else if (!tapEligible) {
+                                taps.cancel()
+                            }
                             if (!transformed && abs(displacement.x) >= swipeDistance && abs(displacement.x) >= abs(displacement.y) * 0.75f) {
                                 val forward = displacement.x < 0
                                 val next = selected + if (forward) 1 else -1
@@ -292,20 +359,29 @@ internal fun ImageGallery(title: String, hashes: List<String>, initialIndex: Int
                                 else boundary.show(forward)
                             }
                         }
-                    }, contentAlignment = Alignment.Center) {
+                    } }) {
                     StoredImage(hashes[selected], Modifier.fillMaxSize().graphicsLayer {
                         scaleX = zoom; scaleY = zoom; translationX = pan.x; translationY = pan.y
                     }, draftId, maximum = 3072, description = stringResource(R.string.image_position, selected + 1, hashes.size),
-                        animated = true)
+                        animated = true, downloadEnabled = false)
                     SwipeBoundaryFade(boundary)
                 }
                 Text(stringResource(R.string.image_position, selected + 1, hashes.size), Modifier.align(Alignment.CenterHorizontally),
                     style = MaterialTheme.typography.bodySmall)
                 if (hashes.size > 1) LazyRow(Modifier.fillMaxWidth().padding(10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     itemsIndexed(hashes, key = { _, hash -> hash }) { i, hash ->
-                        RatingListCard(Modifier.size(76.dp).testTag("galleryImage-$i"), onClick = { index = i }, highlighted = i == selected) {
-                            StoredImage(hash, Modifier.fillMaxSize(), draftId, maximum = 256,
-                                description = stringResource(R.string.image_position, i + 1, hashes.size))
+                        // Bare image thumbnails, not padded/card-shaped buttons. Keep a
+                        // small selection marker and accessible selection semantics.
+                        val isSelected = i == selected
+                        ImageDownloadBox(hash, draftId, Modifier.width(76.dp).testTag("galleryImage-$i")
+                            .semantics { this.selected = isSelected }, onClick = { index = i }) {
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                StoredImage(hash, Modifier.size(76.dp), draftId, maximum = 256,
+                                    description = stringResource(R.string.image_position, i + 1, hashes.size), downloadEnabled = false)
+                                Spacer(Modifier.height(3.dp))
+                                Box(Modifier.fillMaxWidth().height(2.dp).background(
+                                    if (isSelected) RatingListTokens.colors.highlightBorder else Color.Transparent))
+                            }
                         }
                     }
                 }

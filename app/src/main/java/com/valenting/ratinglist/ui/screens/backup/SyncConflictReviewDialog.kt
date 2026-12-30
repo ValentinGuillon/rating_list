@@ -105,7 +105,8 @@ private fun ReviewImages(value: SyncReviewDisplay, working: Boolean, tagPrefix: 
                     { onOpen(ConflictImagePreview(title, hashes, index)) }
                 }) {
                     StoredImage(hash, Modifier.fillMaxSize(), maximum = 512,
-                        description = stringResource(R.string.image_position, index + 1, hashes.size))
+                        description = stringResource(R.string.image_position, index + 1, hashes.size),
+                        downloadEnabled = !working, onClick = if (working) null else ({ onOpen(ConflictImagePreview(title, hashes, index)) }))
                 }
                 Text(stringResource(R.string.image_position, index + 1, hashes.size), style = MaterialTheme.typography.labelSmall)
             }

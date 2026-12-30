@@ -24,6 +24,7 @@ class PreferencesRepository(private val store: DataStore<Preferences>) {
         val DARK_THEME = booleanPreferencesKey("dark_theme")
         val THEME_SELECTED = booleanPreferencesKey("startup_theme_selected")
         val WELCOME_ACKNOWLEDGED = booleanPreferencesKey("welcome_acknowledged")
+        val HOME_MENU_ACKNOWLEDGED = booleanPreferencesKey("home_menu_acknowledged")
         val LANGUAGE = stringPreferencesKey("language")
         val USE_24_HOUR_CLOCK = booleanPreferencesKey("use_24_hour_clock")
     }
@@ -31,7 +32,7 @@ class PreferencesRepository(private val store: DataStore<Preferences>) {
     val localSettings: Flow<LocalAppSettings> = store.data
         .map { stored ->
             LocalAppSettings.fromStored(stored[LANGUAGE], stored[DARK_THEME], stored[USE_24_HOUR_CLOCK], themeChosen = stored[THEME_SELECTED],
-                welcomeAcknowledged = stored[WELCOME_ACKNOWLEDGED])
+                welcomeAcknowledged = stored[WELCOME_ACKNOWLEDGED], homeMenuAcknowledged = stored[HOME_MENU_ACKNOWLEDGED])
         }
         .retryWhen { cause, attempt ->
             if (cause !is IOException) return@retryWhen false
@@ -56,6 +57,10 @@ class PreferencesRepository(private val store: DataStore<Preferences>) {
     /** A local introduction is not profile content and is never imported/exported. */
     suspend fun acknowledgeWelcome() {
         store.edit { stored -> stored[WELCOME_ACKNOWLEDGED] = true }
+    }
+
+    suspend fun acknowledgeHomeMenu() {
+        store.edit { stored -> stored[HOME_MENU_ACKNOWLEDGED] = true }
     }
 
     suspend fun restore(preferences: AppPreferences) {

@@ -356,6 +356,7 @@
     <string name="period_search_present_only">Fin au présent</string>
     <string name="action_delete_cards">Supprimer des fiches</string>
     <string name="delete_cards_message">Supprimer définitivement ces %1$d fiches sélectionnées ?</string>
+    <string name="card_link_open_failed">Impossible d’ouvrir ce lien.</string>
     <string name="action_quick_edit_field">Modifier rapidement le champ</string>
     <string name="current_sort_field">Champ de tri actuel</string>
     <string name="sort_future">Futur</string>
@@ -453,6 +454,9 @@
     <string name="cloud_title">Google Drive</string>
     <string name="cloud_description">Sauvegardes privées facultatives sur Google Drive. Rating List n’accède pas à vos autres fichiers Drive.</string>
     <string name="cloud_connect">Connecter un compte Google</string>
+    <string name="cloud_storage_title">Stockage Google Drive</string>
+    <string name="cloud_storage_warning">Rating List utilise votre espace de stockage Google Drive pour sauvegarder et synchroniser vos collections, fiches et images.\n\nCes données sont comptabilisées dans la limite de stockage de votre compte Google, partagée avec vos autres contenus.\n\nVos données sont stockées dans un dossier dédié à l\'application. Rating List n\'accède pas à vos autres fichiers et ne les modifie pas. Les fichiers de Rating List ne sont pas directement accessibles depuis Google Drive.</string>
+    <string name="cloud_storage_connect">Connecter</string>
     <string name="cloud_connecting">Connexion à Drive… Cette opération peut prendre quelques minutes.</string>
     <string name="cloud_reconnect">Reconnecter le compte Google</string>
     <string name="cloud_disconnect">Déconnecter</string>
@@ -583,4 +587,10 @@
     <string name="sync_legacy_restore_warning">Toutes les collections locales actuelles, y compris les archives, seront remplacées par la sauvegarde sélectionnée, puis le partage du contenu restauré commencera. Les sauvegardes existantes ne seront pas supprimées.</string>
     <string name="sync_disconnect_pending">La déconnexion est incomplète. La synchronisation automatique est arrêtée. Connectez-vous à Internet et réessayez de vous déconnecter. Les nouvelles modifications restent locales jusqu’à la fin de la déconnexion.</string>
     <string name="sync_device_inactive">Cet appareil a expiré ou a été déconnecté. La synchronisation automatique ne peut pas reprendre. Déconnectez cette copie locale en ligne, puis reconnectez-vous pour récupérer le profil partagé actuel. Les modifications locales non synchronisées resteront sur cet appareil.</string>
+    <string name="sync_attention_needed">La synchronisation nécessite votre attention</string>
+    <string name="image_gallery_zoom">Zoom : %1$d %%</string>
+    <string name="action_download_image">Télécharger</string>
+    <string name="image_downloaded">Image téléchargée.</string>
+    <string name="image_download_failed">Impossible de télécharger cette image.</string>
+    <string name="image_download_permission_denied">L’autorisation de stockage est nécessaire pour télécharger des images sur cet appareil.</string>
 </resources>
