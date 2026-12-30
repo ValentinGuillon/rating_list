@@ -10,12 +10,16 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.junit4.StateRestorationTester
+import androidx.compose.material3.Text
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.room.Room
 import com.valenting.ratinglist.data.local.CollectionRepository
 import com.valenting.ratinglist.data.local.RatingListDatabase
 import com.valenting.ratinglist.data.local.CollectionSummary
+import com.valenting.ratinglist.data.sync.SyncEditorGate
+import com.valenting.ratinglist.data.sync.SyncEditorOpen
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.flow.first
@@ -102,6 +106,13 @@ class NormalNavigationTest {
         val database = Room.inMemoryDatabaseBuilder(InstrumentationRegistry.getInstrumentation().targetContext,
             RatingListDatabase::class.java).build().also { db = it }
         val repository = CollectionRepository(database)
+        val gate = SyncEditorGate.forDatabase(database)
+        fun assertEditorProtected() {
+            assertTrue(runCatching { gate.requireApplicationAllowed() }.exceptionOrNull() is SyncEditorOpen)
+        }
+        fun awaitEditorClosed() {
+            compose.waitUntil(5_000) { runCatching { gate.requireApplicationAllowed() }.isSuccess }
+        }
         compose.setContent {
             RatingListTheme(darkTheme = false) {
                 RatingListLanguage(AppLanguage.ENGLISH) {
@@ -115,17 +126,20 @@ class NormalNavigationTest {
         compose.onNodeWithContentDescription("Reminders").assertIsEnabled()
         compose.onNodeWithText("+ Collection").assertIsEnabled().performClick()
         awaitStage("template opening", repository, hasTestTag("collectionName"))
+        assertEditorProtected()
         compose.onNodeWithTag("collectionName").assertIsFocused().performTextInput("My collection")
         compose.onNodeWithTag("addField").assertIsEnabled()
         compose.onNodeWithText("Cancel").assertIsEnabled()
         compose.onNodeWithTag("templateConfirm").clickWhenStable()
         awaitStage("collection creation", repository, hasText("+ Add Card"))
+        awaitEditorClosed()
         val snapshot = runBlocking { repository.snapshot(repository.collections.first().single().id)!! }
         assertEquals(2, snapshot.fields.size)
         compose.onNodeWithTag("sortCards").assertIsEnabled()
         compose.onNodeWithTag("toggleSearch").assertIsEnabled()
         compose.onNodeWithText("+ Add Card").assertIsEnabled().performClick()
         awaitStage("card editor opening", repository, hasTestTag("confirmCard"))
+        assertEditorProtected()
         val primaryId = snapshot.fields.single { it.isPrimary }.id
         // The destination may be visible before its enter transition resumes it.
         // Still require automatic focus; never tap the input to make this pass.
@@ -135,21 +149,88 @@ class NormalNavigationTest {
             .fetchSemanticsNode().config[SemanticsProperties.EditableText].text)
         compose.onNodeWithTag("confirmCard").clickWhenStable()
         awaitStage("saved card opening in Card View", repository, hasTestTag("editCard"))
+        awaitEditorClosed()
         val created = runBlocking { repository.snapshot(snapshot.collection.id)!! }
         assertEquals(1, created.cards.size)
         assertEquals("My first card", created.values.single().textValue)
         compose.onNodeWithTag("deleteCard").assertIsEnabled()
         compose.onNodeWithTag("editCard").assertIsEnabled().performClick()
         awaitStage("edit opening", repository, hasTestTag("confirmCard"))
+        assertEditorProtected()
         compose.onNodeWithText("Cancel").clickWhenStable()
         awaitStage("return from Cancel", repository, hasTestTag("editCard"))
+        awaitEditorClosed()
         compose.onNodeWithTag("editCard").performClick()
         awaitStage("second edit opening", repository, hasTestTag("confirmCard"))
         compose.onNodeWithTag("confirmCard").clickWhenStable()
         awaitStage("return from unchanged Confirm", repository, hasTestTag("editCard"))
+        awaitEditorClosed()
         val final = runBlocking { repository.snapshot(snapshot.collection.id)!! }
         assertEquals(created.cards, final.cards)
         assertEquals(created.values, final.values)
         assertEquals(1, runBlocking { repository.collections.first().size })
     }
+
+    @OptIn(ExperimentalTestApi::class)
+    @Test fun restoredEditorKeepsOriginalSharedBaseInsteadOfAcceptingNewSnapshot() {
+        val restoration = StateRestorationTester(compose)
+        var stamp by mutableStateOf("profile/original")
+        restoration.setContent {
+            Text(if (rememberSyncDraftBase(stamp)) "Current draft" else "Stale draft")
+        }
+        compose.onNodeWithText("Current draft").assertExists()
+        restoration.emulateSavedInstanceStateRestore()
+        compose.onNodeWithText("Current draft").assertExists()
+        compose.runOnIdle { stamp = "profile/remote" }
+        restoration.emulateSavedInstanceStateRestore()
+        compose.onNodeWithText("Stale draft").assertExists()
+        compose.runOnIdle { stamp = "profile/original" }
+        compose.onNodeWithText("Current draft").assertExists()
+    }
+
+    @Test fun liveBrowsingRefreshesAndDeletionUsesFrozenSessionWithoutStaleConfirmation() {
+        val database = Room.inMemoryDatabaseBuilder(InstrumentationRegistry.getInstrumentation().targetContext,
+            RatingListDatabase::class.java).build().also { db = it }
+        val repository = CollectionRepository(database)
+        val other = CollectionRepository(database)
+        val (collection, field, cards) = runBlocking {
+            val id = repository.createCollection("Live library", listOf(com.valenting.ratinglist.domain.FieldDraft(
+                "Title", com.valenting.ratinglist.domain.FieldType.TEXT, isPrimary = true)))
+            val title = repository.snapshot(id)!!.fields.single().id
+            val ids = listOf("Alpha", "Bravo", "Charlie").map { label -> repository.createCard(id,
+                mapOf(title to com.valenting.ratinglist.domain.FieldValue.Text(label))) }
+            Triple(id, title, ids)
+        }
+        compose.setContent {
+            RatingListTheme(darkTheme = false) { RatingListLanguage(AppLanguage.ENGLISH) {
+                val collections by repository.collections.collectAsState(initial = emptyList<CollectionSummary>())
+                RatingListNavigation(repository, collections, false, true, {}, {})
+            } }
+        }
+        awaitStage("live collection on home", repository, hasText("Live library"))
+        compose.onNodeWithText("Live library").performClick()
+        awaitStage("live collection list", repository, hasTestTag("preview-${cards[1]}"))
+        runBlocking { other.updateCard(cards[1], mapOf(field to com.valenting.ratinglist.domain.FieldValue.Text("Changed Bravo"))) }
+        awaitStage("updated collection preview", repository, hasText("Changed Bravo"))
+        compose.onNodeWithTag("preview-${cards[1]}").performClick()
+        awaitStage("live detail", repository, hasTestTag("detailPage-${cards[1]}"))
+        compose.onNodeWithTag("deleteCard").performClick()
+        compose.onNodeWithText("Permanently delete Changed Bravo and all its values, including archived field values? This cannot be undone.").assertIsDisplayed()
+        runBlocking { other.updateCard(cards[1], mapOf(field to com.valenting.ratinglist.domain.FieldValue.Text("Updated again"))) }
+        awaitStage("stale delete blocked", repository, hasText("Content changed"))
+        compose.onNode(hasText("Delete permanently") and hasClickAction()).assertDoesNotExist()
+        compose.onNodeWithText("Close").performClick()
+        awaitStage("new value in same card", repository, hasText("Updated again"))
+        assertEquals(3, runBlocking { repository.snapshot(collection)!!.cards.size })
+        // The session was Alpha, Changed Bravo, Charlie; the updated title is
+        // now last by sort, but deleting it must still choose Alpha, not Charlie.
+        runBlocking { other.deleteCard(cards[1]) }
+        awaitStage("previous surviving frozen neighbor", repository, hasTestTag("detailPage-${cards[0]}"))
+        compose.onNodeWithText("Alpha").assertIsDisplayed()
+        runBlocking { other.setCollectionArchived(collection, true) }
+        awaitStage("archived collection returns to Home", repository, hasText("+ Collection"))
+        compose.onNodeWithTag("preview-${cards[2]}").assertDoesNotExist()
+        assertTrue(runBlocking { repository.snapshot(collection)!!.collection.archived })
+    }
+
 }

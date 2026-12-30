@@ -1241,4 +1241,60 @@ class CollectionBrowsingTest {
         compose.onNodeWithTag("preview-ete").assertIsEnabled().assert(!noPastDate).assert(!muted)
     }
 
+    @Test fun changedContentCannotReuseRestoredBulkDeletionConfirmation() {
+        val restoration = androidx.compose.ui.test.junit4.StateRestorationTester(compose)
+        var version by mutableStateOf("profile/old")
+        var data by mutableStateOf(initial)
+        restoration.setContent {
+            RatingListTheme(darkTheme = false) { RatingListLanguage(AppLanguage.ENGLISH) {
+                CollectionScreen(data, onBack = {}, onArchive = {}, onDelete = {}, onRemoved = {},
+                    collections = emptyList(), onEdit = {}, onRename = {}, onRenamed = {}, searchToken = null,
+                    onSearchChange = {}, listState = rememberLazyListState(), searchExpanded = false,
+                    onSearchExpandedChange = {}, onSort = { _, _, _, _ -> }, onSorted = {},
+                    onDeleteCards = { ids -> deletedIds = ids }, confirmationStamp = version)
+            } }
+        }
+        compose.onNodeWithTag("preview-alpha").performTouchInput { longClick() }
+        compose.onNodeWithTag("deleteSelectedCards").performClick()
+        compose.onNodeWithTag("confirmDeleteSelectedCards").assertExists()
+        restoration.emulateSavedInstanceStateRestore()
+        compose.onNodeWithTag("confirmDeleteSelectedCards").assertExists()
+        compose.runOnIdle {
+            version = "profile/new"
+            data = data.copy(values = data.values.map { if (it.cardId == "alpha" && it.fieldId == data.primaryField().id)
+                it.copy(textValue = "Alpha updated") else it })
+        }
+        restoration.emulateSavedInstanceStateRestore()
+        compose.onNodeWithText("Content changed").assertIsDisplayed()
+        compose.onNodeWithTag("confirmDeleteSelectedCards").assertDoesNotExist()
+        compose.runOnIdle { assertTrue(deletedIds.isEmpty()) }
+        compose.onNodeWithText("Close").performClick()
+        compose.onNodeWithTag("selectedCardCount").assertTextEquals("1")
+        compose.onNodeWithTag("deleteSelectedCards").performClick()
+        compose.onNodeWithTag("deleteSelected-alpha").assertTextEquals("Alpha updated")
+        compose.onNodeWithTag("confirmDeleteSelectedCards").performClick()
+        compose.runOnIdle { assertEquals(setOf("alpha"), deletedIds) }
+    }
+
+    @Test fun archivedDeletionMustBeReconfirmedAfterHiddenContentChanges() {
+        var stamp by mutableStateOf("profile/old")
+        var deleted: String? = null
+        compose.setContent {
+            RatingListTheme(darkTheme = false) { RatingListLanguage(AppLanguage.ENGLISH) {
+                ArchivedCollectionsScreen(listOf(CollectionSummary("archive", "Archived library", "archived library", true, 1)),
+                    onBack = {}, onRestore = {}, onDelete = { deleted = it }, onRestored = {}, confirmationStamp = stamp)
+            } }
+        }
+        compose.onNodeWithTag("deleteArchived-archive").performClick()
+        compose.onNodeWithTag("confirmArchivedAction").assertExists()
+        compose.runOnIdle { stamp = "profile/new" }
+        compose.onNodeWithText("Content changed").assertIsDisplayed()
+        compose.onNodeWithTag("confirmArchivedAction").assertDoesNotExist()
+        compose.runOnIdle { assertNull(deleted) }
+        compose.onNodeWithText("Close").performClick()
+        compose.onNodeWithTag("deleteArchived-archive").performClick()
+        compose.onNodeWithTag("confirmArchivedAction").performClick()
+        compose.runOnIdle { assertEquals("archive", deleted) }
+    }
+
 }

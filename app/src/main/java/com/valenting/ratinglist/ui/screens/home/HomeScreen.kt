@@ -94,6 +94,8 @@ fun HomeScreen(
     onReorderCollections: (suspend (originalIds: List<String>, orderedIds: List<String>) -> Unit)? = null,
     backupState: ProfileStateEntity? = null,
     cloudSection: (@Composable (onClose: () -> Unit) -> Unit)? = null,
+    sharedProfile: Boolean = false,
+    syncConflict: Boolean = false,
 ) {
     val colors = RatingListTokens.colors
     var menuOpen by rememberSaveable { mutableStateOf(false) }
@@ -224,11 +226,18 @@ fun HomeScreen(
                                 stringResource(R.string.reminders_title))
                         }
                     }
-                    if (backupState?.needsBackup == true) {
+                    // Shared conflicts and legacy backup warnings use the same
+                    // exclusive Home action, with the appropriate accessible label.
+                    val warning = when {
+                        sharedProfile && syncConflict -> R.string.sync_review_conflicts
+                        !sharedProfile && backupState?.needsBackup == true -> R.string.backup_needed
+                        else -> null
+                    }
+                    if (warning != null) {
                         IconButton(onClick = { backupOpen = true }, modifier = Modifier.align(Alignment.CenterEnd)
                             .padding(end = 64.dp).size(48.dp)) {
                             Icon(painterResource(R.drawable.ic_backup_needed),
-                                contentDescription = stringResource(R.string.backup_needed),
+                                contentDescription = stringResource(warning),
                                 modifier = Modifier.size(24.dp), tint = colors.duplicateWarning)
                         }
                     }
@@ -384,7 +393,7 @@ fun HomeScreen(
                 val scroll = rememberScrollState()
                 Column(Modifier.scrollDirectionHints(scroll).verticalScroll(scroll), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text(stringResource(if (onImport == null || onExport == null) R.string.backup_pending else R.string.backup_description))
-                    if (onImport != null && onExport != null) {
+                    if (onImport != null && onExport != null && !sharedProfile) {
                         val last = backupState?.lastBackupAt
                         if (last != null) Text(stringResource(R.string.backup_last_success, AddedTimestamp.display(last,
                             LocalResources.current.configuration.locales[0], LocalUse24HourClock.current,

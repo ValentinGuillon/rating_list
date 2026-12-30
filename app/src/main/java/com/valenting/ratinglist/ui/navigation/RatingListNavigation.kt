@@ -22,6 +22,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavType
+import androidx.navigation.NavController
 import androidx.navigation.NavBackStackEntry
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -33,10 +34,14 @@ import com.valenting.ratinglist.R
 import com.valenting.ratinglist.data.local.CollectionRepository
 import com.valenting.ratinglist.data.local.CollectionSnapshot
 import com.valenting.ratinglist.data.local.CollectionSummary
+import com.valenting.ratinglist.data.local.BrowseRead
+import com.valenting.ratinglist.data.sync.SyncEditorRead
 import com.valenting.ratinglist.data.local.ProfileStateEntity
 import com.valenting.ratinglist.ui.components.ScreenTopBar
+import com.valenting.ratinglist.ui.components.SavedEditorNavigation
 import com.valenting.ratinglist.ui.screens.card.CardEditorScreen
 import com.valenting.ratinglist.ui.screens.card.CardViewScreen
+import com.valenting.ratinglist.ui.screens.card.currentImageStore
 import com.valenting.ratinglist.ui.screens.collection.ArchivedCollectionsScreen
 import com.valenting.ratinglist.ui.screens.collection.CollectionScreen
 import com.valenting.ratinglist.ui.screens.home.HomeCollection
@@ -47,6 +52,10 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.retryWhen
+import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.activity.compose.BackHandler
 import com.valenting.ratinglist.ui.components.RatingListDialogButton
 import com.valenting.ratinglist.data.local.savedSearch
@@ -86,9 +95,32 @@ fun RatingListNavigation(repository: CollectionRepository, collections: List<Col
     onImport: (() -> Unit)? = null, onExport: (() -> Unit)? = null, onToggleTimeFormat: (() -> Unit)? = null,
     notificationBatchId: String? = null, onNotificationOpened: () -> Unit = {},
     backupState: ProfileStateEntity? = null,
-    cloudSection: (@Composable (onClose: () -> Unit) -> Unit)? = null) {
+    cloudSection: (@Composable (onClose: () -> Unit) -> Unit)? = null, sharedProfile: Boolean = false,
+    syncConflict: Boolean = false) {
     val nav = rememberNavController()
+    val editorLeases = remember(nav, repository) { NavigationEditorLeases(repository) }
+    DisposableEffect(nav, editorLeases) {
+        val listener = NavController.OnDestinationChangedListener { controller, _, _ ->
+            controller.currentBackStackEntry?.let(editorLeases::protect)
+        }
+        nav.addOnDestinationChangedListener(listener)
+        onDispose {
+            nav.removeOnDestinationChangedListener(listener)
+            editorLeases.close()
+        }
+    }
     var refreshVersion by remember { mutableIntStateOf(0) }
+    // Every actual shared-content mutation, including a remote application,
+    // advances the durable local head. Ignore mere backup receipts; local
+    // browsing preference writes still use the existing explicit refresh.
+    val contentChanges = remember(repository) {
+        repository.profileState.map { row -> row?.let { "${it.profileId}/${it.stateId}" } }
+            .distinctUntilChanged().retryWhen { cause, _ ->
+                if (cause is CancellationException) false else { delay(1_000); true }
+            }
+    }
+    val contentHead by contentChanges.collectAsState(initial = null)
+    val currentEntry by nav.currentBackStackEntryAsState()
     // A notification can be opened above a staged editor or an existing Card View.
     // Keep sessions per back-stack entry; a new session cannot replace an older one.
     val sessions = remember { java.util.WeakHashMap<androidx.navigation.NavBackStackEntry, DetailSession>() }
@@ -101,6 +133,8 @@ fun RatingListNavigation(repository: CollectionRepository, collections: List<Col
     val currentCollections by rememberUpdatedState(collections)
     val currentDarkTheme by rememberUpdatedState(darkTheme)
     val currentBackupState by rememberUpdatedState(backupState)
+    val currentSharedProfile by rememberUpdatedState(sharedProfile)
+    val currentSyncConflict by rememberUpdatedState(syncConflict)
     val currentPreferencesAvailable by rememberUpdatedState(preferencesAvailable)
     val toggleTheme by rememberUpdatedState(onToggleTheme)
     val toggleLanguage by rememberUpdatedState(onToggleLanguage)
@@ -162,6 +196,7 @@ fun RatingListNavigation(repository: CollectionRepository, collections: List<Col
                 onImport = importProfile, onExport = exportProfile, onToggleTimeFormat = toggleTimeFormat,
                 onReminders = { if (nav.currentDestination?.route == Routes.HOME) nav.navigate(Routes.reminders()) },
                 hasActiveReminders = hasActiveReminders, backupState = currentBackupState, cloudSection = currentCloudSection,
+                sharedProfile = currentSharedProfile, syncConflict = currentSyncConflict,
                 onReorderCollections = { original, ordered -> repository.reorderCollections(original, ordered) }) }
         }
         composable(Routes.REMINDERS, arguments = listOf(navArgument("batch") { type = NavType.StringType })) { entry ->
@@ -173,32 +208,29 @@ fun RatingListNavigation(repository: CollectionRepository, collections: List<Col
                 }
             }) }
         }
-        composable(Routes.CREATE) {
-            NavigationPage { TemplateCreationScreen(currentCollections, onBack = { nav.popBackStack() },
-                onCreate = { draft -> repository.createCollection(draft.name, draft.fields.map { it.toFieldDraft() }, draft.secondaryIndex()) },
-                onRestore = { repository.restoreArchivedCollection(it) },
-                onSaved = { id -> if (nav.currentDestination?.route == Routes.CREATE) openCollection(id, Routes.CREATE) }) }
+        composable(Routes.CREATE) { entry ->
+            NavigationPage { CreateCollectionDestination(repository, entry, onBack = { if (nav.currentBackStackEntry == entry) nav.popBackStack() },
+                onSaved = { id -> if (nav.currentBackStackEntry == entry) openCollection(id, Routes.CREATE) }) }
         }
-        composable(Routes.ARCHIVES) {
-            NavigationPage { ArchivedCollectionsScreen(currentCollections, onBack = { nav.popBackStack() },
-                onRestore = { repository.restoreArchivedCollection(it) },
-                onDelete = { repository.deleteArchivedCollection(it) },
-                onRestored = { id -> if (nav.currentDestination?.route == Routes.ARCHIVES) openCollection(id, Routes.ARCHIVES) }) }
+        composable(Routes.ARCHIVES) { entry ->
+            NavigationPage { ArchiveDestination(repository, contentHead, refreshVersion,
+                onBack = { if (nav.currentBackStackEntry == entry) nav.popBackStack() },
+                onRestored = { id -> if (nav.currentBackStackEntry == entry) openCollection(id, Routes.ARCHIVES) }) }
         }
         composable(Routes.COLLECTION, arguments = listOf(navArgument("id") { type = NavType.StringType })) { entry ->
             val id = requireNotNull(entry.arguments?.getString("id"))
-            NavigationPage { CollectionDestination(repository, id, currentCollections, refreshVersion,
-                onBack = { nav.popBackStack() }, onEdit = { if (nav.currentDestination?.route == Routes.COLLECTION) nav.navigate(Routes.edit(id)) },
+            NavigationPage { CollectionDestination(repository, id, currentCollections, refreshVersion, contentHead, currentEntry == entry,
+                onBack = { if (nav.currentBackStackEntry == entry) nav.popBackStack() }, onEdit = { if (nav.currentBackStackEntry == entry) nav.navigate(Routes.edit(id)) },
                 onChanged = { refreshVersion++ },
-                onAddCard = { if (nav.currentDestination?.route == Routes.COLLECTION) nav.navigate(Routes.createCard(id)) },
-                onOpenCard = { cardId, order -> if (nav.currentDestination?.route == Routes.COLLECTION) {
+                onAddCard = { if (nav.currentBackStackEntry == entry) nav.navigate(Routes.createCard(id)) },
+                onOpenCard = { cardId, order -> if (nav.currentBackStackEntry == entry) {
                     nav.navigate(Routes.card(id, cardId))
                     rememberSession(order)
                 } }) }
         }
         composable(Routes.CREATE_CARD, arguments = listOf(navArgument("id") { type = NavType.StringType })) { entry ->
             val id = requireNotNull(entry.arguments?.getString("id"))
-            NavigationPage { CardEditDestination(repository, entry, id, null, onBack = { nav.popBackStack() }, onSaved = { cardId ->
+            NavigationPage { CardEditDestination(repository, entry, editorLeases, id, null, onBack = { nav.popBackStack() }, onSaved = { cardId ->
                 refreshVersion++
                 if (nav.currentDestination?.route == Routes.CREATE_CARD) {
                     val created = requireNotNull(cardId)
@@ -214,15 +246,16 @@ fun RatingListNavigation(repository: CollectionRepository, collections: List<Col
             val id = requireNotNull(entry.arguments?.getString("id"))
             val cardId = requireNotNull(entry.arguments?.getString("cardId"))
             val session = sessions[entry]
-            NavigationPage { CardViewDestination(repository, id, cardId, session?.order.orEmpty(), session?.collections.orEmpty(), session?.reminderFields, refreshVersion, onBack = { nav.popBackStack() },
-                onEdit = { collectionId, current -> if (nav.currentDestination?.route == Routes.CARD) nav.navigate(Routes.editCard(collectionId, current)) },
+            NavigationPage { CardViewDestination(repository, id, cardId, session?.order.orEmpty(), session?.collections.orEmpty(), session?.reminderFields, refreshVersion, contentHead, currentEntry == entry,
+                onBack = { if (nav.currentBackStackEntry == entry) nav.popBackStack() },
+                onEdit = { collectionId, current -> if (nav.currentBackStackEntry == entry) nav.navigate(Routes.editCard(collectionId, current)) },
                 onDeleted = { refreshVersion++ }, onReminderChanged = { refreshVersion++ },
-                onQuickEdit = { collectionId, current, field -> if (nav.currentDestination?.route == Routes.CARD) nav.navigate(Routes.quickEdit(collectionId, current, field)) }) }
+                onQuickEdit = { collectionId, current, field -> if (nav.currentBackStackEntry == entry) nav.navigate(Routes.quickEdit(collectionId, current, field)) }) }
         }
         composable(Routes.EDIT_CARD, arguments = listOf(navArgument("id") { type = NavType.StringType }, navArgument("cardId") { type = NavType.StringType })) { entry ->
             val id = requireNotNull(entry.arguments?.getString("id"))
             val cardId = requireNotNull(entry.arguments?.getString("cardId"))
-            NavigationPage { CardEditDestination(repository, entry, id, cardId, onBack = { nav.popBackStack() }, onSaved = { _ ->
+            NavigationPage { CardEditDestination(repository, entry, editorLeases, id, cardId, onBack = { nav.popBackStack() }, onSaved = { _ ->
                 refreshVersion++
                 // The detail destination chooses a surviving neighbor when this edit deleted the card.
                 nav.popBackStack()
@@ -233,14 +266,14 @@ fun RatingListNavigation(repository: CollectionRepository, collections: List<Col
             val id = requireNotNull(entry.arguments?.getString("id"))
             val cardId = requireNotNull(entry.arguments?.getString("cardId"))
             val fieldId = requireNotNull(entry.arguments?.getString("fieldId"))
-            NavigationPage { CardEditDestination(repository, entry, id, cardId, onBack = { nav.popBackStack() }, onSaved = {
+            NavigationPage { CardEditDestination(repository, entry, editorLeases, id, cardId, onBack = { nav.popBackStack() }, onSaved = {
                 refreshVersion++
                 nav.popBackStack()
             }, quickFieldId = fieldId) }
         }
         composable(Routes.EDIT, arguments = listOf(navArgument("id") { type = NavType.StringType })) { entry ->
             val id = requireNotNull(entry.arguments?.getString("id"))
-            NavigationPage { TemplateEditDestination(repository, id, currentCollections,
+            NavigationPage { TemplateEditDestination(repository, entry, editorLeases, id, currentCollections,
                 onBack = { nav.popBackStack() }, onSaved = { refreshVersion++; nav.popBackStack() }) }
         }
     }
@@ -254,6 +287,39 @@ fun RatingListNavigation(repository: CollectionRepository, collections: List<Col
     }
 }
 
+/** Main-thread navigation-owned leases. A covered editor remains protected
+ * until its actual back-stack entry is destroyed, not just until its screen
+ * stops composing. The navigation host also releases them when it is disposed. */
+private class NavigationEditorLeases(private val repository: CollectionRepository) {
+    private data class Held(val lease: AutoCloseable, val observer: LifecycleEventObserver,
+        var read: SyncEditorRead? = null)
+    private val held = java.util.IdentityHashMap<NavBackStackEntry, Held>()
+    fun protect(entry: NavBackStackEntry) {
+        if (entry.destination.route !in setOf(Routes.CREATE, Routes.EDIT, Routes.CREATE_CARD, Routes.EDIT_CARD, Routes.QUICK_EDIT) ||
+            entry.lifecycle.currentState == Lifecycle.State.DESTROYED || held.containsKey(entry)) return
+        val lease = repository.protectSyncEditor()
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_DESTROY) release(entry)
+        }
+        held[entry] = Held(lease, observer)
+        entry.lifecycle.addObserver(observer)
+    }
+    suspend fun read(entry: NavBackStackEntry, id: String): SyncEditorRead {
+        protect(entry)
+        val current = checkNotNull(held[entry])
+        // A notification can temporarily remove the editor's composition.
+        // Keep its actual shared baseline for that same navigation entry.
+        current.read?.takeUnless { it.stamp == SyncEditorRead.LOCAL }?.let { return it }
+        return repository.readSyncEditor(id).also { current.read = it }
+    }
+    private fun release(entry: NavBackStackEntry) {
+        val value = held.remove(entry) ?: return
+        entry.lifecycle.removeObserver(value.observer)
+        value.lease.close()
+    }
+    fun close() { held.keys.toList().forEach(::release) }
+}
+
 // An opaque background per destination prevents underlying content showing through during a slide.
 @Composable
 private fun NavigationPage(content: @Composable () -> Unit) {
@@ -262,7 +328,8 @@ private fun NavigationPage(content: @Composable () -> Unit) {
 
 @Composable
 private fun CollectionDestination(repository: CollectionRepository, id: String, collections: List<CollectionSummary>,
-    refreshVersion: Int, onBack: () -> Unit, onEdit: () -> Unit, onChanged: () -> Unit,
+    refreshVersion: Int, contentHead: String?, isCurrent: Boolean,
+    onBack: () -> Unit, onEdit: () -> Unit, onChanged: () -> Unit,
     onAddCard: () -> Unit, onOpenCard: (String, List<String>) -> Unit) {
     // Owned by the collection destination, even while the snapshot is loading.
     // NavHost restores both values when returning from card/template destinations.
@@ -273,14 +340,15 @@ private fun CollectionDestination(repository: CollectionRepository, id: String, 
     var leaving by remember { mutableStateOf(false) }
     val saveScope = rememberCoroutineScope()
     val listState = rememberLazyListState()
-    val state by produceState<Result<CollectionSnapshot?>?>(null, repository, id, refreshVersion) {
-        value = try { Result.success(repository.snapshot(id)) }
+    val state by produceState<Result<BrowseRead<List<CollectionSnapshot>>>?>(null, repository, id, refreshVersion, contentHead) {
+        value = try { Result.success(repository.readBrowse(setOf(id))) }
         catch (e: CancellationException) { throw e }
         catch (e: Exception) { Result.failure(e) }
     }
     val result = state
-    val snapshot = result?.getOrNull()
-    if (snapshot != null && !snapshot.collection.archived) {
+    val read = result?.getOrNull()
+    val snapshot = read?.data?.singleOrNull()
+    if (snapshot != null && !snapshot.collection.archived && read != null) {
         // Navigation-owned draft keeps the visible results immediate. Coalesce
         // keystrokes into one transactional preference update; structured searches
         // share the same state and remain saved on reopening the collection.
@@ -309,45 +377,107 @@ private fun CollectionDestination(repository: CollectionRepository, id: String, 
         }
         BackHandler { leave() }
         CollectionScreen(snapshot, ::leave,
-            onArchive = { repository.setCollectionArchived(id, true) },
-            onDelete = { repository.deleteCollection(id) }, onRemoved = onBack,
+            onArchive = { repository.setCollectionArchived(id, true, expectedBrowseStamp = read.stamp) },
+            onDelete = { repository.deleteCollection(id, expectedBrowseStamp = read.stamp) }, onRemoved = onBack,
             collections = collections, onEdit = onEdit,
-            onRename = { repository.renameCollection(id, it) }, onRenamed = onChanged,
+            onRename = { repository.renameCollection(id, it, expectedBrowseStamp = read.stamp) }, onRenamed = onChanged,
             onAddCard = onAddCard, onOpenCard = onOpenCard,
             searchToken = searchToken, onSearchChange = { searchToken = it }, listState = listState,
             searchExpanded = searchExpanded, onSearchExpandedChange = { searchExpanded = it },
             onSort = { fieldId, reverse, strategy, criteria -> repository.updateAdvancedSorting(id, fieldId, reverse, strategy, criteria) }, onSorted = onChanged,
-            onDeleteCards = { ids -> repository.deleteCards(id, ids) })
+            onDeleteCards = { ids -> repository.deleteCards(id, ids, expectedBrowseStamp = read.stamp) },
+            confirmationStamp = read.stamp, protectDraft = repository::protectSyncEditor)
         if (searchSaveError) AlertDialog(onDismissRequest = { searchSaveError = false },
             title = { Text(stringResource(R.string.save_error_title)) },
             text = { Text(stringResource(R.string.save_error_message)) },
             confirmButton = { RatingListDialogButton({ searchSaveError = false; searchRetry++ }) { Text(stringResource(R.string.action_confirm)) } },
             dismissButton = { RatingListDialogButton({ searchSaveError = false }) { Text(stringResource(R.string.action_cancel)) } })
     } else {
-        Column(Modifier.fillMaxSize()) {
-            ScreenTopBar(onBack = onBack)
-            Box(Modifier.weight(1f).fillMaxWidth().padding(22.dp), contentAlignment = Alignment.Center) {
-                if (result == null) CircularProgressIndicator()
-                else Text(stringResource(if (result.isFailure) R.string.database_read_error else R.string.collection_unavailable))
-            }
+        // A remote archive/deletion invalidates this destination. Do not pop
+        // a notification or another destination covering this back-stack entry.
+        LaunchedEffect(isCurrent, result) {
+            if (isCurrent && result?.isSuccess == true) onBack()
+        }
+        CollectionReadUnavailable(result == null, result?.isFailure == true, onBack)
+    }
+}
+
+@Composable
+private fun CollectionReadUnavailable(loading: Boolean, failed: Boolean, onBack: () -> Unit) {
+    Column(Modifier.fillMaxSize()) {
+        ScreenTopBar(onBack = onBack)
+        Box(Modifier.weight(1f).fillMaxWidth().padding(22.dp), contentAlignment = Alignment.Center) {
+            if (loading) CircularProgressIndicator()
+            else Text(stringResource(if (failed) R.string.database_read_error else R.string.collection_unavailable))
         }
     }
 }
 
 @Composable
-private fun TemplateEditDestination(repository: CollectionRepository, id: String, collections: List<CollectionSummary>,
+private fun CreateCollectionDestination(repository: CollectionRepository, entry: NavBackStackEntry,
+    onBack: () -> Unit, onSaved: (String) -> Unit) {
+    if (RecoverCommittedEditor(entry, { onSaved(requireNotNull(it)) }, onBack)) return
+    // The creation route already holds an editor lease. Do not rebind a
+    // restored duplicate/archive confirmation to a newly read profile.
+    val result by produceState<Result<BrowseRead<List<CollectionSummary>>>?>(null, repository, entry) {
+        value = try { Result.success(repository.readBrowseCollections()) }
+        catch (e: CancellationException) { throw e }
+        catch (e: Exception) { Result.failure(e) }
+    }
+    val read = result?.getOrNull()
+    if (read == null) CollectionReadUnavailable(result == null, result?.isFailure == true, onBack)
+    else if (!rememberSyncDraftBase(read.stamp)) StaleRestoredEditor(onBack)
+    else TemplateCreationScreen(read.data, onBack = onBack,
+        onCreate = { draft ->
+            val id = repository.createCollection(draft.name, draft.fields.map { it.toFieldDraft() }, draft.secondaryIndex(),
+                expectedBrowseStamp = read.stamp)
+            entry.savedStateHandle[EDITOR_COMMIT_RESULT] = id
+            id
+        }, onRestore = { id ->
+            repository.restoreArchivedCollection(id, expectedBrowseStamp = read.stamp)
+            entry.savedStateHandle[EDITOR_COMMIT_RESULT] = id
+        }, onSaved = onSaved)
+}
+
+@Composable
+private fun ArchiveDestination(repository: CollectionRepository, contentHead: String?, refreshVersion: Int,
+    onBack: () -> Unit, onRestored: (String) -> Unit) {
+    val result by produceState<Result<BrowseRead<List<CollectionSummary>>>?>(null, repository, contentHead, refreshVersion) {
+        value = try { Result.success(repository.readBrowseCollections()) }
+        catch (e: CancellationException) { throw e }
+        catch (e: Exception) { Result.failure(e) }
+    }
+    val read = result?.getOrNull()
+    if (read == null) CollectionReadUnavailable(result == null, result?.isFailure == true, onBack)
+    else ArchivedCollectionsScreen(read.data, onBack,
+        onRestore = { repository.restoreArchivedCollection(it, expectedBrowseStamp = read.stamp) },
+        onDelete = { repository.deleteArchivedCollection(it, expectedBrowseStamp = read.stamp) },
+        onRestored = onRestored, confirmationStamp = read.stamp)
+}
+
+@Composable
+private fun TemplateEditDestination(repository: CollectionRepository, entry: NavBackStackEntry,
+    editorLeases: NavigationEditorLeases, id: String, collections: List<CollectionSummary>,
     onBack: () -> Unit, onSaved: () -> Unit) {
+    if (RecoverCommittedEditor(entry, { onSaved() }, onBack)) return
     // Freeze the snapshot throughout the edit. The repository checks it again atomically at save.
-    val state by produceState<Result<CollectionSnapshot?>?>(null, repository, id) {
-        value = try { Result.success(repository.snapshot(id)) }
+    val state by produceState<Result<SyncEditorRead>?>(null, repository, entry, id) {
+        value = try { Result.success(editorLeases.read(entry, id)) }
         catch (e: CancellationException) { throw e }
         catch (e: Exception) { Result.failure(e) }
     }
     val result = state
-    val snapshot = result?.getOrNull()
-    if (snapshot != null && !snapshot.collection.archived) {
+    val read = result?.getOrNull()
+    val snapshot = read?.snapshot
+    if (read != null && !rememberSyncDraftBase(read.stamp)) {
+        StaleRestoredEditor(onBack)
+    } else if (snapshot != null && !snapshot.collection.archived) {
         TemplateCreationScreen(collections, onBack = onBack,
-            onCreate = { draft -> repository.updateTemplate(snapshot, draft); id },
+            onCreate = { draft ->
+                repository.updateTemplate(snapshot, draft)
+                entry.savedStateHandle[EDITOR_COMMIT_RESULT] = id
+                id
+            },
             onRestore = { error("Collection restoration is not an edit operation") },
             onSaved = { onSaved() }, editing = snapshot)
     } else Column(Modifier.fillMaxSize()) {
@@ -362,7 +492,7 @@ private fun TemplateEditDestination(repository: CollectionRepository, id: String
 @Composable
 private fun CardViewDestination(repository: CollectionRepository, collectionId: String, cardId: String,
     sessionOrder: List<String>, sessionCollections: Map<String, String>, reminderFields: Map<String, Set<String>>?,
-    refreshVersion: Int, onBack: () -> Unit,
+    refreshVersion: Int, contentHead: String?, isCurrent: Boolean, onBack: () -> Unit,
     onEdit: (String, String) -> Unit, onDeleted: () -> Unit, onReminderChanged: () -> Unit, onQuickEdit: (String, String, String) -> Unit) {
     var currentId by rememberSaveable(cardId) { mutableStateOf(cardId) }
     var currentCollectionId by rememberSaveable(cardId) { mutableStateOf(collectionId) }
@@ -371,12 +501,13 @@ private fun CardViewDestination(repository: CollectionRepository, collectionId: 
     val crossCollection = sessionCollections[cardId] == collectionId
     val order = sessionOrder.takeIf { cardId in it }.orEmpty().ifEmpty { listOf(currentId) }
     val collectionIds = if (crossCollection) sessionCollections.values.toSet() + collectionId else setOf(currentCollectionId)
-    val result by produceState<Result<List<CollectionSnapshot>>?>(null, repository, collectionIds, refreshVersion) {
-        value = try { Result.success(collectionIds.mapNotNull { repository.snapshot(it) }) }
+    val result by produceState<Result<BrowseRead<List<CollectionSnapshot>>>?>(null, repository, collectionIds, refreshVersion, contentHead) {
+        value = try { Result.success(repository.readBrowse(collectionIds)) }
         catch (e: CancellationException) { throw e }
         catch (e: Exception) { Result.failure(e) }
     }
-    val snapshots = result?.getOrNull().orEmpty().filterNot { it.collection.archived }
+    val read = result?.getOrNull()
+    val snapshots = read?.data.orEmpty().filterNot { it.collection.archived }
     val snapshot = snapshots.firstOrNull { s -> s.cards.any { it.id == currentId } }
     val card = snapshot?.cards?.firstOrNull { it.id == currentId }
     val surviving = snapshots.flatMap { it.cards }.map { it.id }.toSet()
@@ -387,34 +518,40 @@ private fun CardViewDestination(repository: CollectionRepository, collectionId: 
         currentId = next
     }
     fun leaveDeleted(deleted: String) {
+        if (deleted != currentId || !isCurrent) return
         val next = CardNavigation.afterDeletion(order, deleted, surviving - deleted)
         if (next == null) onBack() else moveTo(next)
     }
-    if (snapshot != null && card != null) {
+    if (snapshot != null && card != null && read != null) {
         val reminders = ReminderRuntime.get(LocalContext.current.applicationContext)
         val activeReminders = rememberActiveReminderActivations(snapshot, card.id)
         CardViewScreen(snapshot, card, onBack, { onEdit(snapshot.collection.id, card.id) },
-            onDelete = { repository.deleteCard(card.id) }, onDeleted = { leaveDeleted(card.id); onDeleted() },
+            onDelete = { repository.deleteCard(card.id, expectedSnapshot = snapshot, expectedBrowseStamp = read.stamp) }, onDeleted = { leaveDeleted(card.id); onDeleted() },
             onSwipe = { forward -> CardNavigation.neighbor(order, card.id, forward, surviving)?.let(::moveTo) },
             onQuickEdit = { field -> onQuickEdit(snapshot.collection.id, card.id, field) }, navigationForward = navigationForward,
             canSwipeBackward = CardNavigation.neighbor(order, card.id, false, surviving) != null,
             canSwipeForward = CardNavigation.neighbor(order, card.id, true, surviving) != null,
             reminderFieldsByCard = reminderFields, activeReminderActivations = activeReminders,
             onSaveReminder = { field, date, entry, reminder ->
-                repository.updateDateReminder(card.id, field, date, entry, reminder)
+                repository.updateDateReminder(card.id, field, date, entry, reminder, expectedBrowseStamp = read.stamp)
                 onReminderChanged()
                 reminders.safeReconcile()
                 if (reminder?.enabled == true) reminders.offerAccess()
-            })
-    } else if (result?.isSuccess == true && (crossCollection || snapshots.any { it.collection.id == currentCollectionId }) && currentId in order) {
-        // A deletion through the full editor also returns here, retaining the original session.
-        LaunchedEffect(currentId, result) { leaveDeleted(currentId) }
-    } else CardDestinationUnavailable(result?.map { it.firstOrNull { s -> s.collection.id == currentCollectionId } }, onBack)
+            }, confirmationStamp = read.stamp, protectDraft = repository::protectSyncEditor)
+    } else if (read != null && currentId in order) {
+        // Remote removal/archival and local deletion all use the same frozen
+        // session, including cross-collection reminder sessions. Missing entire
+        // collections are handled just like missing cards. A covered entry must
+        // wait until it is current before it navigates.
+        LaunchedEffect(currentId, result, isCurrent) { leaveDeleted(currentId) }
+    } else CardDestinationUnavailable(result?.map { it.data.firstOrNull { s -> s.collection.id == currentCollectionId } }, onBack)
 }
 
 @Composable
-private fun CardEditDestination(repository: CollectionRepository, entry: NavBackStackEntry, collectionId: String, cardId: String?,
+private fun CardEditDestination(repository: CollectionRepository, entry: NavBackStackEntry,
+    editorLeases: NavigationEditorLeases, collectionId: String, cardId: String?,
     onBack: () -> Unit, onSaved: (String?) -> Unit, quickFieldId: String? = null) {
+    if (RecoverCommittedEditor(entry, onSaved, onBack)) return
     // Navigation Compose resumes an incoming entry after its transition has
     // finished. Requesting initial text focus during that transition can lose
     // the request or the keyboard handoff from the previous destination.
@@ -428,27 +565,84 @@ private fun CardEditDestination(repository: CollectionRepository, entry: NavBack
         initialFocusReady = lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)
         onDispose { lifecycle.removeObserver(observer) }
     }
-    val result by produceState<Result<CollectionSnapshot?>?>(null, repository, collectionId, cardId) {
-        value = try { Result.success(repository.snapshot(collectionId)) }
+    val result by produceState<Result<SyncEditorRead>?>(null, repository, entry, collectionId, cardId) {
+        value = try { Result.success(editorLeases.read(entry, collectionId)) }
         catch (e: CancellationException) { throw e }
         catch (e: Exception) { Result.failure(e) }
     }
-    val snapshot = result?.getOrNull()
-    if (snapshot != null && !snapshot.collection.archived && (cardId == null || snapshot.cards.any { it.id == cardId }) &&
+    val read = result?.getOrNull()
+    val snapshot = read?.snapshot
+    val imageDraftId = rememberSaveable(collectionId, cardId, quickFieldId) { com.valenting.ratinglist.domain.CollectionRules.newId() }
+    if (read != null && !rememberSyncDraftBase(read.stamp)) {
+        val imageStore = currentImageStore()
+        StaleRestoredEditor {
+            runCatching { imageStore.discard(imageDraftId) }
+            onBack()
+        }
+    } else if (snapshot != null && !snapshot.collection.archived && (cardId == null || snapshot.cards.any { it.id == cardId }) &&
         (quickFieldId == null || snapshot.fields.any { it.id == quickFieldId && !it.archived })) {
-        val imageDraftId = rememberSaveable(collectionId, cardId, quickFieldId) { com.valenting.ratinglist.domain.CollectionRules.newId() }
         val reminders = ReminderRuntime.get(LocalContext.current.applicationContext)
         CardEditorScreen(snapshot, cardId, onBack, onSave = { values ->
-            val saved = if (cardId == null) repository.createCard(collectionId, values, imageDraftId)
-                else if (repository.updateCard(cardId, values, imageDraftId, preserveDateReminders = true)) cardId else null
+            val saved = if (cardId == null) repository.createCard(collectionId, values, imageDraftId, expectedSnapshot = snapshot)
+                else if (repository.updateCard(cardId, values, imageDraftId, preserveDateReminders = true, expectedSnapshot = snapshot)) cardId else null
+            // Record the successful mutation before any suspending post-save work.
+            entry.savedStateHandle[EDITOR_COMMIT_RESULT] = saved.orEmpty()
             // The observer also handles archive/delete paths; complete reconciliation
             // before a saved Date edit reports success, not only after the next resume.
             if (values.keys.any { key -> snapshot.fields.any { it.id == key && it.type == FieldType.DATE.name } })
                 reminders.safeReconcile()
             saved
-        }, onSaved = onSaved, onDelete = { repository.deleteCard(requireNotNull(cardId)) }, quickFieldId = quickFieldId,
+        }, onSaved = onSaved, onDelete = {
+            repository.deleteCard(requireNotNull(cardId), expectedSnapshot = snapshot)
+            entry.savedStateHandle[EDITOR_COMMIT_RESULT] = ""
+        }, quickFieldId = quickFieldId,
             imageDraftId = imageDraftId, initialFocusReady = initialFocusReady)
-    } else CardDestinationUnavailable(result, onBack)
+    } else CardDestinationUnavailable(result?.map { it.snapshot }, onBack)
+}
+
+private const val EDITOR_COMMIT_RESULT = "committedEditorResult"
+
+/** A previously committed save is not a stale unsaved draft. Capture the
+ * navigation entry's receipt before reading a possibly changed/deleted row.
+ * Do not observe it in the current editor composition: the original screen
+ * still completes its normal post-commit cleanup and navigation. */
+@Composable
+private fun RecoverCommittedEditor(entry: NavBackStackEntry, onSaved: (String?) -> Unit, onBack: () -> Unit): Boolean {
+    val result = remember(entry) { entry.savedStateHandle.get<String>(EDITOR_COMMIT_RESULT) } ?: return false
+    var resumed by remember(entry) { mutableStateOf(entry.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) }
+    DisposableEffect(entry) {
+        val observer = LifecycleEventObserver { _, _ -> resumed = entry.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED) }
+        entry.lifecycle.addObserver(observer)
+        resumed = entry.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)
+        onDispose { entry.lifecycle.removeObserver(observer) }
+    }
+    BackHandler { }
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+    if (resumed) SavedEditorNavigation(true, result.takeIf { it.isNotEmpty() }, onSaved, onBack)
+    return true
+}
+
+@Composable
+internal fun rememberSyncDraftBase(stamp: String): Boolean {
+    val original = rememberSaveable { stamp }
+    return original == stamp
+}
+
+@Composable
+private fun StaleRestoredEditor(onBack: () -> Unit) {
+    var discard by rememberSaveable { mutableStateOf(false) }
+    BackHandler { discard = true }
+    Column(Modifier.fillMaxSize()) {
+        ScreenTopBar(onBack = { discard = true })
+        Box(Modifier.weight(1f).fillMaxWidth().padding(22.dp), contentAlignment = Alignment.Center) {
+            Text(stringResource(R.string.sync_stale_restored_editor))
+        }
+    }
+    if (discard) AlertDialog(onDismissRequest = { discard = false },
+        title = { Text(stringResource(R.string.sync_stale_draft_title)) },
+        text = { Text(stringResource(R.string.sync_stale_discard)) },
+        confirmButton = { RatingListDialogButton(onClick = onBack) { Text(stringResource(R.string.action_confirm)) } },
+        dismissButton = { RatingListDialogButton(onClick = { discard = false }) { Text(stringResource(R.string.action_cancel)) } })
 }
 
 /** Use the same real scheduling status as Upcoming, not merely the portable enabled flag.

@@ -2,6 +2,7 @@ package com.valenting.ratinglist.data.cloud
 
 import com.valenting.ratinglist.data.backup.ProfileHead
 import com.valenting.ratinglist.data.local.asState
+import com.valenting.ratinglist.data.sync.SyncEnrollmentRow
 import org.junit.Assert.*
 import org.junit.Test
 import java.util.UUID
@@ -19,26 +20,26 @@ class CloudPolicyTest {
     @Test fun noAutomaticUploadBeforeExplicitChoiceOrForFreshEmptyProfile() {
         val fresh = ProfileHead.fresh().asState()
         val edited = fresh.headForTest().next().asState()
-        assertNull(cloudPlan(null, edited))
-        assertNull(cloudPlan(CloudLink(account), fresh))
-        assertNull(cloudPlan(CloudLink(account, choiceRequired = true), edited))
-        assertFalse(CloudLink(account, choiceRequired = true).allowsUpload(edited, true))
-        assertFalse(CloudLink(account).allowsUpload(fresh, true))
-        assertNull(cloudPlan(CloudLink(account, automatic = false), edited))
-        assertTrue(CloudLink(account, automatic = false).allowsUpload(edited, true))
+        assertNull(cloudPlan(null, edited, false))
+        assertNull(cloudPlan(CloudLink(account), fresh, false))
+        assertNull(cloudPlan(CloudLink(account, choiceRequired = true), edited, false))
+        assertFalse(CloudLink(account, choiceRequired = true).allowsUpload(edited, true, false))
+        assertFalse(CloudLink(account).allowsUpload(fresh, true, false))
+        assertNull(cloudPlan(CloudLink(account, automatic = false), edited, false))
+        assertTrue(CloudLink(account, automatic = false).allowsUpload(edited, true, false))
     }
 
     @Test fun remoteCoverageIsIndependentOfManualCoverageAndRevisionNumber() {
         val head = ProfileHead.fresh().next()
         val manualCovered = head.asState(head.stateId, id(), 10)
         val link = CloudLink(account)
-        assertEquals(CloudPlan(link.generation, head.stateId), cloudPlan(link, manualCovered))
+        assertEquals(CloudPlan(link.generation, head.stateId), cloudPlan(link, manualCovered, false))
         val receipt = CloudReceipt(head.profileId, head.stateId, id(), 20)
-        assertNull(cloudPlan(link.copy(receipt = receipt), manualCovered))
+        assertNull(cloudPlan(link.copy(receipt = receipt), manualCovered, false))
         val divergent = head.copy(stateId = id()).asState()
-        assertNotNull(cloudPlan(link.copy(receipt = receipt), divergent))
-        assertNotNull(cloudPlan(link.copy(receipt = receipt), ProfileHead.fresh().next().asState()))
-        assertTrue(link.copy(receipt = receipt).allowsUpload(manualCovered, true))
+        assertNotNull(cloudPlan(link.copy(receipt = receipt), divergent, false))
+        assertNotNull(cloudPlan(link.copy(receipt = receipt), ProfileHead.fresh().next().asState(), false))
+        assertTrue(link.copy(receipt = receipt).allowsUpload(manualCovered, true, false))
     }
 
     @Test fun linearHistoryRetainsFiveNewestAndNeverTouchesOtherProfiles() {
@@ -73,6 +74,85 @@ class CloudPolicyTest {
         assertTrue(retentionCandidates(listOf(first, same) + newer).isEmpty())
         val later = same.copy(exportedAt = 2)
         assertEquals(listOf(first), retentionCandidates(listOf(first, later) + newer))
+    }
+
+    @Test fun durableEnrollmentDisablesEveryLegacyUploadEvenWithOldLinkSettings() {
+        val state = ProfileHead.fresh().next().asState()
+        val old = CloudLink(account, automatic = true)
+        assertNotNull(cloudPlan(old, state, false))
+        assertNull(cloudPlan(old, state, true))
+        assertFalse(old.allowsUpload(state, true, true))
+        assertFalse(old.allowsUpload(state, false, true))
+        // A paused or missing link is not permission to publish.
+        assertNull(cloudPlan(null, state, true))
+    }
+
+    @Test fun explicitSharedModeStopsLegacyWorkBeforeEnrollmentAndPreservesGeneration() {
+        val state = ProfileHead.fresh().next().asState()
+        val receipt = CloudReceipt(state.profileId, id(), id(), 10)
+        val old = CloudLink(account, choiceRequired = true, receipt = receipt)
+        val shared = old.sharedMode()
+        assertEquals(old.generation, shared.generation)
+        assertEquals(receipt, shared.receipt)
+        assertTrue(shared.syncOnly)
+        assertFalse(shared.automatic)
+        assertFalse(shared.choiceRequired)
+        assertFalse(shared.legacyAllowed(false))
+        assertNull(cloudPlan(shared.copy(automatic = true), state, false))
+        assertFalse(shared.allowsUpload(state, true, false))
+    }
+
+    @Test fun reconnectChecksDurablePermissionIdAndVariantNotEmailOrLinkGeneration() {
+        val binding = SyncEnrollmentRow(accountId = account.permissionId, namespace = "debug",
+            profileId = id(), epochId = id(), replicaId = id(), appliedCommitId = "a".repeat(64),
+            appliedStateId = id(), journalRevision = 0, protocolVersion = 2)
+        requireBoundAccount(binding, account.copy(email = "changed@example.invalid"), "debug")
+        assertTrue(runCatching { requireBoundAccount(binding, account.copy(permissionId = "other"), "debug") }
+            .exceptionOrNull() is CloudBoundAccountMismatch)
+        assertTrue(runCatching { requireBoundAccount(binding, account, "release") }
+            .exceptionOrNull() is CloudBoundAccountMismatch)
+        requireBoundAccount(null, account.copy(permissionId = "other"), "debug")
+    }
+
+    @Test fun ordinaryConnectSharesUnlessOnlyLegacyHistoryRequiresReview() {
+        for (enrolled in listOf(false, true)) for (previous in listOf(false, true))
+            for (shared in listOf(null, id())) for (legacy in listOf(false, true)) {
+                assertEquals(enrolled || previous || shared != null || !legacy,
+                    connectUsesSync("debug", enrolled, previous, shared, legacy))
+                assertEquals(enrolled || previous || shared != null || !legacy,
+                    connectUsesSync("release", enrolled, previous, shared, legacy))
+                assertFalse(connectUsesSync("unknown", enrolled, previous, shared, legacy))
+            }
+        assertTrue(connectUsesSync("debug", false, false, null, false))
+        assertFalse(connectUsesSync("debug", false, false, null, true))
+    }
+
+    @Test fun discoveredProfileFenceSurvivesModeAndGenerationChangesWithoutAuthorizingLegacyWork() {
+        val profile = id()
+        val state = ProfileHead.fresh().next().asState()
+        val link = CloudLink(account).sharedMode(profile)
+        assertEquals(profile, link.expectedJoinProfileId)
+        assertEquals(profile, link.sharedMode().copy(generation = id()).expectedJoinProfileId)
+        assertNull(cloudPlan(link, state, false))
+        assertFalse(link.allowsUpload(state, true, false))
+        assertTrue(runCatching { CloudLink(account, expectedJoinProfileId = profile) }.isFailure)
+        assertTrue(runCatching { link.sharedMode("invalid") }.isFailure)
+    }
+
+    @Test fun legacyWritesAreDisabledInBothVariantsEvenForOldUnenrolledAutomaticLink() {
+        val state = ProfileHead.fresh().next().asState()
+        val old = CloudLink(account, automatic = true, choiceRequired = false)
+        assertNotNull(cloudPlan(old, state, false)) // old persisted settings alone allowed it
+        assertFalse(legacyCloudWritesEnabled("debug"))
+        assertNull(legacyCloudPlan("debug", old, state, false))
+        assertNull(legacyCloudPlan("debug", old, state, true))
+        assertFalse(legacyCloudWritesEnabled("release"))
+        assertNull(legacyCloudPlan("release", old, state, false))
+        assertNull(legacyCloudPlan("release", old, state, true))
+        assertFalse(old.syncOnly)
+        assertTrue(old.legacyAllowed(false)) // existing snapshots remain readable
+        assertFalse(old.sharedMode().legacyAllowed(false))
+        assertFalse(legacyCloudWritesEnabled("unknown"))
     }
 
     private fun com.valenting.ratinglist.data.local.ProfileStateEntity.headForTest() =

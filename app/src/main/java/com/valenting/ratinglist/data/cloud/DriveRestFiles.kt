@@ -19,11 +19,11 @@ internal data class DriveAccount(val email: String, val permissionId: String) {
 
 /** No broad Drive scope, shared folders, updates or access outside the appData
  * namespace. Tokens are held only in memory. Never follow redirects with a token. */
-internal class DriveRestFiles(private val token: String, private val prefix: String) : CloudFiles {
+internal class DriveRestFiles(private val token: String, private val prefix: String) : CloudReservedFiles {
     companion object {
         private const val BASE = "https://www.googleapis.com/drive/v3"
         private const val UPLOAD = "https://www.googleapis.com/upload/drive/v3/files"
-        private const val FILE_FIELDS = "id,name,size,sha256Checksum,appProperties"
+        private const val FILE_FIELDS = "id,name,size,sha256Checksum,appProperties,createdTime"
         private const val MAX_RESPONSE = 8L * 1024 * 1024
         private const val MAX_FILES = 200_000
         private fun query(value: String) = URLEncoder.encode(value, "UTF-8")
@@ -56,18 +56,33 @@ internal class DriveRestFiles(private val token: String, private val prefix: Str
         val properties = json.optJSONObject("appProperties")
         return CloudFile(json.getString("id"), json.getString("name"), json.optString("size").toLongOrNull() ?: -1L,
             json.optString("sha256Checksum").takeIf { it.isNotBlank() },
-            properties?.keys()?.asSequence()?.associateWith { properties.getString(it) }.orEmpty())
+            properties?.keys()?.asSequence()?.associateWith { properties.getString(it) }.orEmpty(),
+            json.optString("createdTime").takeIf { it.isNotBlank() }?.let { java.time.Instant.parse(it).toEpochMilli() })
     }
     suspend fun account(): DriveAccount = request("$BASE/about?fields=${query("user(emailAddress,permissionId)")}") {
         val user = it.json().getJSONObject("user")
         DriveAccount(user.getString("emailAddress"), user.getString("permissionId"))
     }
-    override suspend fun list(): List<CloudFile> {
+    /** Use the authenticated service response clock, never a device clock, for leases.
+     * A missing or malformed Date header cannot authorize expiry. */
+    suspend fun serverTimeMillis(): Long = request("$BASE/about?fields=${query("user(permissionId)")}") { connection ->
+        connection.setRequestProperty("Cache-Control", "no-cache")
+        connection.checked()
+        java.time.ZonedDateTime.parse(requireNotNull(connection.getHeaderField("Date")),
+            java.time.format.DateTimeFormatter.RFC_1123_DATE_TIME).toInstant().toEpochMilli()
+    }
+    override suspend fun list(): List<CloudFile> = listMatchingPrefixes(setOf(prefix))
+
+    /** One paginated inventory for the three private synchronization prefixes.
+     * Exact client-side prefix filtering and the original completeness guards
+     * remain in force; this is not a cache or a transactional Drive listing. */
+    suspend fun listMatchingPrefixes(prefixes: Set<String>): List<CloudFile> {
+        require(prefixes.isNotEmpty() && prefixes.all { it.matches(Regex("[a-z0-9-]+")) })
         val found = mutableListOf<CloudFile>()
         val seen = mutableSetOf<String>()
         var page: String? = null
         do {
-            val queryText = "trashed = false and name contains '$prefix'"
+            val queryText = "trashed = false and (" + prefixes.sorted().joinToString(" or ") { "name contains '$it'" } + ")"
             val url = "$BASE/files?spaces=appDataFolder&pageSize=1000&q=${query(queryText)}" +
                 "&fields=${query("nextPageToken,incompleteSearch,files($FILE_FIELDS)")}" +
                 (page?.let { "&pageToken=${query(it)}" } ?: "")
@@ -76,7 +91,7 @@ internal class DriveRestFiles(private val token: String, private val prefix: Str
             val entries = json.getJSONArray("files")
             for (index in 0 until entries.length()) {
                 val entry = entries.getJSONObject(index)
-                if (entry.getString("name").startsWith(prefix)) found += parse(entry)
+                if (prefixes.any { entry.getString("name").startsWith(it) }) found += parse(entry)
                 require(found.size <= MAX_FILES)
             }
             page = json.optString("nextPageToken").takeIf { it.isNotBlank() }
@@ -85,11 +100,45 @@ internal class DriveRestFiles(private val token: String, private val prefix: Str
         require(found.map { it.id }.distinct().size == found.size) { "Inconsistent Drive listing" }
         return found
     }
-    override suspend fun create(name: String, file: File, properties: Map<String, String>): CloudFile {
+    override suspend fun reserveId(): String = request("$BASE/files/generateIds?count=1&space=appDataFolder&type=files") { connection ->
+        val json = connection.json()
+        require(json.getString("space") == "appDataFolder" && json.getString("kind") == "drive#generatedIds")
+        val ids = json.getJSONArray("ids")
+        require(ids.length() == 1)
+        ids.getString(0).also { fileUrl(it) }
+    }
+
+    override suspend fun findReserved(id: String): CloudFile? = try {
+        request("${fileUrl(id)}?fields=${query("$FILE_FIELDS,spaces,trashed")}") { connection ->
+            val json = connection.json()
+            val spaces = json.getJSONArray("spaces")
+            require(spaces.length() == 1 && spaces.getString(0) == "appDataFolder" && !json.getBoolean("trashed"))
+            parse(json).also { require(it.id == id && it.name.startsWith(prefix)) }
+        }
+    } catch (failure: DriveHttpException) {
+        if (failure.status == 404) null else throw failure
+    }
+
+    override suspend fun createReserved(id: String, name: String, file: File, properties: Map<String, String>): CloudFile {
+        fileUrl(id)
+        return try {
+            createWithId(id, name, file, properties).also { require(it.id == id) }
+        } catch (failure: DriveHttpException) {
+            if (failure.status == 409) throw CloudSlotOccupied()
+            throw failure
+        }
+    }
+
+    override suspend fun create(name: String, file: File, properties: Map<String, String>): CloudFile =
+        createWithId(null, name, file, properties)
+
+    private suspend fun createWithId(id: String?, name: String, file: File, properties: Map<String, String>): CloudFile {
         require(name.startsWith(prefix) && file.isFile && file.length() > 0)
         val mime = if (name.endsWith(".json")) "application/json" else "application/octet-stream"
         val metadata = JSONObject().put("name", name).put("parents", org.json.JSONArray().put("appDataFolder"))
-            .put("mimeType", mime).put("appProperties", JSONObject(properties)).toString().toByteArray(Charsets.UTF_8)
+            .put("mimeType", mime).put("appProperties", JSONObject(properties)).apply {
+                if (id != null) put("id", id)
+            }.toString().toByteArray(Charsets.UTF_8)
         // Resumable protocol avoids holding a large multipart body in memory. Each
         // blob is bounded; on interruption WorkManager retries and reuses finished blobs.
         val session = request("$UPLOAD?uploadType=resumable&fields=${query(FILE_FIELDS)}", "POST") { connection ->

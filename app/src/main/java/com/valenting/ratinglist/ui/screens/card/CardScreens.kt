@@ -46,6 +46,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.valenting.ratinglist.R
+import com.valenting.ratinglist.data.sync.SyncDraftChanged
 import com.valenting.ratinglist.data.local.*
 import com.valenting.ratinglist.domain.*
 import com.valenting.ratinglist.ui.components.*
@@ -112,7 +113,8 @@ fun CardViewScreen(snapshot: CollectionSnapshot, card: CardEntity, onBack: () ->
     onQuickEdit: ((String) -> Unit)? = null, navigationForward: Boolean = true,
     canSwipeBackward: Boolean = true, canSwipeForward: Boolean = true,
     reminderFieldsByCard: Map<String, Set<String>>? = null, activeReminderActivations: Set<String> = emptySet(),
-    onSaveReminder: (suspend (String, PartialDate, DateEntryMetadata, DateReminder?) -> Unit)? = null) {
+    onSaveReminder: (suspend (String, PartialDate, DateEntryMetadata, DateReminder?) -> Unit)? = null,
+    confirmationStamp: String? = null, protectDraft: (() -> AutoCloseable)? = null) {
     val fields = remember(snapshot) { snapshot.activeFields() }
     val values = remember(snapshot, card.id) { snapshot.cardDraft(card.id) }
     val colors = RatingListTokens.colors
@@ -122,6 +124,13 @@ fun CardViewScreen(snapshot: CollectionSnapshot, card: CardEntity, onBack: () ->
     var error by remember { mutableStateOf(false) }
     var reminderFieldId by rememberSaveable(card.id) { mutableStateOf<String?>(null) }
     var reminderEntryId by rememberSaveable(card.id) { mutableStateOf<String?>(null) }
+    var openedStamp by rememberSaveable(card.id) { mutableStateOf<String?>(null) }
+    var staleError by remember { mutableStateOf(false) }
+    val staleConfirmation = (confirmDelete || reminderFieldId != null) && openedStamp != confirmationStamp
+    DisposableEffect(reminderFieldId != null && !staleConfirmation) {
+        val lease = if (reminderFieldId != null && !staleConfirmation) protectDraft?.invoke() else null
+        onDispose { lease?.close() }
+    }
     fun closeReminder() { reminderFieldId = null; reminderEntryId = null }
     val transition = updateTransition(DetailPage(snapshot, card, reminderFieldsByCard?.let { it[card.id].orEmpty() }), label = "cardDetailPage")
     // Same-card refreshes (including quick edits) reuse the page and its scroll state.
@@ -133,7 +142,7 @@ fun CardViewScreen(snapshot: CollectionSnapshot, card: CardEntity, onBack: () ->
     Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))) {
         ScreenTopBar(onBack = onBack, backEnabled = !busy, actionWidth = 100.dp) {
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
-                RatingListSquareButton(onClick = { confirmDelete = true },
+                RatingListSquareButton(onClick = { openedStamp = confirmationStamp; confirmDelete = true },
                     modifier = Modifier.testTag("deleteCard"), enabled = !busy) {
                     Icon(painterResource(R.drawable.ic_delete), stringResource(R.string.action_delete_card))
                 }
@@ -163,14 +172,14 @@ fun CardViewScreen(snapshot: CollectionSnapshot, card: CardEntity, onBack: () ->
                     onQuickEdit = if (interactive && onQuickEdit != null) { field -> quickEdit.value?.invoke(field) } else null,
                     galleryEnabled = interactive, reminderFields = page.reminderFields, activeReminderActivations = activeReminderActivations,
                     onReminder = if (interactive && onSaveReminder != null) { field, occurrence ->
-                        reminderFieldId = field; reminderEntryId = occurrence
+                        openedStamp = confirmationStamp; reminderFieldId = field; reminderEntryId = occurrence
                     } else null)
                 SwipeBoundaryFade(boundary)
             }
         }
         Spacer(Modifier.navigationBarsPadding())
     }
-    if (confirmDelete) AlertDialog(onDismissRequest = { confirmDelete = false },
+    if (confirmDelete && !staleConfirmation) AlertDialog(onDismissRequest = { confirmDelete = false },
         title = { Text(stringResource(R.string.action_delete_permanently)) },
         text = {
             val primary = fields.single { it.isPrimary }
@@ -185,6 +194,7 @@ fun CardViewScreen(snapshot: CollectionSnapshot, card: CardEntity, onBack: () ->
             scope.launch {
                 try { onDelete(); onDeleted() }
                 catch (e: CancellationException) { throw e }
+                catch (_: BrowseActionChanged) { staleError = true }
                 catch (_: Exception) { error = true }
                 finally { busy = false }
             }
@@ -195,7 +205,7 @@ fun CardViewScreen(snapshot: CollectionSnapshot, card: CardEntity, onBack: () ->
     val selectedEntries = selectedRow?.dateEntryMetadata?.let(DateEntryMetadataCodec::decode).orEmpty()
     val selectedIndex = selectedEntries.indexOfFirst { it.id == reminderEntryId }
     val selectedDate = if (selectedIndex >= 0) PartialDate.decodeList(selectedRow?.textValue.orEmpty()).getOrNull(selectedIndex) else null
-    if (selectedField != null && selectedDate != null && onSaveReminder != null) {
+    if (selectedField != null && selectedDate != null && onSaveReminder != null && !staleConfirmation) {
         val entry = selectedEntries[selectedIndex]
         key(card.id, selectedField.id, entry.id, selectedDate, entry.reminder) {
             ReminderEditor(selectedDate, entry.reminder, onClose = { closeReminder() }, onConfirm = { next ->
@@ -205,6 +215,7 @@ fun CardViewScreen(snapshot: CollectionSnapshot, card: CardEntity, onBack: () ->
                     scope.launch {
                         try { onSaveReminder(selectedField.id, selectedDate, entry, next) }
                         catch (e: CancellationException) { throw e }
+                        catch (_: BrowseActionChanged) { staleError = true }
                         catch (_: Exception) { error = true }
                         finally { busy = false }
                     }
@@ -214,6 +225,9 @@ fun CardViewScreen(snapshot: CollectionSnapshot, card: CardEntity, onBack: () ->
     }
     if (busy) CardSavingDialog()
     if (error) CardSaveError { error = false }
+    if (staleError || staleConfirmation || (reminderFieldId != null && selectedDate == null)) StaleBrowseActionDialog {
+        confirmDelete = false; closeReminder(); staleError = false
+    }
 }
 
 
@@ -231,6 +245,7 @@ private fun CardDetailFields(snapshot: CollectionSnapshot, cardId: String, clock
     val listState = rememberLazyListState(initialFirstVisibleItemIndex = firstReminder)
     var galleryField by rememberSaveable(cardId) { mutableStateOf<String?>(null) }
     var galleryIndex by rememberSaveable(cardId) { mutableIntStateOf(0) }
+    var galleryStamp by rememberSaveable(cardId) { mutableStateOf<String?>(null) }
     val colors = RatingListTokens.colors
     RatingListLazyColumn(Modifier.fillMaxSize().then(swipeModifier).testTag("cardViewFields"),
         state = listState, contentPadding = PaddingValues(vertical = 20.dp),
@@ -259,7 +274,9 @@ private fun CardDetailFields(snapshot: CollectionSnapshot, cardId: String, clock
                     detail = true, highlighted = highlighted) {
                     val type = FieldType.valueOf(field.type)
                     if (imageHashes.isNotEmpty()) {
-                        ImageDetailPanel(imageHashes, galleryEnabled, onOpen = { index -> galleryIndex = index; galleryField = field.id },
+                        ImageDetailPanel(imageHashes, galleryEnabled, onOpen = { index ->
+                            galleryIndex = index; galleryStamp = galleryIdentity(imageHashes); galleryField = field.id
+                        },
                             onQuickEdit = onQuickEdit?.let { edit -> { edit(field.id) } },
                             playAnimation = galleryEnabled && galleryField == null)
                     } else if (type in listOf(FieldType.DATE, FieldType.DATES) && display.isNotBlank()) {
@@ -312,12 +329,19 @@ private fun CardDetailFields(snapshot: CollectionSnapshot, cardId: String, clock
             }
         }
     }
-    val gallery = fields.firstOrNull { it.id == galleryField }
-    if (gallery != null && galleryEnabled) {
-        val hashes = ImageValues.decode(values[gallery.id].orEmpty())
-        if (galleryIndex in hashes.indices) ImageGallery(gallery.name, hashes, galleryIndex) { galleryField = null }
+    val gallery = fields.firstOrNull { it.id == galleryField && it.type == FieldType.IMAGES.name }
+    val hashes = remember(gallery, values) { gallery?.let { ImageValues.decode(values[it.id].orEmpty()) }.orEmpty() }
+    val identity = remember(hashes) { galleryIdentity(hashes) }
+    val galleryCurrent = gallery != null && galleryIndex in hashes.indices && galleryStamp == identity
+    LaunchedEffect(galleryField, galleryCurrent) {
+        if (galleryField != null && !galleryCurrent) { galleryField = null; galleryStamp = null }
     }
+    if (gallery != null && galleryCurrent && galleryEnabled)
+        ImageGallery(gallery.name, hashes, galleryIndex) { galleryField = null; galleryStamp = null }
 }
+
+private fun galleryIdentity(hashes: List<String>): String = java.security.MessageDigest.getInstance("SHA-256")
+    .digest(hashes.joinToString(",").toByteArray(Charsets.UTF_8)).joinToString("") { "%02x".format(it) }
 
 @Composable
 fun CardEditorScreen(snapshot: CollectionSnapshot, cardId: String?, onBack: () -> Unit,
@@ -372,6 +396,7 @@ fun CardEditorScreen(snapshot: CollectionSnapshot, cardId: String?, onBack: () -
     fun isLeaving() = leavingManually || committed
     val leaving = isLeaving()
     var error by remember { mutableStateOf(false) }
+    var staleDraft by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val editorListState = rememberLazyListState()
     val focus = LocalFocusManager.current
@@ -473,7 +498,7 @@ fun CardEditorScreen(snapshot: CollectionSnapshot, cardId: String?, onBack: () -
                 committed = true
                 runCatching { imageStore.discard(imageDraft) }
             } catch (e: CancellationException) { throw e }
-            catch (e: Exception) { Log.e(EDITOR_LOG_TAG, "Card database save failed", e); error = true }
+            catch (e: Exception) { Log.e(EDITOR_LOG_TAG, "Card database save failed", e); staleDraft = e is SyncDraftChanged; error = true }
             finally { busy = false }
         }
     }
@@ -489,7 +514,7 @@ fun CardEditorScreen(snapshot: CollectionSnapshot, cardId: String?, onBack: () -
                 committed = true
                 runCatching { imageStore.discard(imageDraft) }
             } catch (e: CancellationException) { throw e }
-            catch (e: Exception) { Log.e(EDITOR_LOG_TAG, "Card database deletion failed", e); error = true }
+            catch (e: Exception) { Log.e(EDITOR_LOG_TAG, "Card database deletion failed", e); staleDraft = e is SyncDraftChanged; error = true }
             finally { busy = false }
         }
     }
@@ -874,7 +899,7 @@ fun CardEditorScreen(snapshot: CollectionSnapshot, cardId: String?, onBack: () -
         } })
     if (busy && !leaving) CardSavingDialog()
     SavedEditorNavigation(committed, committedId, onSaved, onBack)
-    if (error) CardSaveError { error = false }
+    if (error) CardSaveError(staleDraft = staleDraft) { error = false }
 }
 
 @Composable
@@ -952,6 +977,7 @@ private fun CardSavingDialog() = AlertDialog(onDismissRequest = {}, title = { Te
     text = { Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { CircularProgressIndicator() } }, confirmButton = {})
 
 @Composable
-private fun CardSaveError(onClose: () -> Unit) = AlertDialog(onDismissRequest = onClose,
-    title = { Text(stringResource(R.string.save_error_title)) }, text = { Text(stringResource(R.string.save_error_message)) },
+private fun CardSaveError(staleDraft: Boolean = false, onClose: () -> Unit) = AlertDialog(onDismissRequest = onClose,
+    title = { Text(stringResource(if (staleDraft) R.string.sync_stale_draft_title else R.string.save_error_title)) },
+    text = { Text(stringResource(if (staleDraft) R.string.sync_stale_draft_message else R.string.save_error_message)) },
     confirmButton = { RatingListDialogButton(onClick = onClose) { Text(stringResource(R.string.action_close)) } })

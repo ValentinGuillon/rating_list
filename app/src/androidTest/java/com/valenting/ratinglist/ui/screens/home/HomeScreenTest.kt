@@ -96,6 +96,69 @@ class HomeScreenTest {
         warning.assertDoesNotExist()
     }
 
+    @Test fun sharedProfileDoesNotDemandAnAdditionalLocalBackup() {
+        val dirty = com.valenting.ratinglist.data.local.ProfileStateEntity(profileId = "profile", revision = 1,
+            stateId = "changed", parentStateId = "empty")
+        compose.setContent {
+            RatingListTheme(darkTheme = false) {
+                RatingListLanguage(AppLanguage.ENGLISH) {
+                    HomeScreen(false, {}, {}, onImport = {}, onExport = {}, backupState = dirty,
+                        sharedProfile = true, cloudSection = { _ -> androidx.compose.material3.Text("Shared status") })
+                }
+            }
+        }
+        compose.onNodeWithContentDescription("Profile has changes not backed up").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Home menu").performClick()
+        compose.onNodeWithText("Import / Export").performClick()
+        compose.onNodeWithText("Profile has changes not backed up").assertDoesNotExist()
+        compose.onNodeWithText("Shared status").assertIsDisplayed()
+    }
+
+    @Test fun sharedConflictWarningUpdatesLiveOpensImportExportAndHidesDuringReorder() {
+        val dirty = com.valenting.ratinglist.data.local.ProfileStateEntity(profileId = "profile", revision = 1,
+            stateId = "changed", parentStateId = "empty")
+        var conflict by mutableStateOf(false)
+        var shared by mutableStateOf(true)
+        var language by mutableStateOf(AppLanguage.ENGLISH)
+        compose.setContent {
+            RatingListTheme(darkTheme = false) {
+                RatingListLanguage(language) {
+                    HomeScreen(false, {}, {}, collections = listOf(HomeCollection("a", "First", 1)),
+                        onImport = {}, onExport = {}, onReminders = {}, backupState = dirty,
+                        sharedProfile = shared, syncConflict = conflict,
+                        cloudSection = { _ -> androidx.compose.material3.Text("Shared status") },
+                        onReorderCollections = { _, _ -> })
+                }
+            }
+        }
+        val warning = compose.onNodeWithContentDescription("Review conflicts")
+        val legacy = compose.onNodeWithContentDescription("Profile has changes not backed up")
+        warning.assertDoesNotExist()
+        legacy.assertDoesNotExist()
+        compose.runOnIdle { conflict = true }
+        warning.assertIsDisplayed().assertIsEnabled()
+        legacy.assertDoesNotExist()
+        val menu = compose.onNodeWithContentDescription("Home menu")
+        assertTrue(warning.getBoundsInRoot().right.value <= menu.getBoundsInRoot().left.value + 1f)
+        warning.performClick()
+        compose.onNodeWithText("Import / Export").assertIsDisplayed()
+        compose.onNodeWithText("Shared status").assertIsDisplayed()
+        compose.onNodeWithText("Close").performClick()
+        compose.onNodeWithText("First").performTouchInput { longClick() }
+        warning.assertDoesNotExist()
+        compose.onNodeWithContentDescription("Return").performClick()
+        warning.assertIsDisplayed()
+        compose.runOnIdle { language = AppLanguage.FRENCH }
+        warning.assertDoesNotExist()
+        compose.onNodeWithContentDescription("Examiner les conflits").assertIsDisplayed()
+        compose.runOnIdle { language = AppLanguage.ENGLISH; conflict = false }
+        warning.assertDoesNotExist()
+        legacy.assertDoesNotExist()
+        compose.runOnIdle { conflict = true; shared = false }
+        warning.assertDoesNotExist()
+        legacy.assertIsDisplayed()
+    }
+
     @Test fun collectionReorderStagesMovesAndHidesOrdinaryControls() {
         val initial = listOf(HomeCollection("a", "First", 1), HomeCollection("b", "Second", 2))
         var saved by mutableStateOf(initial)

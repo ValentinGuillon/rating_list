@@ -58,7 +58,8 @@ fun CollectionScreen(snapshot: CollectionSnapshot, onBack: () -> Unit,
     searchToken: String?, onSearchChange: (String) -> Unit, listState: LazyListState,
     searchExpanded: Boolean, onSearchExpandedChange: (Boolean) -> Unit,
     onSort: suspend (String, Boolean, String, String) -> Unit, onSorted: () -> Unit,
-    onDeleteCards: (suspend (Set<String>) -> Unit)? = null) {
+    onDeleteCards: (suspend (Set<String>) -> Unit)? = null, confirmationStamp: String? = null,
+    protectDraft: (() -> AutoCloseable)? = null) {
     var selectionMode by rememberSaveable { mutableStateOf(false) }
     var selectedIds by rememberSaveable { mutableStateOf(arrayListOf<String>()) }
     var confirmSelectedDeletion by rememberSaveable { mutableStateOf(false) }
@@ -71,6 +72,10 @@ fun CollectionScreen(snapshot: CollectionSnapshot, onBack: () -> Unit,
     var busy by remember { mutableStateOf(false) }
     var sortSaving by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf(false) }
+    var staleError by remember { mutableStateOf(false) }
+    var openedStamp by rememberSaveable { mutableStateOf<String?>(null) }
+    var confirmedIds by rememberSaveable { mutableStateOf(arrayListOf<String>()) }
+    var renameSaving by remember { mutableStateOf(false) }
     val colors = RatingListTokens.colors
     val scope = rememberCoroutineScope()
     var sortDialog by rememberSaveable { mutableStateOf(false) }
@@ -83,12 +88,15 @@ fun CollectionScreen(snapshot: CollectionSnapshot, onBack: () -> Unit,
     val storedTarget = snapshot.sortTargetId()
     val storedDescending = snapshot.targetDescending()
     val storedStrategy = snapshot.collection.sortStrategy
-    val target = pendingSort?.first ?: storedTarget
+    // An in-flight local preference write can be overtaken by a shared
+    // template change. Never index a field that no longer exists/is sortable.
+    val validPending = pendingSort?.takeIf { p -> p.first == ADDED_SORT || fields.any { it.id == p.first && it.sortable } }
+    val target = validPending?.first ?: storedTarget
     val added = target == ADDED_SORT
     val sort = fields.firstOrNull { it.id == target && it.sortable } ?: primary
-    val descending = pendingSort?.second ?: storedDescending
+    val descending = validPending?.second ?: storedDescending
     val sortType = if (added) FieldType.TEXT else FieldType.valueOf(sort.type)
-    val strategy = pendingSort?.third ?: storedStrategy
+    val strategy = validPending?.third ?: storedStrategy
     val options = SortOptions.decode(sortType, strategy)
     val reverseMode = if (added) !descending else sortType.isReverseSortMode(descending)
     val rawCriteria = remember(snapshot, searchToken) { searchToken?.let(SearchCodec::decode) ?: snapshot.savedSearch() }
@@ -96,8 +104,8 @@ fun CollectionScreen(snapshot: CollectionSnapshot, onBack: () -> Unit,
     LaunchedEffect(rawCriteria, criteria) {
         if (rawCriteria != criteria) onSearchChange(SearchCodec.encode(criteria))
     }
-    LaunchedEffect(storedTarget, storedDescending, storedStrategy, pendingSort) {
-        if (pendingSort == Triple(storedTarget, storedDescending, storedStrategy)) pendingSort = null
+    LaunchedEffect(snapshot, pendingSort) {
+        if (pendingSort != validPending || pendingSort == Triple(storedTarget, storedDescending, storedStrategy)) pendingSort = null
     }
     val quickField = if (added) primary else sort
     val quickType = FieldType.valueOf(quickField.type)
@@ -111,6 +119,23 @@ fun CollectionScreen(snapshot: CollectionSnapshot, onBack: () -> Unit,
     val visibleCards = result.cards
     val randomCards = result.randomCandidates
     val selectedCards = visibleCards.filter { it.id in selectedIds }
+    val confirmationOpen = removeDialog || renameDialog || deleteDialog || confirmSelectedDeletion ||
+        sortDialog || strategyDialog || advancedDialog || quickDialog
+    val staleConfirmation = !renameSaving && confirmationOpen && (openedStamp != confirmationStamp ||
+        (confirmSelectedDeletion && confirmedIds.toSet() != selectedCards.map { it.id }.toSet()))
+    // Rename contains unsaved user input, unlike a simple deletion confirmation.
+    // Reuse the existing editor gate while the dialog is present. A write that
+    // was already in flight, or a restored dialog, still needs its stamp check.
+    DisposableEffect(renameDialog && !staleConfirmation) {
+        val lease = if (renameDialog && !staleConfirmation) protectDraft?.invoke() else null
+        onDispose { lease?.close() }
+    }
+    fun beginConfirmation() { openedStamp = confirmationStamp }
+    fun closeStaleConfirmation() {
+        removeDialog = false; renameDialog = false; deleteDialog = false; confirmSelectedDeletion = false
+        sortDialog = false; strategyDialog = false; advancedDialog = false; quickDialog = false
+        staleError = false
+    }
     LaunchedEffect(visibleCards) {
         val valid = visibleCards.map { it.id }.toSet()
         selectedIds = ArrayList(selectedIds.filter { it in valid })
@@ -181,8 +206,8 @@ fun CollectionScreen(snapshot: CollectionSnapshot, onBack: () -> Unit,
     }
     fun deleteSelected() {
         val callback = onDeleteCards ?: return
-        if (operationsLocked() || selectedCards.isEmpty()) return
-        val ids = selectedCards.map { it.id }.toSet()
+        if (operationsLocked() || selectedCards.isEmpty() || staleConfirmation) return
+        val ids = confirmedIds.toSet()
         confirmSelectedDeletion = false
         busy = true
         scope.launch {
@@ -191,6 +216,7 @@ fun CollectionScreen(snapshot: CollectionSnapshot, onBack: () -> Unit,
                 exitSelection()
                 onSorted()
             } catch (e: CancellationException) { throw e }
+            catch (_: BrowseActionChanged) { staleError = true }
             catch (_: Exception) { error = true }
             finally { busy = false }
         }
@@ -226,13 +252,14 @@ fun CollectionScreen(snapshot: CollectionSnapshot, onBack: () -> Unit,
         }
     }
     fun remove(archive: Boolean) {
-        if (operationsLocked()) return
+        if (operationsLocked() || staleConfirmation) return
         busy = true
         scope.launch {
             try {
                 if (archive) onArchive() else onDelete()
                 onRemoved()
             } catch (e: CancellationException) { throw e }
+            catch (_: BrowseActionChanged) { staleError = true }
             catch (_: Exception) { error = true }
             finally { busy = false }
         }
@@ -259,7 +286,7 @@ fun CollectionScreen(snapshot: CollectionSnapshot, onBack: () -> Unit,
                     })
                     DropdownMenuItem(text = { Text(stringResource(R.string.action_rename_collection)) }, onClick = {
                         menu = false
-                        if (!operationsLocked()) { renameDialog = true }
+                        if (!operationsLocked()) { beginConfirmation(); renameDialog = true }
                     })
                     if (onDeleteCards != null) {
                         HorizontalDivider()
@@ -269,7 +296,7 @@ fun CollectionScreen(snapshot: CollectionSnapshot, onBack: () -> Unit,
                     }
                     DropdownMenuItem(text = { Text(stringResource(R.string.action_remove_collection)) }, onClick = {
                         menu = false
-                        if (!operationsLocked()) { removeDialog = true }
+                        if (!operationsLocked()) { beginConfirmation(); removeDialog = true }
                     })
                 }
             }
@@ -280,7 +307,9 @@ fun CollectionScreen(snapshot: CollectionSnapshot, onBack: () -> Unit,
                 Spacer(Modifier.weight(1f))
                 Text(selectedCards.size.toString(), modifier = Modifier.testTag("selectedCardCount")
                     .padding(horizontal = 8.dp), style = MaterialTheme.typography.titleMedium)
-                RatingListSquareButton(onClick = { confirmSelectedDeletion = true }, modifier = Modifier.testTag("deleteSelectedCards"),
+                RatingListSquareButton(onClick = {
+                    beginConfirmation(); confirmedIds = ArrayList(selectedCards.map { it.id }); confirmSelectedDeletion = true
+                }, modifier = Modifier.testTag("deleteSelectedCards"),
                     enabled = !busy && selectedCards.isNotEmpty(), destructive = true) {
                     Icon(painterResource(R.drawable.ic_delete), stringResource(R.string.action_delete_cards))
                 }
@@ -312,11 +341,11 @@ fun CollectionScreen(snapshot: CollectionSnapshot, onBack: () -> Unit,
                         "${sort.position + 1}. ${sort.name}" else sort.name
                     val hasOptions = SortOptions.entries(sortType).isNotEmpty()
                     RatingListButton(if (hasOptions) fieldName else stringResource(R.string.sort_label, fieldName),
-                        { if (!operationsLocked()) { dismissInput(); sortDialog = true } },
+                        { if (!operationsLocked()) { dismissInput(); beginConfirmation(); sortDialog = true } },
                         Modifier.weight(1f).height(48.dp).testTag("sortCards"), enabled = !busy,
                         contentPadding = PaddingValues(horizontal = 4.dp, vertical = 4.dp), maxLines = 1)
                     if (hasOptions) RatingListSquareButton(onClick = {
-                        if (!operationsLocked()) { dismissInput(); strategyDialog = true }
+                        if (!operationsLocked()) { dismissInput(); beginConfirmation(); strategyDialog = true }
                     }, modifier = Modifier.testTag("sortStrategyButton"), enabled = !busy) {
                         Icon(painterResource(R.drawable.ic_sort_options), stringResource(R.string.sort_strategy))
                     }
@@ -358,7 +387,7 @@ fun CollectionScreen(snapshot: CollectionSnapshot, onBack: () -> Unit,
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp),
                         verticalAlignment = Alignment.CenterVertically) {
                         RatingListSquareButton(onClick = {
-                            if (!operationsLocked()) { advancedDialog = true; dismissInput() }
+                            if (!operationsLocked()) { beginConfirmation(); advancedDialog = true; dismissInput() }
                         }, modifier = Modifier.testTag("openAdvancedSearch")
                             .focusPreservingRegion(regions, "advanced-search"), enabled = !busy) {
                             Icon(painterResource(R.drawable.ic_advanced_search), stringResource(R.string.search_advanced))
@@ -382,7 +411,7 @@ fun CollectionScreen(snapshot: CollectionSnapshot, onBack: () -> Unit,
                                 }
                             } else {
                                 SearchSelectRow(fieldSearchLabel(quickField, fields), searchSummary(criteria[quickField.id], snapshot),
-                                    criteria[quickField.id] != null, "quickSearchField", { quickDialog = true }, { applyCriterion(quickField.id, null) })
+                                    criteria[quickField.id] != null, "quickSearchField", { beginConfirmation(); quickDialog = true }, { applyCriterion(quickField.id, null) })
                             }
                         }
                     }
@@ -444,7 +473,7 @@ fun CollectionScreen(snapshot: CollectionSnapshot, onBack: () -> Unit,
             }, Modifier.weight(1f), enabled = !busy)
         } else Spacer(Modifier.navigationBarsPadding())
     }
-    if (confirmSelectedDeletion && selectionMode) AlertDialog(onDismissRequest = { confirmSelectedDeletion = false },
+    if (!staleConfirmation && confirmSelectedDeletion && selectionMode) AlertDialog(onDismissRequest = { confirmSelectedDeletion = false },
         title = { Text(stringResource(R.string.action_delete_permanently)) },
         text = {
             RatingListLazyColumn(Modifier.fillMaxWidth().heightIn(max = 300.dp),
@@ -462,35 +491,41 @@ fun CollectionScreen(snapshot: CollectionSnapshot, onBack: () -> Unit,
             modifier = Modifier.testTag("confirmDeleteSelectedCards")) {
             Text(stringResource(R.string.action_delete_permanently), color = colors.duplicate)
         } }, dismissButton = { RatingListDialogButton({ confirmSelectedDeletion = false }) { Text(stringResource(R.string.action_cancel)) } })
-    if (sortDialog) CollectionSortDialog(fields.filter { it.sortable }, target,
+    if (!staleConfirmation && sortDialog) CollectionSortDialog(fields.filter { it.sortable }, target,
         onClose = { sortDialog = false }, onSelect = { id ->
             val type = snapshot.targetType(id)
             saveSort(id, if (id == ADDED_SORT) !reverseMode else type.sortDescendingForMode(reverseMode), if (id == target) strategy else "DEFAULT")
         })
-    if (strategyDialog) SortStrategyDialog(sortType, options, { strategyDialog = false }) {
+    if (!staleConfirmation && strategyDialog) SortStrategyDialog(sortType, options, { strategyDialog = false }) {
         saveSort(target, descending, SortOptions.token(sortType, it))
     }
-    if (quickDialog) FieldSearchDialog(snapshot, quickField, criteria[quickField.id], { quickDialog = false }) {
+    if (!staleConfirmation && quickDialog) FieldSearchDialog(snapshot, quickField, criteria[quickField.id], { quickDialog = false }) {
         applyCriterion(quickField.id, it); quickDialog = false
     }
-    if (advancedDialog) AdvancedSearchDialog(snapshot, criteria, { advancedDialog = false }) {
+    if (!staleConfirmation && advancedDialog) AdvancedSearchDialog(snapshot, criteria, { advancedDialog = false }) {
         changeSearch(it); advancedDialog = false
     }
-    if (renameDialog) RenameCollectionDialog(snapshot.collection.id, snapshot.collection.name, collections,
-        onClose = { renameDialog = false }, onRename = onRename, onRenamed = { renameDialog = false; onRenamed() })
-    if (removeDialog) AlertDialog(onDismissRequest = { removeDialog = false },
+    if (!staleConfirmation && renameDialog) RenameCollectionDialog(snapshot.collection.id, snapshot.collection.name, collections,
+        onClose = { renameDialog = false }, onRename = { name ->
+            renameSaving = true
+            try { onRename(name) }
+            catch (e: BrowseActionChanged) { renameDialog = false; staleError = true; throw e }
+            finally { renameSaving = false }
+        }, onRenamed = { renameDialog = false; onRenamed() })
+    if (!staleConfirmation && removeDialog) AlertDialog(onDismissRequest = { removeDialog = false },
         title = { Text(stringResource(R.string.action_remove_collection)) },
         text = { Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(stringResource(R.string.remove_collection_message, snapshot.collection.name))
             RatingListButton(stringResource(R.string.action_archive), { removeDialog = false; remove(true) }, Modifier.fillMaxWidth())
             RatingListButton(stringResource(R.string.action_delete_permanently), { removeDialog = false; deleteDialog = true }, Modifier.fillMaxWidth(), destructive = true)
         } }, confirmButton = { RatingListDialogButton(onClick = { removeDialog = false }) { Text(stringResource(R.string.action_cancel)) } })
-    if (deleteDialog) AlertDialog(onDismissRequest = { deleteDialog = false },
+    if (!staleConfirmation && deleteDialog) AlertDialog(onDismissRequest = { deleteDialog = false },
         title = { Text(stringResource(R.string.action_delete_permanently)) },
         text = { Text(stringResource(R.string.delete_collection_message, snapshot.collection.name, snapshot.cards.size)) },
         confirmButton = { RatingListDialogButton(onClick = { deleteDialog = false; remove(false) }) { Text(stringResource(R.string.action_delete_permanently), color = colors.duplicate) } },
         dismissButton = { RatingListDialogButton(onClick = { deleteDialog = false }) { Text(stringResource(R.string.action_cancel)) } })
     if (error) SaveErrorDialog { error = false }
+    if (staleError || staleConfirmation) StaleBrowseActionDialog(::closeStaleConfirmation)
     if (busy) AlertDialog(onDismissRequest = {}, title = { Text(stringResource(R.string.saving)) },
         text = { Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { CircularProgressIndicator() } }, confirmButton = {})
 }
@@ -514,10 +549,14 @@ private fun CollectionSortDialog(fields: List<FieldEntity>, selectedId: String,
 
 @Composable
 fun ArchivedCollectionsScreen(collections: List<CollectionSummary>, onBack: () -> Unit,
-    onRestore: suspend (String) -> Unit, onDelete: suspend (String) -> Unit, onRestored: (String) -> Unit) {
+    onRestore: suspend (String) -> Unit, onDelete: suspend (String) -> Unit, onRestored: (String) -> Unit,
+    confirmationStamp: String? = null) {
     var selectedId by rememberSaveable { mutableStateOf<String?>(null) }
     var deleting by rememberSaveable { mutableStateOf(false) }
     val selected = collections.firstOrNull { it.id == selectedId && it.archived }
+    var openedStamp by rememberSaveable { mutableStateOf<String?>(null) }
+    var staleError by remember { mutableStateOf(false) }
+    val staleConfirmation = selectedId != null && (openedStamp != confirmationStamp || selected == null)
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
@@ -526,16 +565,18 @@ fun ArchivedCollectionsScreen(collections: List<CollectionSummary>, onBack: () -
     fun select(id: String, delete: Boolean) {
         if (busy) return
         deleting = delete
+        openedStamp = confirmationStamp
         selectedId = id
     }
     fun applySelection(id: String, delete: Boolean) {
-        if (busy) return
+        if (busy || staleConfirmation) return
         selectedId = null
         busy = true
         scope.launch {
             try {
                 if (delete) onDelete(id) else { onRestore(id); onRestored(id) }
             } catch (e: CancellationException) { throw e }
+            catch (_: BrowseActionChanged) { staleError = true }
             catch (_: Exception) { error = true }
             finally { busy = false }
         }
@@ -567,7 +608,7 @@ fun ArchivedCollectionsScreen(collections: List<CollectionSummary>, onBack: () -
         }
         Spacer(Modifier.navigationBarsPadding())
     }
-    if (selected != null && !busy) AlertDialog(onDismissRequest = { selectedId = null },
+    if (selected != null && !busy && !staleConfirmation) AlertDialog(onDismissRequest = { selectedId = null },
         title = { Text(stringResource(if (deleting) R.string.action_delete_permanently else R.string.restore_collection_title)) },
         text = { Text(if (deleting) stringResource(R.string.delete_collection_message, selected.name, selected.cardCount)
             else stringResource(R.string.restore_existing_message, selected.name)) },
@@ -578,6 +619,7 @@ fun ArchivedCollectionsScreen(collections: List<CollectionSummary>, onBack: () -
         } },
         dismissButton = { RatingListDialogButton(onClick = { selectedId = null }) { Text(stringResource(R.string.action_cancel)) } })
     if (error) SaveErrorDialog { error = false }
+    if (staleError || staleConfirmation) StaleBrowseActionDialog { staleError = false; selectedId = null }
     if (busy) AlertDialog(onDismissRequest = {}, title = { Text(stringResource(R.string.saving)) },
         text = { Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { CircularProgressIndicator() } }, confirmButton = {})
 }

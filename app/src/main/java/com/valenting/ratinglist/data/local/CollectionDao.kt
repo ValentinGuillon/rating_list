@@ -24,6 +24,11 @@ interface CollectionDao {
         GROUP BY c.id ORDER BY c.creationOrder, c.id""")
     fun observeCollections(): Flow<List<CollectionSummary>>
 
+    @Query("""SELECT c.id, c.name, c.nameKey, c.archived, COUNT(k.id) AS cardCount
+        FROM collections c LEFT JOIN cards k ON c.id = k.collectionId
+        GROUP BY c.id ORDER BY c.creationOrder, c.id""")
+    suspend fun collectionSummaries(): List<CollectionSummary>
+
     // Observe all tables that determine reminder eligibility, including archive changes.
     @Query("SELECT v.* FROM field_values v JOIN fields f ON v.fieldId = f.id JOIN collections c ON v.collectionId = c.id JOIN cards k ON v.cardId = k.id WHERE v.dateEntryMetadata IS NOT NULL")
     fun observeReminderRows(): Flow<List<FieldValueEntity>>
@@ -32,6 +37,7 @@ interface CollectionDao {
     suspend fun allCollections(): List<CollectionEntity>
 
     @Query("DELETE FROM field_values") suspend fun deleteAllValues()
+    @Query("DELETE FROM field_values WHERE collectionId = :collectionId") suspend fun deleteCollectionValues(collectionId: String)
     @Query("DELETE FROM collections") suspend fun deleteAllCollections()
 
     @Query("SELECT * FROM collections WHERE id = :id")
@@ -43,7 +49,7 @@ interface CollectionDao {
     @Query("SELECT * FROM cards WHERE id = :id")
     suspend fun card(id: String): CardEntity?
     @Query("SELECT v.textValue FROM field_values v JOIN fields f ON v.fieldId = f.id WHERE f.type = 'IMAGES'")
-    suspend fun allImageValues(): List<String?>
+    suspend fun allImageValues(): List<String>
     @Query("SELECT * FROM field_values WHERE collectionId = :collectionId ORDER BY cardId, fieldId")
     suspend fun values(collectionId: String): List<FieldValueEntity>
     @Query("SELECT o.* FROM choice_options o JOIN fields f ON o.fieldId = f.id WHERE f.collectionId = :collectionId ORDER BY o.fieldId, o.position, o.id")

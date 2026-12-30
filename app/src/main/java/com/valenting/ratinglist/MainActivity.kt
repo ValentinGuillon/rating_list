@@ -16,6 +16,8 @@ import androidx.compose.material3.Surface
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.layout.padding
 import com.valenting.ratinglist.data.images.AndroidImageStorage
+import com.valenting.ratinglist.data.cloud.CloudRuntime
+import com.valenting.ratinglist.data.cloud.syncConflictNeedsAttention
 import com.valenting.ratinglist.data.local.CollectionRepository
 import com.valenting.ratinglist.data.local.RatingListDatabase
 import com.valenting.ratinglist.data.reminders.ReminderRuntime
@@ -62,6 +64,11 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         ReminderRuntime.get(applicationContext).resume()
+        CloudRuntime.get(applicationContext).setForeground(true)
+    }
+    override fun onPause() {
+        CloudRuntime.get(applicationContext).setForeground(false)
+        super.onPause()
     }
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -72,6 +79,7 @@ class MainActivity : ComponentActivity() {
         }
         val repository = PreferencesRepository(applicationContext)
         val reminders = ReminderRuntime.get(applicationContext)
+        val cloud = CloudRuntime.get(applicationContext)
         val collectionRepository = CollectionRepository(RatingListDatabase.get(applicationContext), images = AndroidImageStorage.get(applicationContext),
             reminderDeviceId = reminders.deviceId)
         val collections = collectionRepository.collections
@@ -89,6 +97,11 @@ class MainActivity : ComponentActivity() {
             val settings by repository.localSettings.collectAsState(initial = null)
             val collectionState by collections.collectAsState(initial = null)
             val profileState by profileStates.collectAsState(initial = null)
+            val sharedBinding by cloud.syncEnrollment.collectAsState(initial = null)
+            val cloudLink by cloud.link.collectAsState()
+            val syncReport by cloud.syncReport.collectAsState()
+            val syncConflict = cloud.syncPreviewAvailable &&
+                syncConflictNeedsAttention(syncReport, cloudLink, sharedBinding, cloud.namespace)
             val darkTheme = settings?.preferences?.darkTheme ?: systemDark
             val scope = rememberCoroutineScope()
             var writeFailed by remember { mutableStateOf(false) }
@@ -120,7 +133,8 @@ class MainActivity : ComponentActivity() {
                                         RatingListNavigation(
                                             repository = collectionRepository,
                                             onImport = onImport, onExport = onExport, cloudSection = cloudSection,
-                                            collections = rows, backupState = profileState,
+                                            collections = rows, backupState = profileState, sharedProfile = sharedBinding != null,
+                                            syncConflict = syncConflict,
                                             notificationBatchId = notificationBatchId,
                                             onNotificationOpened = { notificationBatchId = null },
                                             darkTheme = darkTheme,

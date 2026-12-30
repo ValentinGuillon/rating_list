@@ -9,7 +9,7 @@ import org.junit.Assert.*
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/** Development builds use the current schema only; exercise a real on-disk reopen. */
+/** Exercise current-schema on-disk reopen; schema-15 migration is tested separately. */
 @RunWith(AndroidJUnit4::class)
 class CollectionSchemaTest {
     @Test fun currentSchemaReopensWithChoicesAndArchives() = runBlocking<Unit> {
@@ -35,7 +35,7 @@ class CollectionSchemaTest {
                 assertEquals(saved, repo.snapshot(saved.collection.id))
                 val sqlite = db.openHelper.readableDatabase
                 sqlite.query("PRAGMA foreign_key_check").use { assertFalse(it.moveToFirst()) }
-                sqlite.query("PRAGMA user_version").use { assertTrue(it.moveToFirst()); assertEquals(15, it.getInt(0)) }
+                sqlite.query("PRAGMA user_version").use { assertTrue(it.moveToFirst()); assertEquals(21, it.getInt(0)) }
                 repo.deleteCollection(saved.collection.id)
                 assertTrue(db.collectionDao().values(saved.collection.id).isEmpty())
                 assertTrue(db.collectionDao().options(saved.collection.id).isEmpty())
@@ -115,7 +115,7 @@ class CollectionSchemaTest {
                 val actual = CollectionRepository(reopened).snapshot(saved.collection.id)!!
                 assertEquals(saved, actual)
                 assertEquals(raw, actual.primaryRaw(actual.cards.single().id))
-                reopened.openHelper.readableDatabase.query("PRAGMA user_version").use { assertTrue(it.moveToFirst()); assertEquals(15, it.getInt(0)) }
+                reopened.openHelper.readableDatabase.query("PRAGMA user_version").use { assertTrue(it.moveToFirst()); assertEquals(21, it.getInt(0)) }
                 reopened.openHelper.readableDatabase.query("PRAGMA foreign_key_check").use { assertFalse(it.moveToFirst()) }
             } finally { reopened.close() }
         } finally { context.deleteDatabase(file) }
@@ -151,7 +151,7 @@ class CollectionSchemaTest {
                 val backup = repo.exportProfile(com.valenting.ratinglist.data.preferences.AppPreferences())
                 repo.replaceProfileWithTestBackup(backup)
                 assertEquals(saved, repo.snapshot(saved.collection.id))
-                reopened.openHelper.readableDatabase.query("PRAGMA user_version").use { assertTrue(it.moveToFirst()); assertEquals(15, it.getInt(0)) }
+                reopened.openHelper.readableDatabase.query("PRAGMA user_version").use { assertTrue(it.moveToFirst()); assertEquals(21, it.getInt(0)) }
                 reopened.openHelper.readableDatabase.query("PRAGMA foreign_key_check").use { assertFalse(it.moveToFirst()) }
             } finally { reopened.close() }
         } finally { context.deleteDatabase(file) }
@@ -206,7 +206,7 @@ class CollectionSchemaTest {
                 assertEquals(saved, repo.snapshot(saved.collection.id))
                 val sqlite = reopened.openHelper.readableDatabase
                 sqlite.query("PRAGMA foreign_key_check").use { assertFalse(it.moveToFirst()) }
-                sqlite.query("PRAGMA user_version").use { assertTrue(it.moveToFirst()); assertEquals(15, it.getInt(0)) }
+                sqlite.query("PRAGMA user_version").use { assertTrue(it.moveToFirst()); assertEquals(21, it.getInt(0)) }
             } finally { reopened.close() }
         } finally { context.deleteDatabase(file) }
     }
