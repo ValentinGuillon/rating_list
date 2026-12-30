@@ -11,21 +11,8 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import java.io.File
-import java.io.IOException
 import java.io.InputStream
-import java.security.MessageDigest
 import java.util.UUID
-
-/** An immutable file in the application-private Drive namespace. */
-internal data class CloudFile(val id: String, val name: String, val size: Long,
-    val checksum: String?, val properties: Map<String, String> = emptyMap())
-
-internal interface CloudFiles {
-    suspend fun list(): List<CloudFile>
-    suspend fun create(name: String, file: File, properties: Map<String, String>): CloudFile
-    suspend fun <T> read(id: String, read: (InputStream) -> T): T
-    suspend fun delete(id: String)
-}
 
 internal data class CloudSnapshot(val file: CloudFile, val profileId: String, val backupId: String,
     val stateId: String, val revision: Long, val previousBackupId: String?, val exportedAt: Long,
@@ -106,7 +93,7 @@ internal class CloudArchive(private val files: CloudFiles, private val prefix: S
     private suspend fun verified(file: CloudFile, size: Long, hash: String): Boolean {
         if (file.size != size) return false
         if (file.checksum != null) return file.checksum == hash
-        return try { files.read(file.id) { input -> digest(input, size) == hash } }
+        return try { files.read(file.id) { input -> sha256(input, size) == hash } }
         catch (_: IllegalArgumentException) { false }
     }
     private suspend fun put(name: String, local: File, hash: String, properties: Map<String, String>, existing: Map<String, List<CloudFile>>): CloudFile {
@@ -212,30 +199,4 @@ internal class CloudArchive(private val files: CloudFiles, private val prefix: S
             return profile
         } catch (e: Exception) { store.discard(draftId); throw e }
     }
-}
-
-internal fun sha256(file: File): String = file.inputStream().use { sha256(it, file.length()) }
-internal fun sha256(input: InputStream, expected: Long): String = digest(input, expected)
-private fun digest(input: InputStream, expected: Long): String {
-    require(expected >= 0)
-    val digest = MessageDigest.getInstance("SHA-256")
-    var size = 0L
-    val buffer = ByteArray(64 * 1024)
-    while (true) {
-        val n = input.read(buffer); if (n < 0) break
-        size += n; require(size <= expected); digest.update(buffer, 0, n)
-    }
-    require(size == expected)
-    return digest.digest().joinToString("") { "%02x".format(it.toInt() and 255) }
-}
-internal fun InputStream.readBounded(limit: Long): ByteArray {
-    require(limit in 0..Int.MAX_VALUE.toLong())
-    val output = java.io.ByteArrayOutputStream()
-    val buffer = ByteArray(8192)
-    while (true) {
-        val n = read(buffer); if (n < 0) break
-        if (output.size().toLong() + n > limit) throw IOException("Cloud response too large")
-        output.write(buffer, 0, n)
-    }
-    return output.toByteArray()
 }

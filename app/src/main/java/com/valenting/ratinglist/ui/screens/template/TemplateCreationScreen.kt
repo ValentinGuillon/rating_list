@@ -35,6 +35,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.text.font.FontStyle
 import com.valenting.ratinglist.R
+import com.valenting.ratinglist.data.sync.SyncDraftChanged
+import com.valenting.ratinglist.data.local.BrowseActionChanged
 import com.valenting.ratinglist.data.local.CollectionSummary
 import com.valenting.ratinglist.data.local.CollectionSnapshot
 import com.valenting.ratinglist.data.local.matchingCollectionNames
@@ -118,6 +120,7 @@ fun TemplateCreationScreen(
     fun isLeaving() = leavingManually || committedId != null
     val leaving = isLeaving()
     var failed by remember { mutableStateOf(false) }
+    var staleDraft by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val focus = LocalFocusManager.current
     val keyboard = LocalSoftwareKeyboardController.current
@@ -279,6 +282,7 @@ fun TemplateCreationScreen(
             } catch (e: CancellationException) { throw e }
             catch (e: Exception) {
                 Log.e(EDITOR_LOG_TAG, "Template database save failed", e)
+                staleDraft = e is SyncDraftChanged || e is BrowseActionChanged
                 failed = true
             } finally { busy = false }
         }
@@ -570,8 +574,9 @@ fun TemplateCreationScreen(
             Text(stringResource(R.string.action_delete_permanently), color = colors.duplicate)
         } }, dismissButton = { RatingListDialogButton(onClick = { deleteFieldId = null }) { Text(stringResource(R.string.action_cancel)) } })
     SavedEditorNavigation(committedId != null, committedId, { onSaved(requireNotNull(it)) }, onBack)
-    if (failed) AlertDialog(onDismissRequest = { failed = false }, title = { Text(stringResource(R.string.save_error_title)) },
-        text = { Text(stringResource(R.string.save_error_message)) },
+    if (failed) AlertDialog(onDismissRequest = { failed = false },
+        title = { Text(stringResource(if (staleDraft) R.string.sync_stale_draft_title else R.string.save_error_title)) },
+        text = { Text(stringResource(if (staleDraft) R.string.sync_stale_draft_message else R.string.save_error_message)) },
         confirmButton = { RatingListDialogButton(onClick = { failed = false }) { Text(stringResource(R.string.action_close)) } })
 }
 

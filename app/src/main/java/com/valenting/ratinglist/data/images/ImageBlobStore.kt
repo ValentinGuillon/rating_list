@@ -8,6 +8,7 @@ import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.FileOutputStream
 import java.io.InputStream
+import java.io.IOException
 import java.security.MessageDigest
 import java.util.UUID
 
@@ -66,6 +67,29 @@ class ImageBlobStore(private val originals: File, private val drafts: File,
         } finally { temp.delete() }
     }
 
+    /** Reuse a verified local original without depending on its continued
+     * presence in the committed directory. Call under exclusive(). The draft
+     * owns its own directory entry until apply/discard. Hard links share the
+     * immutable bytes; on filesystems without links, use the normal validated
+     * staged copy. No network or original-store mutation occurs here. */
+    internal fun retainOriginalInDraft(draftId: String, hash: String): Long {
+        val source = requireOriginal(hash)
+        val dir = directory(draftId)
+        check(dir.isDirectory || dir.mkdirs())
+        val target = File(dir, hash)
+        val size = source.length()
+        if (target.isFile && runCatching { fingerprint(target) == hash }.getOrDefault(false)) return size
+        if (target.exists()) check(target.delete())
+        try {
+            java.nio.file.Files.createLink(target.toPath(), source.toPath())
+        } catch (_: IOException) {
+            source.inputStream().use { stage(draftId, it, hash) }
+        } catch (_: UnsupportedOperationException) {
+            source.inputStream().use { stage(draftId, it, hash) }
+        }
+        return size
+    }
+
     /** Call under exclusive() before the Room transaction. Installing immutable
      * files first makes a crash leave only harmless unreferenced files, never a
      * committed row pointing to a not-yet-written file. */
@@ -95,10 +119,16 @@ class ImageBlobStore(private val originals: File, private val drafts: File,
     }
     /** Never touch draft files or any referenced file. Query committed references
      * successfully before calling this, including all archived collections. */
+    private fun collectible(file: File, referenced: Set<String>): Boolean = file.isFile &&
+        (ImageValues.validHash(file.name) || file.name.startsWith("install-")) && file.name !in referenced
+
+    /** Optimization only; the caller must still verify the reference set
+     * before deleting anything. Call while holding the image lock. */
+    internal fun hasCollectible(referenced: Set<String>): Boolean =
+        originals.listFiles().orEmpty().any { collectible(it, referenced) }
+
     fun collect(referenced: Set<String>) {
-        originals.listFiles().orEmpty().filter { it.isFile &&
-            (ImageValues.validHash(it.name) || it.name.startsWith("install-")) && it.name !in referenced
-        }.forEach { it.delete() }
+        originals.listFiles().orEmpty().filter { collectible(it, referenced) }.forEach { it.delete() }
     }
     fun discard(draftId: String) { directory(draftId).deleteRecursively() }
     fun temporaryArchive(): File {

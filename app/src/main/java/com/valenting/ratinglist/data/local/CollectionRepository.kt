@@ -1,6 +1,32 @@
 package com.valenting.ratinglist.data.local
 
 import androidx.room.withTransaction
+import com.valenting.ratinglist.data.sync.SyncJournal
+import com.valenting.ratinglist.data.sync.SyncAcceptedRetirement
+import com.valenting.ratinglist.data.sync.SyncImportOffer
+import com.valenting.ratinglist.data.sync.SyncResolutionRequest
+import com.valenting.ratinglist.data.sync.resolutionCommit
+import com.valenting.ratinglist.data.sync.SyncJoinOffer
+import com.valenting.ratinglist.data.sync.SyncEditorGate
+import com.valenting.ratinglist.data.sync.SyncEditorRead
+import com.valenting.ratinglist.data.sync.SyncChainObservation
+import com.valenting.ratinglist.data.sync.prepareChain
+import com.valenting.ratinglist.data.sync.SyncEpochLink
+import com.valenting.ratinglist.data.sync.SyncRecoveredHandoff
+import com.valenting.ratinglist.data.sync.SyncRemoteRecoveryObservation
+import com.valenting.ratinglist.data.sync.prepareRecovery
+import com.valenting.ratinglist.data.sync.SyncCoveredHandoff
+import com.valenting.ratinglist.data.sync.SyncEpochObservation
+import com.valenting.ratinglist.data.sync.SyncContent
+import com.valenting.ratinglist.data.sync.SyncJournalReplacementBlocked
+import com.valenting.ratinglist.data.sync.SyncEnrollmentRow
+import com.valenting.ratinglist.data.sync.SyncJournalSnapshot
+import com.valenting.ratinglist.data.sync.SyncJournalStale
+import com.valenting.ratinglist.data.sync.SyncLocalProjection
+import com.valenting.ratinglist.data.sync.requireCoveredObservation
+import com.valenting.ratinglist.data.sync.requireReady
+import com.valenting.ratinglist.data.sync.requireCurrentSyncDraft
+import com.valenting.ratinglist.data.backup.BackupLimits
 import com.valenting.ratinglist.data.images.ImageBlobStore
 import com.valenting.ratinglist.domain.ImageValues
 import kotlinx.coroutines.NonCancellable
@@ -44,12 +70,29 @@ import com.valenting.ratinglist.domain.SortOptions
 import com.valenting.ratinglist.domain.SearchCodec
 import com.valenting.ratinglist.domain.searchAfterSortChange
 
+/** The displayed data and its shared-content identity come from one Room read.
+ * Backup receipts, sort/search and device-only activation do not change this stamp. */
+internal data class BrowseRead<T>(val data: T, val stamp: String)
+internal class BrowseActionChanged : IllegalStateException("Saved content changed before confirmation")
+
 /** Persist only confirmed edits. All multi-table writes and validation are atomic. */
 class CollectionRepository(private val db: RatingListDatabase,
     private val images: ImageBlobStore? = null,
     private val reminderDeviceId: String? = null,
     private val clockMillis: () -> Long = System::currentTimeMillis) {
     private val dao = db.collectionDao()
+    private val editorGate = SyncEditorGate.forDatabase(db)
+
+    internal fun protectSyncEditor(): AutoCloseable = editorGate.enter()
+
+    /** Read the shared draft identity and its coherent rows in the same Room
+     * transaction. The caller registers its editor before invoking this. */
+    internal suspend fun readSyncEditor(id: String): SyncEditorRead = db.withTransaction {
+        val rows = snapshot(id)
+        val binding = db.syncJournalDao().enrollment()
+        SyncEditorRead(rows, if (binding == null) SyncEditorRead.LOCAL
+            else SyncEditorRead.sharedStamp(binding.profileId, rows))
+    }
     val collections = dao.observeCollections()
     val reminderChanges = dao.observeReminderRows()
     val profileState = dao.observeProfileState()
@@ -60,7 +103,18 @@ class CollectionRepository(private val db: RatingListDatabase,
         (if (dao.allCollections().isEmpty()) fresh else fresh.changed()).also { dao.upsertProfileState(it) }
     }
     suspend fun initializeProfileState(): ProfileStateEntity = db.withTransaction { state() }
-    private suspend fun contentChanged() { dao.upsertProfileState(state().changed()) }
+    private suspend fun beginContentChange() {
+        state()
+        SyncJournal(db).verifyDeferredBeforeEdit()
+    }
+    private suspend fun contentChanged() {
+        val previous = state()
+        val next = previous.changed()
+        // Dormant until explicit replica enrollment. Keep every pending change
+        // in the same transaction as the real local save and backup head.
+        SyncJournal(db).captureLocalChange(previous, next)
+        dao.upsertProfileState(next)
+    }
     suspend fun backupNeedsZip(): Boolean = dao.hasImages()
     private fun portableRows(rows: List<FieldValueEntity>) = rows.map {
         it.copy(dateEntryMetadata = DateEntryMetadataCodec.portable(it.dateEntryMetadata))
@@ -128,7 +182,8 @@ class CollectionRepository(private val db: RatingListDatabase,
     /** Configure exactly one saved occurrence, without rewriting dates or other card data.
      * Identity survives reordering; stale/removed/archived targets must not be modified. */
     suspend fun updateDateReminder(cardId: String, fieldId: String, date: PartialDate,
-        expected: DateEntryMetadata, reminder: DateReminder?) = db.withTransaction {
+        expected: DateEntryMetadata, reminder: DateReminder?, expectedBrowseStamp: String? = null) = db.withTransaction {
+        checkBrowseStamp(expectedBrowseStamp)
         val card = requireNotNull(dao.card(cardId)) { "Unknown card" }
         activeCollection(card.collectionId)
         val field = requireNotNull(dao.fields(card.collectionId).firstOrNull { it.id == fieldId && !it.archived })
@@ -141,7 +196,7 @@ class CollectionRepository(private val db: RatingListDatabase,
         require(reminder == null || reminder.matchesDate(date)) { "Reminder does not match date" }
         val updated = withActivation(expected.copy(reminder = reminder, activation = null), expected, reminder?.enabled == true)
         if (updated != expected) {
-            if (updated.reminder != expected.reminder) state()
+            if (updated.reminder != expected.reminder) beginContentChange()
             val next = entries.toMutableList().apply { set(index, updated) }
             dao.upsertValue(row.copy(dateEntryMetadata = DateEntryMetadataCodec.encode(next)))
             if (updated.reminder != expected.reminder) contentChanged()
@@ -150,8 +205,19 @@ class CollectionRepository(private val db: RatingListDatabase,
 
     private suspend fun collectImages(store: ImageBlobStore) {
         // If the database cannot be read, do not delete any file.
-        val referenced = db.withTransaction { dao.allImageValues().flatMap { ImageValues.decode(requireNotNull(it)) }.toSet() }
-        store.collect(referenced)
+        db.withTransaction {
+            val live = dao.allImageValues().flatMap { ImageValues.decode(it) }.toSet()
+            // The pin index is only a cheap "nothing to do" hint. It cannot
+            // authorize deletion. Avoid reconstructing the whole journal on
+            // every ordinary save when there are no candidate files.
+            if (!store.hasCollectible(live + db.syncJournalDao().allPinnedImages())) return@withTransaction
+            // Verify live and historical coverage in this same transaction;
+            // even a low-level journal writer cannot add a pin between the
+            // checked reference set and removal. The image lock is held by
+            // the caller, and no network operation runs inside this transaction.
+            val retained = SyncJournal(db).retainedImagesForCollection() ?: return@withTransaction
+            store.collect(live + retained)
+        }
     }
     suspend fun recoverImages() { images?.exclusive { collectImages(images) } }
 
@@ -179,6 +245,23 @@ class CollectionRepository(private val db: RatingListDatabase,
     suspend fun snapshot(id: String): CollectionSnapshot? = db.withTransaction {
         val collection = dao.collection(id) ?: return@withTransaction null
         CollectionSnapshot(collection, dao.fields(id), dao.cards(id), dao.values(id), dao.options(id))
+    }
+
+    private fun browseStamp(state: ProfileStateEntity): String = "${state.profileId}/${state.stateId}"
+
+    internal suspend fun readBrowse(ids: Set<String>): BrowseRead<List<CollectionSnapshot>> = db.withTransaction {
+        BrowseRead(ids.mapNotNull { snapshot(it) }, browseStamp(state()))
+    }
+
+    internal suspend fun readBrowseCollections(): BrowseRead<List<CollectionSummary>> = db.withTransaction {
+        BrowseRead(dao.collectionSummaries(), browseStamp(state()))
+    }
+
+    // Called before any mutation inside its existing transaction. A tap can
+    // race Room's invalidation delivery or a new remote apply. UI checks alone
+    // cannot authorize deletion/overwrite of the newly committed content.
+    private suspend fun checkBrowseStamp(expected: String?) {
+        if (expected != null && expected != browseStamp(state())) throw BrowseActionChanged()
     }
 
     /** A coherent snapshot of every row, including archives and its exact head.
@@ -239,24 +322,245 @@ class CollectionRepository(private val db: RatingListDatabase,
         ProfileBackupValidation.validate(profile)
         val imported = importedProfileState(profile)
         imageMutation(profile.imageHashes, imageDraftId) { db.withTransaction {
+            // An enrolled profile must use the explicitly reviewed shared import path.
+            if (db.syncJournalDao().enrollmentCount() != 0 || db.syncJournalDao().contents(1).isNotEmpty())
+                throw SyncJournalReplacementBlocked()
             if (dao.allCollections().isNotEmpty() && (protection == null || !state().covers(protection)))
                 throw BackupProtectionRequired()
-            // Remove values first so rating-option NO ACTION foreign keys cannot obstruct cascades.
-            dao.deleteAllValues()
-            dao.deleteAllCollections()
-            for (snapshot in profile.collections) {
-                dao.insertCollection(snapshot.collection)
-                dao.insertFields(snapshot.fields)
-                if (snapshot.choiceOptions.isNotEmpty()) dao.insertOptions(snapshot.choiceOptions)
-                snapshot.cards.forEach { dao.insertCard(it) }
-                snapshot.values.forEach { dao.upsertValue(it) }
-            }
+            writePortableRows(profile)
             dao.upsertProfileState(imported)
         } }
     }
 
-    suspend fun createCollection(name: String, drafts: List<FieldDraft>, secondaryFieldIndex: Int? = null): String = db.withTransaction {
-        state()
+    /** Transaction-only portable row writer, shared by local and synchronized imports. */
+    private suspend fun writePortableRows(profile: ProfileBackup) {
+        dao.deleteAllValues()
+        dao.deleteAllCollections()
+        for (snapshot in profile.collections) {
+            dao.insertCollection(snapshot.collection)
+            dao.insertFields(snapshot.fields)
+            if (snapshot.choiceOptions.isNotEmpty()) dao.insertOptions(snapshot.choiceOptions)
+            snapshot.cards.forEach { dao.insertCard(it) }
+            snapshot.values.forEach { dao.upsertValue(it) }
+        }
+    }
+
+    /** The caller has freshly checked the remote frontier. Install originals
+     * first, then recheck the exact review inside the journal transaction. */
+    internal suspend fun importSharedProfile(offer: SyncImportOffer, source: ProfileBackup,
+        imageDraftId: String?): SyncJournalSnapshot {
+        ProfileBackupValidation.validate(source)
+        return imageMutation(source.imageHashes, imageDraftId) {
+            val journal = SyncJournal(db)
+            val local = journal.read() ?: throw SyncJournalStale()
+            if (SyncImportOffer.of(local.enrollment, source) != offer) throw SyncJournalStale()
+            // Include the still-required history, not merely the imported
+            // profile. Until causal retirement is enabled these originals
+            // must remain transferable as well.
+            val hashes = (local.localChain?.archived.orEmpty().flatten() + local.commits)
+                .flatMap { it.content.imageHashes }.toSet() + source.imageHashes
+            BackupLimits.checkImageCount(hashes.size)
+            val budget = BackupLimits.contentBudget()
+            for (hash in hashes) budget.add(requireNotNull(images).requireOriginal(hash).length())
+            journal.applyReviewedImport(offer, source) { imported ->
+                editorGate.requireApplicationAllowed()
+                writePortableRows(imported)
+            }
+        }
+    }
+
+    /** Verify live originals under the same lock as normal image mutations,
+     * then atomically detach the exact acknowledged journal. Collection of
+     * no-longer-pinned files uses the existing checked local collector. */
+    internal suspend fun detachSync(expected: SyncEnrollmentRow) = imageMutation {
+        val journal = SyncJournal(db)
+        val local = journal.read() ?: throw SyncJournalStale()
+        if (local.enrollment != expected) throw SyncJournalStale()
+        for (hash in local.applied.content.imageHashes) requireNotNull(images).requireOriginal(hash)
+        journal.detach(expected)
+    }
+
+    /** After a verified inactive/terminal-device unlink, preserve the current
+     * local content (including edits made after an interrupted disconnection). */
+    internal suspend fun detachInactiveSync(expected: SyncEnrollmentRow,
+        terminal: com.valenting.ratinglist.data.sync.SyncDeviceEvent) = imageMutation {
+        val journal = SyncJournal(db)
+        val local = journal.read() ?: throw SyncJournalStale()
+        if (local.enrollment != expected) throw SyncJournalStale()
+        for (hash in local.applied.content.imageHashes) requireNotNull(images).requireOriginal(hash)
+        journal.detachInactive(expected, terminal)
+    }
+
+    /** Checked synchronization integration boundary, not a cloud restore. The caller must
+     * prepare verified missing blobs and use an observed, ready journal state.
+     * Install originals before SQL; recheck enrollment/head/plan inside SQL.
+     * No network, UI or backup receipt is involved in applying a sync commit. */
+    internal suspend fun applySyncReady(expected: SyncEnrollmentRow, commitId: String,
+        imageDraftId: String? = null, epochObservation: SyncEpochObservation? = null): SyncJournalSnapshot {
+        val journal = SyncJournal(db)
+        val prepared = journal.read() ?: throw SyncJournalStale()
+        if (prepared.enrollment != expected) throw SyncJournalStale()
+        prepared.requireCoveredObservation(epochObservation)
+        val target = prepared.requireReady(commitId).commit.content
+        return imageMutation(target.imageHashes, imageDraftId) {
+            val budget = BackupLimits.contentBudget()
+            // Only verified original bytes may become live. Keep the existing
+            // aggregate image ceiling; the bounded journal separately limits
+            // encoded content. Full portable-JSON preflight is a release gate.
+            for (hash in target.imageHashes) budget.add(requireNotNull(images).requireOriginal(hash).length())
+            journal.applyReady(expected, commitId, epochObservation, ::writeSyncContent)
+        }
+    }
+
+    /** Test-only covered epoch handoff. Preserve every historical original;
+     * do not authorize a late-edit recovery or any remote history deletion. */
+    internal suspend fun applySyncCoveredHandoff(expected: SyncEnrollmentRow, observation: SyncEpochObservation.Linked,
+        imageDraftId: String? = null): SyncJournalSnapshot {
+        val journal = SyncJournal(db)
+        val prepared = journal.read() ?: throw SyncJournalStale()
+        if (prepared.enrollment != expected) throw SyncJournalStale()
+        val handoff = SyncCoveredHandoff.prepare(prepared, observation)
+        return imageMutation(handoff.imageHashes, imageDraftId) {
+            val budget = BackupLimits.contentBudget()
+            for (hash in handoff.imageHashes) budget.add(requireNotNull(images).requireOriginal(hash).length())
+            journal.applyCoveredHandoff(expected, observation, ::writeSyncContent)
+        }
+    }
+
+    /** Switch an old replica only after all of its exact local history is
+     * proven covered by a verified successor. Remember evidence before image
+     * preparation; a failed handoff must not permit legacy application. */
+    internal suspend fun applySyncRecoveredHandoff(expected: SyncEnrollmentRow, link: SyncEpochLink,
+        observation: SyncRemoteRecoveryObservation, imageDraftId: String? = null): SyncJournalSnapshot {
+        val journal = SyncJournal(db)
+        val noted = journal.noteHandoffObservation(expected, link, observation)
+        val prepared = SyncRecoveredHandoff.prepare(noted, link, observation)
+        return imageMutation(prepared.handoff.imageHashes, imageDraftId) {
+            val budget = BackupLimits.contentBudget()
+            for (hash in prepared.handoff.imageHashes) budget.add(requireNotNull(images).requireOriginal(hash).length())
+            journal.applyRecoveredHandoff(noted.enrollment, link, observation, ::writeSyncContent)
+        }
+    }
+
+    /** Observe recovery evidence durably before any image staging or content
+     * application. The checked transaction repeats preparation against the
+     * exact updated enrollment, so concurrent local edits cannot be lost. */
+    internal suspend fun applySyncRecovery(expected: SyncEnrollmentRow, observation: SyncRemoteRecoveryObservation,
+        imageDraftId: String? = null): SyncJournalSnapshot {
+        val journal = SyncJournal(db)
+        val noted = journal.noteRecoveryObservation(expected, observation)
+        val prepared = noted.prepareRecovery(observation)
+        return imageMutation(prepared.imageHashes, imageDraftId) {
+            val budget = BackupLimits.contentBudget()
+            for (hash in prepared.imageHashes) budget.add(requireNotNull(images).requireOriginal(hash).length())
+            journal.applyRecovery(noted.enrollment, observation, ::writeSyncContent)
+        }
+    }
+
+    /** Rebind the existing materialized content to an accepted compact root.
+     * Preserve original-byte pins until the checked journal transaction commits. */
+    internal suspend fun adoptCompactGeneration(expected: SyncEnrollmentRow, accepted: SyncAcceptedRetirement): SyncJournalSnapshot = imageMutation {
+        val journal = SyncJournal(db)
+        val local = journal.read() ?: throw SyncJournalStale()
+        if (local.enrollment != expected) throw SyncJournalStale()
+        editorGate.requireApplicationAllowed()
+        val base = local.commits.singleOrNull { it.id == accepted.proof.link.predecessorId } ?: throw SyncJournalStale()
+        val hashes = base.content.imageHashes + local.applied.content.imageHashes
+        val budget = BackupLimits.contentBudget()
+        for (hash in hashes) budget.add(requireNotNull(images).requireOriginal(hash).length())
+        journal.adoptCompactGeneration(expected, accepted)
+    }
+
+    /** Complete verified multi-epoch input, with evidence recorded before
+     * installing any required originals. The transaction rechecks the head. */
+    internal suspend fun applySyncChain(expected: SyncEnrollmentRow, observation: SyncChainObservation,
+        imageDraftId: String? = null): SyncJournalSnapshot {
+        val journal = SyncJournal(db)
+        val noted = journal.noteChainObservation(expected, observation)
+        val prepared = noted.prepareChain(observation)
+        return imageMutation(prepared.requiredImages, imageDraftId) {
+            val budget = BackupLimits.contentBudget()
+            for (hash in prepared.requiredImages) budget.add(requireNotNull(images).requireOriginal(hash).length())
+            journal.applyChain(noted.enrollment, observation, ::writeSyncContent)
+        }
+    }
+
+    /** Explicit Drive join. Install and verify every required original before
+     * atomically adopting the shared profile on an empty device or replacing
+     * an independently populated one after an exact explicit decision.
+     * A matching device retains its local settings and backup head. */
+    internal suspend fun joinSyncFromDrive(expectedHead: ProfileHead, observation: SyncChainObservation,
+        imageDraftId: String, replacement: SyncJoinOffer? = null): SyncJournalSnapshot = imageMutation(observation.chain.requiredImageHashes, imageDraftId) {
+        val budget = BackupLimits.contentBudget()
+        for (hash in observation.chain.requiredImageHashes) budget.add(requireNotNull(images).requireOriginal(hash).length())
+        SyncJournal(db).enrollFromDrive(expectedHead, observation, replacement, ::writeSyncContent)
+    }
+
+    /** Recheck a reviewed choice under the same image lock as normal sync.
+     * Every required original is already pinned by the verified history. */
+    internal suspend fun resolveSyncConflict(expected: SyncEnrollmentRow, request: SyncResolutionRequest): SyncJournalSnapshot {
+        val journal = SyncJournal(db)
+        val prepared = journal.read() ?: throw SyncJournalStale()
+        if (prepared.enrollment != expected) throw SyncJournalStale()
+        val commit = prepared.resolutionCommit(request)
+        return imageMutation(commit.content.imageHashes) {
+            val budget = BackupLimits.contentBudget()
+            for (hash in commit.content.imageHashes) budget.add(requireNotNull(images).requireOriginal(hash).length())
+            editorGate.requireApplicationAllowed()
+            journal.applyReviewedResolution(expected, request, ::writeSyncContent)
+        }
+    }
+
+    /** Shared transaction-only projection for ordinary sync apply and the
+     * covered handoff. No profile identity or backup receipt is written here. */
+    private suspend fun writeSyncContent(content: SyncContent) {
+        // All ordinary, recovery, handoff and empty-device adoption paths use
+        // this callback inside their checked transaction. Do not write live
+        // rows underneath a staged editor. Metadata-only no-op application
+        // does not call it; verified observation evidence is retained for retry.
+        editorGate.requireApplicationAllowed()
+        val local = dao.allCollections().map { c ->
+            CollectionSnapshot(c, dao.fields(c.id), dao.cards(c.id), dao.values(c.id), dao.options(c.id))
+        }
+        val projected = SyncLocalProjection.project(content, local)
+        val oldById = local.associateBy { it.collection.id }
+        val newById = projected.associateBy { it.collection.id }
+        // Compare without depending on DAO row order. Unchanged
+        // collections are left alone; rebuild changed collections in
+        // one transaction with the same IDs and explicit values-first
+        // ordering for Choice NO_ACTION foreign keys.
+        fun ordered(s: CollectionSnapshot) = s.copy(fields = s.fields.sortedBy { it.id },
+            cards = s.cards.sortedBy { it.id }, choiceOptions = s.choiceOptions.sortedBy { it.id },
+            values = s.values.sortedWith(compareBy({ it.cardId }, { it.fieldId })))
+        val changed = (oldById.keys + newById.keys).filter { id ->
+            oldById[id]?.let(::ordered) != newById[id]?.let(::ordered)
+        }
+        for (id in changed) if (id in oldById) {
+            dao.deleteCollectionValues(id)
+            dao.deleteCollection(id)
+        }
+        for (id in changed) newById[id]?.let { s ->
+            dao.insertCollection(s.collection)
+            dao.insertFields(s.fields)
+            if (s.choiceOptions.isNotEmpty()) dao.insertOptions(s.choiceOptions)
+            s.cards.forEach { dao.insertCard(it) }
+            s.values.forEach { dao.upsertValue(it) }
+        }
+    }
+
+    /** Staged UI saves can supply their original coherent collection. Only an
+     * enrolled profile needs the additional shared-state guard; normal editor
+     * behavior, including the local reminder rebase, is unchanged. */
+    private suspend fun checkSyncDraft(expected: CollectionSnapshot?, collectionId: String) {
+        if (expected != null && db.syncJournalDao().enrollmentCount() != 0) {
+            require(expected.collection.id == collectionId)
+            requireCurrentSyncDraft(expected, snapshot(collectionId))
+        }
+    }
+
+    suspend fun createCollection(name: String, drafts: List<FieldDraft>, secondaryFieldIndex: Int? = null, expectedBrowseStamp: String? = null): String = db.withTransaction {
+        checkBrowseStamp(expectedBrowseStamp)
+        beginContentChange()
         val primary = drafts.singleOrNull { it.isPrimary }
         require(primary != null && primary.type in FieldType.selectable && primary.sortable) { "Exactly one sortable primary field required" }
         require(drafts.all { it.type in FieldType.selectable }) { "Invalid field type" }
@@ -286,7 +590,7 @@ class CollectionRepository(private val db: RatingListDatabase,
         val active = dao.allCollections().filterNot { it.archived }
         val updates = collectionOrderUpdates(active, originalIds, orderedIds)
         if (updates.isNotEmpty()) {
-            state()
+            beginContentChange()
             updates.forEach { (id, order) -> dao.updateCollectionOrder(id, order) }
             contentChanged()
         }
@@ -313,15 +617,17 @@ class CollectionRepository(private val db: RatingListDatabase,
     }
 
     /** A rename is separate from template editing and never merges archived collections. */
-    suspend fun renameCollection(id: String, name: String) = db.withTransaction {
+    suspend fun renameCollection(id: String, name: String, expectedBrowseStamp: String? = null) = db.withTransaction {
+        checkBrowseStamp(expectedBrowseStamp)
         val current = activeCollection(id)
         val next = current.copy(name = Rules.name(name), nameKey = Rules.nameKey(name))
-        if (current != next) { state(); dao.updateCollection(next); contentChanged() }
+        if (current != next) { beginContentChange(); dao.updateCollection(next); contentChanged() }
     }
 
     /** Confirm all staged edits in one transaction. Old field/option IDs and values survive. */
     suspend fun updateTemplate(original: CollectionSnapshot, draft: TemplateCreationDraft) = imageMutation { db.withTransaction {
         val id = original.collection.id
+        checkSyncDraft(original, id)
         val current = activeCollection(id)
         val stored = dao.fields(id)
         val options = dao.options(id)
@@ -330,7 +636,7 @@ class CollectionRepository(private val db: RatingListDatabase,
         // Refuse to apply an outdated edit, including stale deletion counts.
         require(current == original.collection && stored == original.fields && options == original.choiceOptions &&
             cards == original.cards && values.toSet() == original.values.toSet()) { "Template changed while editing" }
-        state()
+        beginContentChange()
         val rules = original.templateEditRules()
         require(rules.isValid(draft)) { "Invalid template" }
         val resolved = rules.resolve(draft)
@@ -415,9 +721,11 @@ class CollectionRepository(private val db: RatingListDatabase,
         }
     }
 
-    suspend fun createCard(collectionId: String, values: Map<String, FieldValue?> = emptyMap(), imageDraftId: String? = null): String = imageMutation(imageHashes(values), imageDraftId) { db.withTransaction {
+    suspend fun createCard(collectionId: String, values: Map<String, FieldValue?> = emptyMap(), imageDraftId: String? = null,
+        expectedSnapshot: CollectionSnapshot? = null): String = imageMutation(imageHashes(values), imageDraftId) { db.withTransaction {
+        checkSyncDraft(expectedSnapshot, collectionId)
         activeCollection(collectionId)
-        state()
+        beginContentChange()
         val card = CardEntity(Rules.newId(), collectionId, clockMillis())
         dao.insertCard(card)
         applyValues(card, values)
@@ -429,10 +737,12 @@ class CollectionRepository(private val db: RatingListDatabase,
     /** Missing keys are unchanged; null clears a value. Returns false if the card was deleted
      * because no active or archived value remains. Archived values are otherwise untouched. */
     suspend fun updateCard(cardId: String, changes: Map<String, FieldValue?> = emptyMap(), imageDraftId: String? = null,
-        preserveDateReminders: Boolean = false) = imageMutation(imageHashes(changes), imageDraftId) { db.withTransaction {
+        preserveDateReminders: Boolean = false, expectedSnapshot: CollectionSnapshot? = null) = imageMutation(imageHashes(changes), imageDraftId) { db.withTransaction {
+        expectedSnapshot?.let { checkSyncDraft(it, it.collection.id) }
         val card = requireNotNull(dao.card(cardId)) { "Unknown card" }
+        require(expectedSnapshot == null || expectedSnapshot.collection.id == card.collectionId)
         activeCollection(card.collectionId)
-        state()
+        beginContentChange()
         val before = portableRows(dao.cardValues(card.id))
         applyValues(card, changes, preserveDateReminders)
         val retained = dao.hasCardValues(cardId)
@@ -442,18 +752,20 @@ class CollectionRepository(private val db: RatingListDatabase,
         retained
     } }
 
-    suspend fun restoreArchivedCollection(id: String) = db.withTransaction {
+    suspend fun restoreArchivedCollection(id: String, expectedBrowseStamp: String? = null) = db.withTransaction {
+        checkBrowseStamp(expectedBrowseStamp)
         val collection = requireNotNull(dao.collection(id)) { "Unknown collection" }
         require(collection.archived) { "Collection is not archived" }
-        state()
+        beginContentChange()
         restoreCollection(collection)
         contentChanged()
     }
 
-    suspend fun setCollectionArchived(id: String, archived: Boolean) = db.withTransaction {
+    suspend fun setCollectionArchived(id: String, archived: Boolean, expectedBrowseStamp: String? = null) = db.withTransaction {
+        checkBrowseStamp(expectedBrowseStamp)
         val collection = requireNotNull(dao.collection(id)) { "Unknown collection" }
         if (collection.archived == archived) return@withTransaction
-        state()
+        beginContentChange()
         if (archived) dao.updateCollection(collection.copy(archived = true)) else restoreCollection(collection)
         contentChanged()
     }
@@ -503,7 +815,7 @@ class CollectionRepository(private val db: RatingListDatabase,
         requireNotNull(sort) { "Invalid sorting field" }
         require(secondaryFieldId == null || fields.any { it.id == secondaryFieldId && !it.isPrimary }) { "Invalid secondary field" }
         val secondaryChanged = collection.secondaryFieldId != secondaryFieldId
-        if (secondaryChanged) state()
+        if (secondaryChanged) beginContentChange()
         dao.updateCollection(collection.copy(sortFieldId = sort.id, descending = descending, secondaryFieldId = secondaryFieldId,
             sortStrategy = collection.sortStrategy.takeIf { sort.id == collection.sortFieldId } ?: "DEFAULT",
             sortChoiceId = collection.sortChoiceId.takeIf { sort.id == collection.sortFieldId && sort.type == FieldType.CHOICE.name },
@@ -517,7 +829,7 @@ class CollectionRepository(private val db: RatingListDatabase,
         val field = requireNotNull(fields.singleOrNull { it.id == fieldId }) { "Unknown field" }
         require(!field.isPrimary) { "Primary field cannot be archived" }
         if (field.archived == archived) return@withTransaction
-        state()
+        beginContentChange()
         dao.updateField(field.copy(archived = archived))
         if (archived) { repairReferences(collection, fields, fieldId); pruneTagFilter(collectionId) }
         contentChanged()
@@ -528,7 +840,7 @@ class CollectionRepository(private val db: RatingListDatabase,
         val fields = dao.fields(collectionId)
         val field = requireNotNull(fields.singleOrNull { it.id == fieldId }) { "Unknown field" }
         require(!field.isPrimary) { "Primary field cannot be deleted" }
-        state()
+        beginContentChange()
         val emptied = dao.values(collectionId).groupBy { it.cardId }.filterValues { rows ->
             rows.all { it.fieldId == fieldId }
         }.keys
@@ -540,37 +852,43 @@ class CollectionRepository(private val db: RatingListDatabase,
     } }
 
     /** Validate every selected ID before deleting anything. Prune shared search only once. */
-    suspend fun deleteCards(collectionId: String, ids: Set<String>) = imageMutation { db.withTransaction {
+    suspend fun deleteCards(collectionId: String, ids: Set<String>, expectedBrowseStamp: String? = null) = imageMutation { db.withTransaction {
+        checkBrowseStamp(expectedBrowseStamp)
         activeCollection(collectionId)
         require(ids.isNotEmpty()) { "No cards selected" }
         require(dao.cards(collectionId).map { it.id }.toSet().containsAll(ids)) { "Invalid card selection" }
-        state()
+        beginContentChange()
         ids.forEach { dao.deleteCard(it) }
         pruneTagFilter(collectionId)
         contentChanged()
     } }
 
-    suspend fun deleteCard(id: String) = imageMutation { db.withTransaction {
+    suspend fun deleteCard(id: String, expectedSnapshot: CollectionSnapshot? = null, expectedBrowseStamp: String? = null) = imageMutation { db.withTransaction {
+        checkBrowseStamp(expectedBrowseStamp)
+        expectedSnapshot?.let { checkSyncDraft(it, it.collection.id) }
         val card = requireNotNull(dao.card(id)) { "Unknown card" }
+        require(expectedSnapshot == null || expectedSnapshot.collection.id == card.collectionId)
         activeCollection(card.collectionId)
-        state()
+        beginContentChange()
         dao.deleteCard(id)
         pruneTagFilter(card.collectionId)
         contentChanged()
     } }
 
-    suspend fun deleteCollection(id: String) = imageMutation { db.withTransaction {
+    suspend fun deleteCollection(id: String, expectedBrowseStamp: String? = null) = imageMutation { db.withTransaction {
+        checkBrowseStamp(expectedBrowseStamp)
         requireNotNull(dao.collection(id)) { "Unknown collection" }
-        state()
+        beginContentChange()
         dao.deleteCollection(id)
         contentChanged()
     } }
 
     /** The archive UI can never permanently delete a collection that has since been restored. */
-    suspend fun deleteArchivedCollection(id: String) = imageMutation { db.withTransaction {
+    suspend fun deleteArchivedCollection(id: String, expectedBrowseStamp: String? = null) = imageMutation { db.withTransaction {
+        checkBrowseStamp(expectedBrowseStamp)
         val collection = requireNotNull(dao.collection(id)) { "Unknown collection" }
         require(collection.archived) { "Collection is not archived" }
-        state()
+        beginContentChange()
         dao.deleteCollection(id)
         contentChanged()
     } }

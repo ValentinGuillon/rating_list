@@ -20,8 +20,15 @@ import androidx.compose.ui.window.DialogProperties
 import com.valenting.ratinglist.R
 import com.valenting.ratinglist.data.backup.ProfileBackup
 import com.valenting.ratinglist.data.cloud.CloudRuntime
+import com.valenting.ratinglist.data.cloud.CloudImportReview
+import com.valenting.ratinglist.data.cloud.DriveConsentRequired
+import com.valenting.ratinglist.data.sync.SyncImportNotCurrent
+import com.valenting.ratinglist.data.sync.SyncJournalStale
+import com.valenting.ratinglist.data.sync.SyncJournalLimit
+import com.valenting.ratinglist.data.sync.SyncEditorOpen
 import com.valenting.ratinglist.data.cloud.CloudSnapshot
 import com.valenting.ratinglist.data.cloud.StagedCloudProfile
+import com.valenting.ratinglist.data.sync.SyncJournalReplacementBlocked
 import com.valenting.ratinglist.data.backup.ProfileBackupMetadata
 import com.valenting.ratinglist.data.backup.BackupProtectionRequired
 import com.valenting.ratinglist.data.backup.BackupDestinationChanged
@@ -63,12 +70,15 @@ fun ProfileBackupHost(
     val resolver = context.contentResolver
     val reminders = remember(context) { ReminderRuntime.get(context) }
     val cloud = remember(context) { CloudRuntime.get(context) }
+    val syncBinding by cloud.syncEnrollment.collectAsState(initial = null)
     val store = remember(context) { AndroidImageStorage.get(context) }
     val scope = rememberCoroutineScope()
     var busy by remember { mutableStateOf(false) }
     var pickerOpen by remember { mutableStateOf(false) }
     var pending by remember { mutableStateOf<ProfileBackup?>(null) }
     var stagedCloud by remember { mutableStateOf<StagedCloudProfile?>(null) }
+    var sharedReview by remember { mutableStateOf<CloudImportReview?>(null) }
+    var sharedImportRequested by remember { mutableStateOf(false) }
     var source by remember { mutableStateOf<Uri?>(null) }
     var importDraftId by remember { mutableStateOf<String?>(null) }
     var exportAsZip by rememberSaveable { mutableStateOf<Boolean?>(null) }
@@ -83,6 +93,21 @@ fun ProfileBackupHost(
     fun discardImport() {
         importDraftId?.let(store::discard)
         importDraftId = null; pending = null; stagedCloud = null; source = null; protection = null; editedImport = false; restoreSettings = true
+        sharedReview = null; sharedImportRequested = false
+    }
+
+    suspend fun checkSharedReview(profile: ProfileBackup) {
+        sharedReview = null
+        try {
+            val review = cloud.reviewSharedImport(profile)
+            if (review != null) {
+                sharedImportRequested = true
+                sharedReview = review
+            } else if (sharedImportRequested) message = R.string.sync_changed_retry
+        } catch (e: CancellationException) { throw e }
+        catch (_: SyncImportNotCurrent) { sharedImportRequested = true; message = R.string.sync_import_not_current }
+        catch (_: DriveConsentRequired) { sharedImportRequested = true; message = R.string.cloud_authorization_needed }
+        catch (_: Exception) { sharedImportRequested = true; message = R.string.sync_import_not_current }
     }
 
     val openDocument = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -101,6 +126,8 @@ fun ProfileBackupHost(
                     pending = profile
                     editedImport = edited
                     source = uri
+                    sharedImportRequested = syncBinding != null
+                    checkSharedReview(profile)
                 } catch (e: CancellationException) { throw e }
                 catch (_: UnsupportedProfileVersion) { discardImport(); message = R.string.backup_unsupported_version }
                 catch (_: BackupSizeLimitExceeded) { discardImport(); message = R.string.backup_size_limit }
@@ -173,8 +200,15 @@ fun ProfileBackupHost(
         }
     }
     val backedUp = protection?.let { backupState?.covers(it) } == true
+    val sharedImport = stagedCloud == null && (sharedImportRequested || syncBinding != null || sharedReview != null)
+    // A changed visible head disables confirmation immediately. The actual
+    // remote read and transaction checks remain authoritative.
+    val reviewedCurrent = sharedReview?.offer?.let { it.profileId == backupState?.profileId && it.appliedStateId == backupState?.stateId &&
+        it.replicaId == syncBinding?.replicaId } == true
     fun confirmImport(profile: ProfileBackup) {
-        if (busy || pickerOpen || pending !== profile || (hasCollections && !backedUp)) return
+        if (busy || pickerOpen || pending !== profile ||
+            (if (sharedImport) !reviewedCurrent else hasCollections && !backedUp)) return
+        val shared = if (sharedImport) sharedReview ?: return else null
         val receipt = protection
         val restore = restoreSettings
         val fromCloud = stagedCloud
@@ -182,7 +216,9 @@ fun ProfileBackupHost(
         scope.launch {
             try {
                 withContext(Dispatchers.IO) {
-                    collections.replaceProfile(profile, importDraftId, receipt)
+                    if (shared != null) cloud.confirmSharedImport(shared, profile, importDraftId)
+                    else if (fromCloud == null) collections.replaceProfile(profile, importDraftId, receipt)
+                    else cloud.restoreStaged(fromCloud, importDraftId, receipt)
                     reminders.safeReconcile(force = true, discardPending = true)
                 }
                 replacementGeneration++
@@ -207,11 +243,19 @@ fun ProfileBackupHost(
                 message = when {
                     cloudFailure -> R.string.cloud_restore_settings_failed
                     settingsFailure -> R.string.backup_import_settings_failed
+                    shared != null -> R.string.sync_import_success
                     else -> R.string.backup_import_success
                 }
             } catch (e: CancellationException) { throw e }
             catch (_: BackupProtectionRequired) { protection = null; message = R.string.backup_protection_required }
-            catch (_: Exception) { message = R.string.backup_import_failed }
+            catch (_: SyncJournalReplacementBlocked) { discardImport(); message = R.string.sync_import_blocked }
+            catch (_: SyncJournalStale) { sharedReview = null; message = R.string.sync_changed_retry }
+            catch (_: SyncImportNotCurrent) { sharedReview = null; message = R.string.sync_import_not_current }
+            catch (_: SyncJournalLimit) { sharedReview = null; message = R.string.sync_recovery_required }
+            catch (_: SyncEditorOpen) { sharedReview = null; message = R.string.sync_editor_open }
+            catch (_: DriveConsentRequired) { sharedReview = null; message = R.string.cloud_authorization_needed }
+            catch (_: BackupSizeLimitExceeded) { sharedReview = null; message = R.string.backup_size_limit }
+            catch (_: Exception) { sharedReview = null; message = R.string.backup_import_failed }
             finally { busy = false }
         }
     }
@@ -262,13 +306,24 @@ fun ProfileBackupHost(
                     if (incoming.imageHashes.isNotEmpty()) Text(stringResource(R.string.backup_image_count, incoming.imageHashes.size))
                     if (incoming.configuredReminderCount > 0) Text(stringResource(R.string.reminder_import_count,
                         incoming.configuredReminderCount, incoming.enabledReminderCount))
-                    Text(stringResource(R.string.backup_replace_warning), color = colors.duplicate)
+                    Text(stringResource(if (sharedImport) R.string.sync_import_warning else if (stagedCloud != null && cloud.syncPreviewAvailable)
+                        R.string.sync_legacy_restore_warning else R.string.backup_replace_warning), color = colors.duplicate)
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Checkbox(checked = restoreSettings, onCheckedChange = { restoreSettings = it },
                             colors = CheckboxDefaults.colors(checkedColor = colors.dialogAction, checkmarkColor = colors.background))
                         Text(stringResource(R.string.backup_restore_preferences))
                     }
-                    if (hasCollections) {
+                    if (sharedImport) {
+                        if (reviewedCurrent) Text(stringResource(R.string.sync_import_reviewed))
+                        else {
+                            Text(stringResource(R.string.sync_import_not_current), color = colors.duplicateWarning)
+                            RatingListButton(stringResource(R.string.sync_import_check), {
+                                if (!busy) { busy = true; scope.launch {
+                                    try { checkSharedReview(incoming) } finally { busy = false }
+                                } }
+                            }, Modifier.fillMaxWidth())
+                        }
+                    } else if (hasCollections) {
                         if (backedUp) Text(stringResource(R.string.backup_current_saved))
                         else {
                             Text(stringResource(R.string.backup_protection_required), color = colors.duplicateWarning)
@@ -278,7 +333,7 @@ fun ProfileBackupHost(
                 }
             },
             confirmButton = { RatingListButton(stringResource(R.string.backup_replace_action), { confirmImport(incoming) },
-                enabled = !hasCollections || backedUp, destructive = true) },
+                enabled = if (sharedImport) reviewedCurrent else !hasCollections || backedUp, destructive = true) },
             dismissButton = { RatingListDialogButton(::discardImport) { Text(stringResource(R.string.action_cancel)) } })
     }
 }

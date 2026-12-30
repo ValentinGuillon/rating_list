@@ -292,4 +292,35 @@ class ImageFieldUiTest {
         compose.runOnIdle { assertEquals(listOf(hashes[0]), edited); assertNotNull(store.find(hashes[1])) }
         compose.onNodeWithTag("addImage-images").assertExists()
     }
+    @Test fun changingDetailImageListClosesGalleryInsteadOfRetargetingItsIndex() {
+        val field = FieldEntity("pictures", "album", "Pictures", "pictures", "IMAGES", 0, true, true)
+        val title = FieldEntity("title", "album", "Title", "title", "TEXT", 1, true)
+        val card = CardEntity("card", "album", 1)
+        var shown by mutableStateOf(CollectionSnapshot(
+            CollectionEntity("album", "Album", "album", sortFieldId = field.id), listOf(field, title), listOf(card),
+            listOf(FieldValueEntity(card.id, field.id, "album", textValue = ImageValues.encode(hashes.take(3))),
+                FieldValueEntity(card.id, title.id, "album", textValue = "Saved card")), emptyList()))
+        compose.setContent {
+            RatingListTheme(darkTheme = false) { RatingListLanguage(AppLanguage.ENGLISH) {
+                CompositionLocalProvider(LocalImageStore provides store) {
+                    CardViewScreen(shown, card, {}, {}, {}, {})
+                }
+            } }
+        }
+        compose.onNodeWithTag("detailImage-1").performClick()
+        compose.onNodeWithTag("imageGalleryMain").assertExists()
+        compose.onNodeWithText("Image 2 / 3").assertExists()
+        compose.runOnIdle {
+            shown = shown.copy(values = shown.values.map { if (it.fieldId == field.id)
+                it.copy(textValue = ImageValues.encode(hashes.take(3).reversed())) else it })
+        }
+        compose.onNodeWithTag("imageGalleryMain").assertDoesNotExist()
+        compose.onNodeWithTag("detailImage-0").performClick()
+        compose.onNodeWithText("Image 1 / 3").assertExists()
+        compose.runOnIdle { shown = shown.copy(values = shown.values.filterNot { it.fieldId == field.id }) }
+        compose.onNodeWithTag("imageGalleryMain").assertDoesNotExist()
+        compose.onNodeWithTag("detailImage-0").assertDoesNotExist()
+        compose.onNodeWithText("Saved card").assertIsDisplayed()
+    }
+
 }

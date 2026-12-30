@@ -16,12 +16,20 @@ import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.valenting.ratinglist.R
+import com.valenting.ratinglist.data.cloud.CloudBoundAccountMismatch
 import com.valenting.ratinglist.data.cloud.CloudInventory
 import com.valenting.ratinglist.data.cloud.CloudPhase
 import com.valenting.ratinglist.data.cloud.CloudRuntime
 import com.valenting.ratinglist.data.cloud.CloudSnapshot
 import com.valenting.ratinglist.data.cloud.DriveConsentRequired
+import com.valenting.ratinglist.data.cloud.displayedSyncResult
 import com.valenting.ratinglist.data.local.ProfileStateEntity
+import com.valenting.ratinglist.data.sync.SyncManualResult
+import com.valenting.ratinglist.data.sync.SyncDetachBlocked
+import com.valenting.ratinglist.data.sync.SyncJournalStale
+import com.valenting.ratinglist.data.sync.SyncResolutionReview
+import com.valenting.ratinglist.data.sync.SyncResolutionInvalid
+import com.valenting.ratinglist.data.sync.SyncEditorOpen
 import com.valenting.ratinglist.domain.AddedTimestamp
 import com.valenting.ratinglist.ui.components.RatingListButton
 import com.valenting.ratinglist.ui.components.RatingListDialogButton
@@ -37,32 +45,45 @@ internal fun CloudBackupSection(runtime: CloudRuntime, profile: ProfileStateEnti
     onClose: () -> Unit, onRestore: (CloudSnapshot) -> Unit) {
     val link by runtime.link.collectAsState()
     val phase by runtime.phase.collectAsState()
+    val binding by runtime.syncEnrollment.collectAsState(initial = null)
     val scope = rememberCoroutineScope()
     var busy by remember { mutableStateOf(false) }
+    var connecting by remember { mutableStateOf(false) }
     var awaitingConsent by rememberSaveable { mutableStateOf(false) }
     var error by remember { mutableStateOf<Int?>(null) }
-    var history by remember { mutableStateOf<CloudInventory?>(null) }
+    var history by remember(link?.generation, link?.syncOnly, binding?.replicaId) { mutableStateOf<CloudInventory?>(null) }
+    var detachConfirm by remember(binding?.replicaId, link?.generation) { mutableStateOf(false) }
+    // Review is deliberately not saveable: a recreated screen must review
+    // the current alternatives again, never replay a saved confirmation.
+    var conflictReview by remember(binding?.replicaId, link?.generation) { mutableStateOf<SyncResolutionReview?>(null) }
+    val report by runtime.syncReport.collectAsState()
+    val syncResult = displayedSyncResult(report, profile)
     val colors = RatingListTokens.colors
     val working = busy || awaitingConsent || phase == CloudPhase.BUSY
-    fun action(block: suspend () -> Unit) {
+    fun action(connection: Boolean = false, block: suspend () -> Unit) {
         if (busy) return
-        busy = true; error = null
+        busy = true; connecting = connection; error = null
         scope.launch {
             try { block() }
             catch (e: CancellationException) { throw e }
             catch (_: DriveConsentRequired) { error = R.string.cloud_authorization_needed }
+            catch (_: CloudBoundAccountMismatch) { error = R.string.sync_wrong_account }
+            catch (_: SyncDetachBlocked) { error = R.string.sync_detach_blocked }
+            catch (_: SyncJournalStale) { conflictReview = null; error = R.string.sync_changed_retry }
+            catch (_: SyncResolutionInvalid) { error = R.string.sync_resolution_invalid }
+            catch (_: SyncEditorOpen) { error = R.string.sync_editor_open }
             catch (_: Exception) { error = R.string.cloud_action_failed }
-            finally { busy = false }
+            finally { busy = false; connecting = false }
         }
     }
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { result ->
         awaitingConsent = false
         val data = result.data
         if (result.resultCode == Activity.RESULT_OK && data != null) {
-            action { runtime.connect(runtime.authorizationFromIntent(data)) }
+            action(connection = true) { runtime.connect(runtime.authorizationFromIntent(data)) }
         }
     }
-    fun authorize() = action {
+    fun authorize() = action(connection = true) {
         val result = runtime.requestAuthorization()
         if (result.hasResolution()) {
             val pending = requireNotNull(result.pendingIntent)
@@ -75,19 +96,34 @@ internal fun CloudBackupSection(runtime: CloudRuntime, profile: ProfileStateEnti
 
     HorizontalDivider()
     Text(stringResource(R.string.cloud_title), style = MaterialTheme.typography.titleMedium)
+    // Connection discovery can take minutes before a link exists, and the
+    // first exchange can continue after the local enrollment becomes visible.
+    if (connecting || awaitingConsent) Text(stringResource(R.string.cloud_connecting))
     val connected = link
+    val shared = connected?.syncOnly == true || binding != null
     if (connected == null) {
-        Text(stringResource(R.string.cloud_description))
-        RatingListButton(stringResource(R.string.cloud_connect), ::authorize, Modifier.fillMaxWidth(), enabled = !working)
+        Text(stringResource(when {
+            binding != null -> R.string.sync_paused
+            runtime.syncPreviewAvailable -> R.string.sync_connect_description
+            else -> R.string.cloud_description
+        }))
+        RatingListButton(stringResource(if (binding != null) R.string.cloud_reconnect else R.string.cloud_connect),
+            ::authorize, Modifier.fillMaxWidth(), enabled = !working)
     } else {
         Text(stringResource(R.string.cloud_account, connected.account.email))
-        if (connected.choiceRequired) {
-            Text(stringResource(R.string.cloud_existing), color = colors.duplicateWarning)
-            RatingListButton(stringResource(R.string.cloud_restore), ::showHistory, Modifier.fillMaxWidth(), enabled = !working)
-            RatingListButton(stringResource(if (hasCollections || (profile?.revision ?: 0L) > 0) R.string.cloud_keep_profile else R.string.cloud_start_new),
-                { action { runtime.keepProfile() } }, Modifier.fillMaxWidth(), enabled = !working)
+        val wrongAccount = binding?.let { it.accountId != connected.account.permissionId || it.namespace != runtime.namespace } == true
+        if (!shared && (connected.choiceRequired || runtime.syncPreviewAvailable)) {
+            Text(stringResource(if (runtime.syncPreviewAvailable) R.string.sync_legacy_review else R.string.cloud_existing),
+                color = colors.duplicateWarning)
+            RatingListButton(stringResource(if (runtime.syncPreviewAvailable) R.string.sync_legacy_restore_share else R.string.cloud_restore), ::showHistory, Modifier.fillMaxWidth(), enabled = !working)
+            RatingListButton(stringResource(when {
+                runtime.syncPreviewAvailable -> R.string.sync_share_current
+                hasCollections || (profile?.revision ?: 0L) > 0 -> R.string.cloud_keep_profile
+                else -> R.string.cloud_start_new
+            }),
+                { action(connection = runtime.syncPreviewAvailable) { runtime.keepProfile() } }, Modifier.fillMaxWidth(), enabled = !working)
             RatingListButton(stringResource(R.string.reminder_later), onClose, Modifier.fillMaxWidth(), enabled = !working)
-        } else {
+        } else if (!shared) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Checkbox(checked = connected.automatic, onCheckedChange = { enabled -> action { runtime.setAutomatic(enabled) } },
                     enabled = !working, colors = CheckboxDefaults.colors(checkedColor = colors.dialogAction, checkmarkColor = colors.background))
@@ -113,18 +149,102 @@ internal fun CloudBackupSection(runtime: CloudRuntime, profile: ProfileStateEnti
                 Modifier.fillMaxWidth(), enabled = !working && (profile?.revision ?: 0L) > 0)
             RatingListButton(stringResource(R.string.cloud_restore), ::showHistory, Modifier.fillMaxWidth(), enabled = !working)
         }
-        if (phase == CloudPhase.AUTH_REQUIRED || error != null) {
+        if (runtime.syncPreviewAvailable && shared) {
+            Text(stringResource(R.string.sync_shared_description),
+                style = MaterialTheme.typography.bodySmall)
+            if (wrongAccount) Text(stringResource(R.string.sync_wrong_account), color = colors.duplicateWarning)
+            val canOffer = shared && binding == null && report?.joinOffer != null
+            if (!canOffer && !connected.disconnecting && syncResult != SyncManualResult.DEVICE_INACTIVE) RatingListButton(stringResource(if (binding != null) R.string.sync_now else R.string.sync_continue_connection), { action(connection = binding == null) { runtime.syncNow(allowEnrollment = binding == null) } },
+                Modifier.fillMaxWidth(), enabled = !working && profile != null && !wrongAccount)
+            val runningStatus = when (phase) {
+                CloudPhase.BUSY -> R.string.sync_running
+                CloudPhase.AUTH_REQUIRED -> R.string.cloud_authorization_needed
+                CloudPhase.RETRY -> if (binding == null) R.string.sync_connection_incomplete else R.string.sync_retry
+                CloudPhase.SIZE_LIMIT -> R.string.backup_size_limit
+                CloudPhase.QUEUED -> R.string.sync_pending
+                CloudPhase.IDLE -> null
+            }
+            if (connected.disconnecting) Text(stringResource(R.string.sync_disconnect_pending), color = colors.duplicateWarning)
+            else if (runningStatus != null) Text(stringResource(runningStatus), color =
+                if (phase == CloudPhase.BUSY) colors.text else colors.duplicateWarning)
+            else if (syncResult == null && binding != null) Text(stringResource(R.string.sync_waiting))
+            else if (syncResult == null && shared) Text(stringResource(R.string.sync_connection_incomplete))
+            else syncResult?.let { result ->
+                val status = when (result) {
+                    SyncManualResult.CURRENT -> R.string.sync_current
+                    SyncManualResult.PENDING -> R.string.sync_pending
+                    SyncManualResult.EDITOR_OPEN -> R.string.sync_editor_open
+                    SyncManualResult.CONFLICT -> R.string.sync_conflict
+                    SyncManualResult.RECOVERY_REQUIRED -> R.string.sync_recovery_required
+                    SyncManualResult.JOIN_MISMATCH -> R.string.sync_join_mismatch
+                    SyncManualResult.WRONG_ACCOUNT -> R.string.sync_wrong_account
+                    SyncManualResult.NOT_ENROLLED -> R.string.sync_not_enrolled
+                    SyncManualResult.DEVICE_INACTIVE -> R.string.sync_device_inactive
+                }
+                Text(stringResource(status), color = if (result == SyncManualResult.CURRENT) colors.text else colors.duplicateWarning)
+            }
+            if (!connected.disconnecting && syncResult == SyncManualResult.CONFLICT && binding != null && !wrongAccount) {
+                RatingListButton(stringResource(R.string.sync_review_conflicts), {
+                    action {
+                        conflictReview = runtime.reviewConflict(connected.generation)
+                        if (conflictReview == null) error = R.string.sync_resolution_unavailable
+                    }
+                }, Modifier.fillMaxWidth(), enabled = !working)
+            }
+        }
+        if (phase == CloudPhase.AUTH_REQUIRED || error != null || wrongAccount) {
             RatingListButton(stringResource(R.string.cloud_reconnect), ::authorize, Modifier.fillMaxWidth(), enabled = !working)
         }
-        RatingListButton(stringResource(R.string.cloud_disconnect), { action { runtime.disconnect() } }, Modifier.fillMaxWidth(), enabled = !working)
-        Text(stringResource(R.string.cloud_history_explanation), style = MaterialTheme.typography.bodySmall)
+        RatingListButton(stringResource(R.string.cloud_disconnect),
+            { if (binding != null) detachConfirm = true else action { runtime.disconnect() } },
+            Modifier.fillMaxWidth(), enabled = !working && !wrongAccount)
+        if (!shared && !runtime.syncPreviewAvailable) Text(stringResource(R.string.cloud_history_explanation), style = MaterialTheme.typography.bodySmall)
     }
-    if (busy || awaitingConsent) Box(Modifier.fillMaxWidth().padding(8.dp), contentAlignment = Alignment.Center) {
+    // Use the same busy state as the Drive controls, including automatic
+    // exchanges and work that outlives the dialog's own action coroutine.
+    if (working) Box(Modifier.fillMaxWidth().padding(8.dp), contentAlignment = Alignment.Center) {
         CircularProgressIndicator(color = colors.dialogAction, modifier = Modifier.size(24.dp))
     }
     error?.let { Text(stringResource(it), color = colors.duplicateWarning) }
-    history?.let { inventory ->
-        AlertDialog(onDismissRequest = { history = null }, title = { Text(stringResource(R.string.cloud_restore)) },
+    // The offer is an exact verified local/remote pair, not a saveable
+    // Boolean. Reopening or recreating a dialog cannot authorize new content.
+    val offer = report?.joinOffer
+    if (!working && connected?.syncOnly == true && binding == null && offer != null) {
+        val generation = connected.generation
+        fun cancelJoin() = action { runtime.cancelDriveReplacement(generation, offer) }
+        AlertDialog(onDismissRequest = ::cancelJoin,
+            title = { Text(stringResource(R.string.sync_replace_title)) },
+            text = { Text(stringResource(R.string.sync_replace_confirmation)) },
+            confirmButton = { RatingListDialogButton({ action(connection = true) { runtime.confirmDriveReplacement(generation, offer) } }) {
+                Text(stringResource(R.string.sync_use_drive_content))
+            } },
+            dismissButton = { RatingListDialogButton(::cancelJoin) { Text(stringResource(R.string.sync_cancel_connection)) } })
+    }
+    conflictReview?.let { review ->
+        if (connected != null && binding?.replicaId == review.replicaId) {
+            SyncConflictReviewDialog(review, working, error, onDismiss = { conflictReview = null; error = null },
+                onConfirm = { request -> action {
+                    runtime.confirmConflict(connected.generation, request)
+                    conflictReview = null
+                } }, onCompleteReview = if (review.general) null else {
+                    { action {
+                        conflictReview = runtime.reviewConflict(connected.generation, general = true)
+                        if (conflictReview == null) error = R.string.sync_resolution_unavailable
+                    } }
+                })
+        }
+    }
+    if (detachConfirm) AlertDialog(onDismissRequest = { detachConfirm = false },
+        title = { Text(stringResource(R.string.cloud_disconnect)) },
+        text = { Text(stringResource(R.string.sync_detach_confirmation)) },
+        confirmButton = { RatingListDialogButton({
+            detachConfirm = false
+            action { runtime.disconnect() }
+        }) { Text(stringResource(R.string.action_confirm)) } },
+        dismissButton = { RatingListDialogButton({ detachConfirm = false }) { Text(stringResource(R.string.action_cancel)) } })
+    // An old history dialog must not remain actionable after a mode switch.
+    if (!shared) history?.let { inventory ->
+        AlertDialog(onDismissRequest = { history = null }, title = { Text(stringResource(if (runtime.syncPreviewAvailable) R.string.sync_legacy_restore_share else R.string.cloud_restore)) },
             text = {
                 val scroll = rememberScrollState()
                 Column(Modifier.scrollDirectionHints(scroll).verticalScroll(scroll), verticalArrangement = Arrangement.spacedBy(8.dp)) {

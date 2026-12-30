@@ -1,6 +1,18 @@
 # Rating List — Google Drive setup and validation (Redesign 14 R23)
 
-## What the app does
+## Current R15 R57 transition (supersedes the R14 workflow below)
+
+The shared-profile implementation is now available in the source for both debug and release namespaces. All nine main debug live synchronization scenarios, actual Drive retirement, and fresh-device recovery after retirement were reported successful. Final regression, production signing/OAuth validation and public distribution are not complete. Do not install an experimental release over valuable existing data.
+
+- New connections share or retrieve the current profile. Existing legacy-only connections require the explicit Restore and share a backup / Share current profile decision; an old automatic-backup preference does not authorize enrollment. Do not automatically restore or replace an unrelated nonempty profile.
+- Both variants stop legacy uploads and pruning, including previously queued legacy workers. Existing supported format-19 manifests and originals remain available read-only; a restore uses the checked local replacement path and protective export when required. Shared synchronization uses a different namespace. No legacy cloud files are removed by this transition.
+- Use the actual package and signing certificate for each OAuth client; debug and release histories remain separate. Update all clients of a shared account/variant together. There is no automatic conversion from a debug Drive profile to release.
+- Before public distribution, verify the signed release, supported older local database/portable versions and production authorization using disposable data; preserve a manual export of any important library. The source change is not proof of those checks.
+- For connected instrumentation, pass `-Pandroid.injected.androidTest.leaveApksInstalledAfterRun=true`. Prefer normally disconnecting disposable test registrations before full instrumentation; the option is not a guarantee against every possible test-induced reset. An uninstalled or reset installation cannot send its terminal event and will remain registered until expiry.
+
+The following R14 setup information is retained for OAuth configuration and historical legacy-backup behavior. Its old automatic backup, retention, and device acceptance steps are no longer the current shared-profile workflow.
+
+## What the app does (historical R14 workflow)
 
 Google Drive is entirely optional. Manual JSON / image ZIP backup and offline use are unchanged. Import / Export contains the Google Drive section. The app asks for the private `https://www.googleapis.com/auth/drive.appdata` scope only. Google Play services supplies short-lived tokens on demand; no token, OAuth secret, refresh token or password is stored by Rating List. The linked account and last remote receipt are device-local (`noBackupFilesDir/drive-link.json`), not exported or restored by the portable profile. Disconnect cancels this device's backup work and leaves local and remote data intact. It does not revoke the Google account grant; this can be managed separately in Google Account security settings.
 
