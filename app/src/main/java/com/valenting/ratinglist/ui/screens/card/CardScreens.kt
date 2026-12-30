@@ -323,6 +323,9 @@ private fun CardDetailFields(snapshot: CollectionSnapshot, cardId: String, clock
                                 }
                             }
                         }
+                    } else if (type in listOf(FieldType.TEXT, FieldType.LONG_TEXT) && display.isNotBlank()) {
+                        LinkedCardText(display, enabled = galleryEnabled,
+                            modifier = Modifier.fillMaxWidth().testTag("cardViewText-${field.id}"))
                     } else Text(display.ifBlank { if (field.isPrimary) "-" else "—" }, modifier = Modifier.fillMaxWidth(),
                         style = MaterialTheme.typography.titleLarge, color = colors.text, textAlign = TextAlign.Center)
                 }

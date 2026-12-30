@@ -4,6 +4,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsDisplayed
@@ -14,6 +18,8 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.click
+import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.getBoundsInRoot
 import org.junit.Assert.*
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -31,6 +37,122 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class HomeScreenTest {
     @get:Rule val compose = createComposeRule()
+
+    @OptIn(ExperimentalTestApi::class)
+    @Test fun firstHomeMenuHighlightUsesContrastingColorsInBothThemes() {
+        var dark by mutableStateOf(false)
+        compose.setContent {
+            RatingListTheme(darkTheme = dark) {
+                RatingListLanguage(AppLanguage.ENGLISH) {
+                    HomeScreen(dark, {}, {}, homeMenuRequired = true)
+                }
+            }
+        }
+        fun assertHighlight(background: Color, dots: Color) {
+            val pixels = compose.onNodeWithTag("homeMenuHighlighted").captureToImage().toPixelMap()
+            fun near(actual: Color, expected: Color): Boolean =
+                kotlin.math.abs(actual.red - expected.red) < 0.025f &&
+                    kotlin.math.abs(actual.green - expected.green) < 0.025f &&
+                    kotlin.math.abs(actual.blue - expected.blue) < 0.025f
+            // Sample solid interior of the circle and the center of the middle dot.
+            assertTrue("Highlight background", near(pixels[pixels.width / 4, pixels.height / 2], background))
+            assertTrue("Highlight dots", near(pixels[pixels.width / 2, pixels.height / 2], dots))
+        }
+        assertHighlight(Color(0xFF3D2B13), Color(0xFFFFF0C2))
+        compose.runOnIdle { dark = true }
+        assertHighlight(Color(0xFFFFCB05), Color(0xFF382700))
+    }
+
+    @Test fun firstHomeMenuHighlightDisablesOtherActionsAndUnlocksOnlyOnce() {
+        var required by mutableStateOf(true)
+        var acknowledgments = 0
+        var opened = 0
+        var added = 0
+        var archived = 0
+        var reminders = 0
+        compose.setContent {
+            RatingListTheme(darkTheme = false) {
+                RatingListLanguage(AppLanguage.ENGLISH) {
+                    HomeScreen(false, {}, {}, collections = listOf(HomeCollection("a", "First", 1)),
+                        hasArchives = true, onOpenCollection = { opened++ }, onAddCollection = { added++ },
+                        onArchives = { archived++ }, onReminders = { reminders++ },
+                        onReorderCollections = { _, _ -> error("Unexpected reorder save") },
+                        sharedProfile = true, syncConflict = true,
+                        homeMenuRequired = required, onAcknowledgeHomeMenu = {
+                            acknowledgments++
+                            required = false
+                        })
+                }
+            }
+        }
+        val menu = compose.onNodeWithContentDescription("Home menu")
+        val highlighted = compose.onNodeWithTag("homeMenuHighlighted")
+        val tile = compose.onNodeWithTag("homeCollectionTile-a")
+        val add = compose.onNodeWithText("+ Collection")
+        val archives = compose.onNodeWithText("Archives")
+        val bell = compose.onNodeWithContentDescription("Reminders")
+        val warning = compose.onNodeWithContentDescription("Review conflicts")
+        highlighted.assertIsDisplayed().assertIsEnabled()
+        for (node in listOf(add, archives, bell, warning)) {
+            node.assertIsDisplayed().assertIsNotEnabled()
+            node.performTouchInput { click() }
+        }
+        tile.assertIsNotEnabled().assertHasNoClickAction()
+        tile.performTouchInput { click(); longClick() }
+        compose.onNodeWithContentDescription("Return").assertDoesNotExist()
+        compose.onNodeWithText("Import / Export").assertDoesNotExist()
+        compose.runOnIdle {
+            assertEquals(0, acknowledgments)
+            assertEquals(listOf(0, 0, 0, 0), listOf(opened, added, archived, reminders))
+        }
+        menu.performClick()
+        compose.onNodeWithText("Introduction").assertIsDisplayed()
+        compose.runOnIdle { assertEquals(1, acknowledgments) }
+        // Dismiss by selecting Contact: the first click must open the real menu.
+        compose.onNodeWithText("Contact").performClick()
+        compose.onNodeWithText("Close").performClick()
+        highlighted.assertDoesNotExist()
+        for (node in listOf(add, archives, bell, warning)) node.assertIsEnabled()
+        tile.assertIsEnabled().performClick()
+        add.performClick(); archives.performClick(); bell.performClick()
+        compose.runOnIdle { assertEquals(listOf(1, 1, 1, 1), listOf(opened, added, archived, reminders)) }
+        compose.onNodeWithText("First").performTouchInput { longClick() }
+        compose.onNodeWithContentDescription("Return").performClick()
+        menu.performClick()
+        compose.onNodeWithText("Contact").performClick()
+        compose.onNodeWithText("Close").performClick()
+        highlighted.assertDoesNotExist()
+        compose.runOnIdle { assertEquals(1, acknowledgments) }
+    }
+
+    @Test fun failedFirstMenuAcknowledgmentAllowsRetryWithoutUnlocking() {
+        var required by mutableStateOf(true)
+        var writes = 0
+        compose.setContent {
+            RatingListTheme(darkTheme = true) {
+                RatingListLanguage(AppLanguage.ENGLISH) {
+                    HomeScreen(true, {}, {}, onAddCollection = {}, homeMenuRequired = required,
+                        onAcknowledgeHomeMenu = {
+                            if (++writes == 1) throw java.io.IOException("Simulated write failure")
+                            required = false
+                        })
+                }
+            }
+        }
+        val menu = compose.onNodeWithContentDescription("Home menu")
+        val highlighted = compose.onNodeWithTag("homeMenuHighlighted")
+        menu.performClick()
+        compose.onNodeWithText("Could not save your preference. Please try again.").assertIsDisplayed()
+        compose.onNodeWithText("Close").performClick()
+        highlighted.assertIsEnabled()
+        compose.onNodeWithText("+ Collection").assertIsNotEnabled()
+        menu.performClick()
+        compose.onNodeWithText("Contact").performClick()
+        compose.onNodeWithText("Close").performClick()
+        highlighted.assertDoesNotExist()
+        compose.onNodeWithText("+ Collection").assertIsEnabled()
+        compose.runOnIdle { assertEquals(2, writes) }
+    }
 
     @Test fun reminderBellHasItsOwnTopLeftAction() {
         var opened = 0
@@ -65,7 +187,7 @@ class HomeScreenTest {
         bell.assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "No active reminders"))
     }
 
-    @Test fun backupWarningIsBesideMenuOpensBackupDialogAndHidesDuringReorder() {
+    @Test fun localBackupStatusNeverDisplaysAHomeWarning() {
         val clean = com.valenting.ratinglist.data.local.ProfileStateEntity(profileId = "profile", revision = 0,
             stateId = "empty", parentStateId = null)
         val dirty = clean.copy(revision = 1, stateId = "changed", parentStateId = "empty")
@@ -73,26 +195,48 @@ class HomeScreenTest {
         compose.setContent {
             RatingListTheme(darkTheme = false) {
                 RatingListLanguage(AppLanguage.ENGLISH) {
-                    HomeScreen(false, {}, {}, collections = listOf(HomeCollection("a", "First", 1)),
-                        onImport = {}, onExport = {}, onReminders = {}, backupState = state,
-                        onReorderCollections = { _, _ -> })
+                    HomeScreen(false, {}, {}, onImport = {}, onExport = {}, backupState = state)
                 }
             }
         }
         val warning = compose.onNodeWithContentDescription("Profile has changes not backed up")
         warning.assertDoesNotExist()
         compose.runOnIdle { state = dirty }
-        warning.assertIsDisplayed()
+        warning.assertDoesNotExist()
+        compose.onNodeWithContentDescription("Synchronization needs attention").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Home menu").performClick()
+        compose.onNodeWithText("Import / Export").performClick()
+        // The local export/import panel still reports the actual backup status.
+        compose.onNodeWithText("Profile has changes not backed up").assertIsDisplayed()
+        compose.onNodeWithText("Close").performClick()
+    }
+
+    @Test fun connectedSyncProblemWarningOpensImportExportAndClears() {
+        var problem by mutableStateOf(false)
+        compose.setContent {
+            RatingListTheme(darkTheme = false) {
+                RatingListLanguage(AppLanguage.ENGLISH) {
+                    HomeScreen(false, {}, {}, collections = listOf(HomeCollection("a", "First", 1)),
+                        sharedProfile = true, syncProblem = problem, onImport = {}, onExport = {},
+                        cloudSection = { _ -> androidx.compose.material3.Text("Shared status") },
+                        onReorderCollections = { _, _ -> })
+                }
+            }
+        }
+        val warning = compose.onNodeWithContentDescription("Synchronization needs attention")
+        warning.assertDoesNotExist()
+        compose.runOnIdle { problem = true }
+        warning.assertIsDisplayed().assertIsEnabled()
         val menu = compose.onNodeWithContentDescription("Home menu")
         assertTrue(warning.getBoundsInRoot().right.value <= menu.getBoundsInRoot().left.value + 1f)
         warning.performClick()
-        compose.onNodeWithText("Profile has changes not backed up").assertIsDisplayed()
+        compose.onNodeWithText("Shared status").assertIsDisplayed()
         compose.onNodeWithText("Close").performClick()
         compose.onNodeWithText("First").performTouchInput { longClick() }
         warning.assertDoesNotExist()
         compose.onNodeWithContentDescription("Return").performClick()
         warning.assertIsDisplayed()
-        compose.runOnIdle { state = dirty.copy(coveredStateId = dirty.stateId, lastBackupAt = 0L) }
+        compose.runOnIdle { problem = false }
         warning.assertDoesNotExist()
     }
 
@@ -154,9 +298,9 @@ class HomeScreenTest {
         compose.runOnIdle { language = AppLanguage.ENGLISH; conflict = false }
         warning.assertDoesNotExist()
         legacy.assertDoesNotExist()
-        compose.runOnIdle { conflict = true; shared = false }
+        compose.runOnIdle { conflict = false; shared = false }
         warning.assertDoesNotExist()
-        legacy.assertIsDisplayed()
+        legacy.assertDoesNotExist()
     }
 
     @Test fun collectionReorderStagesMovesAndHidesOrdinaryControls() {

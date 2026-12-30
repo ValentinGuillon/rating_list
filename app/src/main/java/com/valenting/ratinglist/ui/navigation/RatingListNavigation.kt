@@ -96,7 +96,8 @@ fun RatingListNavigation(repository: CollectionRepository, collections: List<Col
     notificationBatchId: String? = null, onNotificationOpened: () -> Unit = {},
     backupState: ProfileStateEntity? = null,
     cloudSection: (@Composable (onClose: () -> Unit) -> Unit)? = null, sharedProfile: Boolean = false,
-    syncConflict: Boolean = false) {
+    syncConflict: Boolean = false, syncProblem: Boolean = false, homeMenuRequired: Boolean = false,
+    onAcknowledgeHomeMenu: suspend () -> Unit = {}) {
     val nav = rememberNavController()
     val editorLeases = remember(nav, repository) { NavigationEditorLeases(repository) }
     DisposableEffect(nav, editorLeases) {
@@ -135,6 +136,9 @@ fun RatingListNavigation(repository: CollectionRepository, collections: List<Col
     val currentBackupState by rememberUpdatedState(backupState)
     val currentSharedProfile by rememberUpdatedState(sharedProfile)
     val currentSyncConflict by rememberUpdatedState(syncConflict)
+    val currentSyncProblem by rememberUpdatedState(syncProblem)
+    val currentHomeMenuRequired by rememberUpdatedState(homeMenuRequired)
+    val acknowledgeHomeMenu by rememberUpdatedState(onAcknowledgeHomeMenu)
     val currentPreferencesAvailable by rememberUpdatedState(preferencesAvailable)
     val toggleTheme by rememberUpdatedState(onToggleTheme)
     val toggleLanguage by rememberUpdatedState(onToggleLanguage)
@@ -196,7 +200,9 @@ fun RatingListNavigation(repository: CollectionRepository, collections: List<Col
                 onImport = importProfile, onExport = exportProfile, onToggleTimeFormat = toggleTimeFormat,
                 onReminders = { if (nav.currentDestination?.route == Routes.HOME) nav.navigate(Routes.reminders()) },
                 hasActiveReminders = hasActiveReminders, backupState = currentBackupState, cloudSection = currentCloudSection,
-                sharedProfile = currentSharedProfile, syncConflict = currentSyncConflict,
+                sharedProfile = currentSharedProfile, syncConflict = currentSyncConflict, syncProblem = currentSyncProblem,
+                homeMenuRequired = currentHomeMenuRequired,
+                onAcknowledgeHomeMenu = { acknowledgeHomeMenu() },
                 onReorderCollections = { original, ordered -> repository.reorderCollections(original, ordered) }) }
         }
         composable(Routes.REMINDERS, arguments = listOf(navArgument("batch") { type = NavType.StringType })) { entry ->
@@ -279,7 +285,9 @@ fun RatingListNavigation(repository: CollectionRepository, collections: List<Col
     }
     // Open above the existing back stack, preserving a staged editor if one is
     // already open. Consume the intent only after navigation succeeds.
-    LaunchedEffect(notificationBatchId) {
+    LaunchedEffect(notificationBatchId, homeMenuRequired) {
+        // A reminder intent must not bypass the one-time Home menu step.
+        if (homeMenuRequired) return@LaunchedEffect
         notificationBatchId?.let { batch ->
             nav.navigate(Routes.reminders(batch)) { launchSingleTop = true }
             onNotificationOpened()

@@ -462,7 +462,8 @@ fun CollectionScreen(snapshot: CollectionSnapshot, onBack: () -> Unit,
                             secondaryIsNotepad = secondary?.type == FieldType.LONG_TEXT.name, muted = emptyValue,
                             primaryImages = if (primary.type == FieldType.IMAGES.name) ImageValues.decode(primaryRaw) else emptyList(),
                             secondaryImages = if (secondary?.type == FieldType.IMAGES.name) ImageValues.decode(secondaryRaw) else emptyList(),
-                            sortImages = if (!added && sorting?.type == FieldType.IMAGES.name) ImageValues.decode(sortRaw) else emptyList())
+                            sortImages = if (!added && sorting?.type == FieldType.IMAGES.name) ImageValues.decode(sortRaw) else emptyList(),
+                            onImageClick = { if (selectionMode) toggleSelection(card.id) else open(card.id) })
                     }
                 }
             }

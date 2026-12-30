@@ -2,8 +2,16 @@
 <resources>
     <string name="welcome_menu">Introduction</string>
     <string name="welcome_title">Rating List</string>
-    <string name="welcome_purpose">Créez vos propres collections de fiches pour décrire, organiser ou noter tout ce que vous souhaitez.</string>
-    <string name="welcome_features">Personnalisez chaque collection avec les champs dont vous avez besoin, ajoutez des images et des GIF animés, et programmez des rappels pour les dates importantes.</string>
+    <string name="welcome_purpose">Créez vos propres collections de fiches pour décrire et organiser tout ce que vous souhaitez.</string>
+    <string name="welcome_features">Ajoutez des images et des GIF animés, et programmez des rappels pour les dates importantes.</string>
+    <string name="welcome_categories">Personnalisez vos collections à l\'aide de neuf catégories différentes :</string>
+    <string name="welcome_category_list">Texte, Bloc-notes, Nombres, Dates, Périodes, Durées, Choix, Étiquettes et Images.</string>
+    <string name="welcome_sort_search">Chaque catégorie, à l\'exception des Images, propose des options de tri et de recherche avancée pour vous aider à organiser et retrouver vos fiches.</string>
+    <string name="welcome_next">Suivant</string>
+    <string name="welcome_drive_save">Vous pouvez sauvegarder vos collections, fiches et images avec Google Drive.</string>
+    <string name="welcome_drive_sync">Cela vous permet de récupérer votre contenu sur un autre appareil et de synchroniser automatiquement vos collections entre plusieurs appareils.</string>
+    <string name="welcome_maybe_later">Peut-être plus tard</string>
+    <string name="welcome_connect_drive">Connecter Google Drive</string>
     <string name="welcome_advanced_action">Options avancées</string>
     <string name="welcome_advanced_title">Interactions avancées</string>
     <string name="welcome_gesture_reorder">Maintenez le doigt sur une collection de l\'écran d\'accueil pour réorganiser vos collections.</string>

@@ -63,6 +63,8 @@ fun ProfileBackupHost(
     preferences: PreferencesRepository,
     hasCollections: Boolean,
     backupState: ProfileStateEntity?,
+    welcomeFinish: (() -> Unit)? = null,
+    welcomeSaving: Boolean = false,
     content: @Composable (onImport: () -> Unit, onExport: () -> Unit,
         cloudSection: @Composable (onClose: () -> Unit) -> Unit) -> Unit,
 ) {
@@ -262,7 +264,9 @@ fun ProfileBackupHost(
 
     key(replacementGeneration) {
         content(::pickImport, ::pickExport) { close ->
-            CloudBackupSection(cloud, backupState, hasCollections, close, ::stageCloud)
+            CloudBackupSection(cloud, backupState, hasCollections, close, ::stageCloud,
+                welcomeFinish = welcomeFinish, welcomeSaving = welcomeSaving,
+                welcomeBlocked = welcomeFinish != null && (busy || pickerOpen || pending != null || message != null || activationOffer > 0))
         }
     }
     val incoming = pending

@@ -4,6 +4,8 @@ import android.os.SystemClock
 import android.view.View
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -2034,6 +2036,36 @@ class CardEditorTest {
             compose.onNodeWithTag("swipeBoundaryRight").assertDoesNotExist()
             compose.runOnIdle { assertEquals(listOf(true, false), navigated) }
         } finally { compose.mainClock.autoAdvance = true }
+    }
+
+    @OptIn(ExperimentalTestApi::class)
+    @Test fun detailHighlightBorderContrastsInBothThemes() {
+        var dark by mutableStateOf(false)
+        compose.setContent {
+            RatingListTheme(darkTheme = dark) {
+                RatingListLanguage(AppLanguage.ENGLISH) {
+                    val data = snapshot.copy(collection = snapshot.collection.copy(sortFieldId = "title"))
+                    CardViewScreen(data, data.cards.single(), onBack = {}, onEdit = {}, onDelete = {}, onDeleted = {})
+                }
+            }
+        }
+        fun assertBorder(fieldId: String, expected: Color) {
+            val pixels = compose.onNodeWithTag("cardViewValue-$fieldId").captureToImage().toPixelMap()
+            // Sample the straight top edge away from the rounded corners and text.
+            val x = pixels.width / 2
+            val matches = (0 until minOf(4, pixels.height)).any { y ->
+                val actual = pixels[x, y]
+                kotlin.math.abs(actual.red - expected.red) < 0.025f &&
+                    kotlin.math.abs(actual.green - expected.green) < 0.025f &&
+                    kotlin.math.abs(actual.blue - expected.blue) < 0.025f
+            }
+            assertTrue("Expected border color for $fieldId in dark=$dark", matches)
+        }
+        assertBorder("title", Color(0xFF3D2B13))
+        assertBorder("rating", Color(0xFFD6B35C))
+        compose.runOnIdle { dark = true }
+        assertBorder("title", Color(0xFFFFCB05))
+        assertBorder("rating", Color(0xFF806333))
     }
 
     @Test fun detailHighlightsOnlyEffectiveSortFieldIncludingAnEmptyValue() {

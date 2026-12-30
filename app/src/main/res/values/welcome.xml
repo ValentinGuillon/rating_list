@@ -2,8 +2,16 @@
 <resources>
     <string name="welcome_menu">Introduction</string>
     <string name="welcome_title">Rating List</string>
-    <string name="welcome_purpose">Create your own collections of cards for anything you want to describe, organize or rate.</string>
-    <string name="welcome_features">Customize each collection with the fields you need, add images and animated GIFs, and set reminders for important dates.</string>
+    <string name="welcome_purpose">Create your own collections of cards for anything you want to describe and organize.</string>
+    <string name="welcome_features">Add images and animated GIFs, and set reminders for important dates.</string>
+    <string name="welcome_categories">Customize your collections using nine different categories:</string>
+    <string name="welcome_category_list">Text, Notepad, Numbers, Dates, Periods, Durations, Choice, Tags and Images.</string>
+    <string name="welcome_sort_search">Each category, except Images, offers dedicated sorting and advanced search possibilities to help you organize and find your cards.</string>
+    <string name="welcome_next">Next</string>
+    <string name="welcome_drive_save">You can save your collections, cards and images using Google Drive.</string>
+    <string name="welcome_drive_sync">This allows you to recover your content on another device and automatically synchronize your collections across multiple devices.</string>
+    <string name="welcome_maybe_later">Maybe later</string>
+    <string name="welcome_connect_drive">Connect Google Drive</string>
     <string name="welcome_advanced_action">Advanced options</string>
     <string name="welcome_advanced_title">Advanced interactions</string>
     <string name="welcome_gesture_reorder">Press and hold a collection on Home to reorder your collections.</string>

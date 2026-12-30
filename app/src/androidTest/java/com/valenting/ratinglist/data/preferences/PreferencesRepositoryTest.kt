@@ -118,6 +118,38 @@ class PreferencesRepositoryTest {
             file.delete()
         }
     }
+    @Test fun homeMenuAcknowledgmentIsSeparatePersistentAndNotPortable() = runBlocking<Unit> {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val file = File(context.cacheDir, "home-menu-test-${UUID.randomUUID()}.preferences_pb")
+        var scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
+        fun repository() = PreferencesRepository(PreferenceDataStoreFactory.create(scope = scope, produceFile = { file }))
+        try {
+            withTimeout(10_000) {
+                val initial = repository()
+                assertEquals(false, initial.localSettings.first().homeMenuAcknowledged)
+                initial.restore(AppPreferences(AppLanguage.FRENCH, true))
+                initial.acknowledgeWelcome()
+                assertEquals(false, initial.localSettings.first().homeMenuAcknowledged)
+                val portable = initial.preferences.first()
+                initial.acknowledgeHomeMenu()
+                initial.acknowledgeHomeMenu()
+                assertEquals(true, initial.localSettings.first().homeMenuAcknowledged)
+                assertEquals(portable, initial.preferences.first())
+                scope.coroutineContext[Job]!!.cancelAndJoin()
+                scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
+                val reopened = repository()
+                assertEquals(true, reopened.localSettings.first().homeMenuAcknowledged)
+                reopened.restore(AppPreferences())
+                assertEquals(true, reopened.localSettings.first().homeMenuAcknowledged)
+                assertEquals(true, reopened.localSettings.first().welcomeAcknowledged)
+                assertEquals(AppPreferences(), reopened.preferences.first())
+            }
+        } finally {
+            scope.coroutineContext[Job]!!.cancelAndJoin()
+            file.delete()
+        }
+    }
+
     @Test fun welcomeAcknowledgmentSurvivesReopeningAndPortablePreferenceRestore() = runBlocking<Unit> {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val file = File(context.cacheDir, "welcome-test-${UUID.randomUUID()}.preferences_pb")

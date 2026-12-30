@@ -22,6 +22,7 @@ import com.valenting.ratinglist.domain.DateEntryMetadata
 import com.valenting.ratinglist.domain.DateReminder
 import com.valenting.ratinglist.domain.PartialDate
 import com.valenting.ratinglist.ui.screens.card.LocalImageStore
+import com.valenting.ratinglist.ui.screens.card.dismissDownloadMenuWithSystemBack
 import java.io.File
 import java.time.LocalDateTime
 import com.valenting.ratinglist.ui.localization.RatingListLanguage
@@ -125,7 +126,14 @@ class SyncConflictReviewDialogTest {
             }
             compose.onNodeWithText("Confirm").assertIsNotEnabled()
             compose.onNodeWithText("Images: 2").performScrollTo()
-            compose.onNodeWithTag("syncReview-0-0-image-1").performScrollTo().performClick()
+            val alternativeImage = compose.onNodeWithTag("syncReview-0-0-image-1")
+            alternativeImage.performScrollTo()
+            compose.waitUntil(10_000) { compose.onAllNodes(hasContentDescription("Image 2 / 2") and hasAnyAncestor(hasTestTag("syncReview-0-0-image-1")), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
+            alternativeImage.performTouchInput { longClick() }
+            compose.onNodeWithTag("downloadImage").assertIsDisplayed()
+            compose.dismissDownloadMenuWithSystemBack()
+            compose.onNodeWithText("Confirm").assertIsNotEnabled()
+            alternativeImage.performClick()
             compose.onNodeWithTag("imageGalleryContent").assertExists()
             compose.onNodeWithTag("imageGalleryMain").assertExists()
             // The gallery opens the second entry of that alternative, not a

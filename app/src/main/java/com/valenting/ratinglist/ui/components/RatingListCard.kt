@@ -30,7 +30,7 @@ fun RatingListCard(
     val shape = MaterialTheme.shapes.large
     val border = when {
         selected -> BorderStroke(2.dp, colors.duplicate)
-        highlighted -> BorderStroke(2.dp, colors.primary)
+        highlighted -> BorderStroke(2.dp, colors.highlightBorder)
         else -> BorderStroke(1.dp, if (muted) colors.border.copy(alpha = 0.6f) else colors.border)
     }
     val containerColor = if (selected) lerp(colors.card, colors.duplicate, 0.22f)

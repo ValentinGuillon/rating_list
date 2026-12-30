@@ -173,6 +173,29 @@ class SyncAutomaticPolicyTest {
         }
     }
 
+    @Test fun homeSyncProblemsRequireConnectedAccountAndExcludeNormalWork() {
+        val problemResults = setOf(SyncManualResult.CONFLICT, SyncManualResult.RECOVERY_REQUIRED,
+            SyncManualResult.JOIN_MISMATCH, SyncManualResult.WRONG_ACCOUNT, SyncManualResult.NOT_ENROLLED,
+            SyncManualResult.DEVICE_INACTIVE)
+        val problemPhases = setOf(CloudPhase.RETRY, CloudPhase.AUTH_REQUIRED, CloudPhase.SIZE_LIMIT)
+        for (result in listOf(null) + SyncManualResult.entries) {
+            val report = result?.let { SyncManualReport(it, if (it == SyncManualResult.CURRENT) head.stateId else null) }
+            for (phase in CloudPhase.entries) {
+                val expected = result in problemResults || phase in problemPhases
+                assertEquals(expected, syncProblemNeedsAttention(report, phase, link, binding, "debug"))
+                assertFalse(syncProblemNeedsAttention(report, phase, null, binding, "debug"))
+                assertFalse(syncProblemNeedsAttention(report, phase, link, binding, "unknown"))
+                assertEquals(expected, syncProblemNeedsAttention(report, phase, link, binding.copy(namespace = "release"), "release"))
+            }
+        }
+        assertTrue(syncProblemNeedsAttention(null, CloudPhase.IDLE, link, binding.copy(accountId = "different"), "debug"))
+        assertTrue(syncProblemNeedsAttention(null, CloudPhase.IDLE, link, binding.copy(namespace = "release"), "debug"))
+        assertTrue(syncProblemNeedsAttention(null, CloudPhase.IDLE, link.copy(disconnecting = true), binding, "debug"))
+        assertFalse(syncProblemNeedsAttention(null, CloudPhase.BUSY, link.copy(disconnecting = true), binding, "debug"))
+        assertFalse(syncProblemNeedsAttention(null, CloudPhase.IDLE, link, null, "debug"))
+        assertTrue(syncProblemNeedsAttention(null, CloudPhase.RETRY, link, null, "debug"))
+    }
+
     @Test fun storageMaintenanceIsThrottledForTheSameReplicaButNotANewConnection() {
         val schedule = SyncMaintenanceSchedule()
         val target = SyncAutoTarget(link.generation, binding.replicaId)

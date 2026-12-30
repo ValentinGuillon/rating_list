@@ -63,7 +63,8 @@ internal fun previewValue(field: FieldEntity, raw: String, choices: List<ChoiceO
 @Composable
 internal fun CardPreviewContent(cardId: String, primary: String, secondary: String, sorting: String,
     secondaryIsNotepad: Boolean, muted: Boolean, primaryImages: List<String> = emptyList(),
-    secondaryImages: List<String> = emptyList(), sortImages: List<String> = emptyList()) {
+    secondaryImages: List<String> = emptyList(), sortImages: List<String> = emptyList(),
+    onImageClick: (() -> Unit)? = null) {
     val titleStyle = MaterialTheme.typography.titleMedium
     val bodyStyle = MaterialTheme.typography.bodySmall
     val secondaryStyle = if (secondaryIsNotepad) bodyStyle else titleStyle
@@ -81,16 +82,16 @@ internal fun CardPreviewContent(cardId: String, primary: String, secondary: Stri
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Column(Modifier.weight(1f)) {
-                    if (primaryImages.isNotEmpty()) ImagePreview(primaryImages, Modifier.testTag("primaryPreview-$cardId"))
+                    if (primaryImages.isNotEmpty()) ImagePreview(primaryImages, Modifier.testTag("primaryPreview-$cardId"), onClick = onImageClick)
                     else PreviewText(primary, Modifier.fillMaxWidth().testTag("primaryPreview-$cardId"), titleStyle)
-                    if (sortImages.isNotEmpty()) ImagePreview(sortImages, Modifier.testTag("sortPreview-$cardId"))
+                    if (sortImages.isNotEmpty()) ImagePreview(sortImages, Modifier.testTag("sortPreview-$cardId"), onClick = onImageClick)
                     else if (sorting.isNotBlank()) PreviewText(sorting,
                         Modifier.fillMaxWidth().testTag("sortPreview-$cardId"), bodyStyle)
                 }
                 if (inline) SecondaryBadge(cardId, secondary, secondaryStyle, secondaryIsNotepad, muted,
                     Modifier.widthIn(max = badgeBudget))
             }
-            if (secondaryImages.isNotEmpty()) ImagePreview(secondaryImages, Modifier.align(Alignment.End).testTag("secondaryPreview-$cardId"))
+            if (secondaryImages.isNotEmpty()) ImagePreview(secondaryImages, Modifier.align(Alignment.End).testTag("secondaryPreview-$cardId"), onClick = onImageClick)
             else if (secondary.isNotBlank() && !inline)
                 SecondaryBadge(cardId, secondary, secondaryStyle, secondaryIsNotepad, muted, Modifier.align(Alignment.End))
         }
