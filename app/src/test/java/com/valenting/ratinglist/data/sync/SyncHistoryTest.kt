@@ -26,7 +26,7 @@ class SyncHistoryTest {
         assertEquals(one.id,two.id)
         assertNotEquals(a.id,b.id)
         assertNotEquals(root.id,commit(root.content,root).id)
-        assertEquals(2,SyncCommit.VERSION)
+        assertEquals(1,SyncCommit.VERSION)
         assertEquals(SyncCommitKind.MERGE,one.kind)
     }
 

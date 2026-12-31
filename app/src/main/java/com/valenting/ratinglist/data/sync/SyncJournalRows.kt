@@ -37,7 +37,7 @@ data class SyncCommitRow(@PrimaryKey val id: String, val parentIds: String, val 
     val resolutionOf: String?, val contentHash: String, val remoteVerified: Boolean)
 
 /** All retained history pins, including deleted rows and conflict alternatives.
- * No pruning policy is enabled by this increment. */
+ * Retained local pins protect pending and conflict content until checked compaction. */
 @Entity(tableName = "sync_image_pins", primaryKeys = ["contentHash", "imageHash"], foreignKeys = [
     ForeignKey(entity = SyncContentRow::class, parentColumns = ["contentHash"], childColumns = ["contentHash"], onDelete = ForeignKey.CASCADE)])
 data class SyncImagePinRow(val contentHash: String, val imageHash: String)
@@ -55,57 +55,6 @@ data class SyncDeferredLocalRow(
     val baseStateId: String,
     val liveStateId: String,
     val liveContentHash: String,
-)
-
-/** A local, durable receipt for one verified covered-history handoff. Old
- * commits and their content/pins remain in the journal. The bounded canonical
- * ID list partitions old vs active commits; it is not a remote recovery claim. */
-@Entity(tableName = "sync_epoch_receipt", foreignKeys = [
-    ForeignKey(entity = SyncEnrollmentRow::class, parentColumns = ["singletonId"],
-        childColumns = ["singletonId"], onDelete = ForeignKey.NO_ACTION)])
-data class SyncEpochReceiptRow(
-    @PrimaryKey val singletonId: Int = 1,
-    val accountId: String,
-    val namespace: String,
-    val replicaId: String,
-    val link: String,
-    val coveredIds: String,
-    val sourceAppliedId: String,
-    val sourceStateId: String,
-    val successorAppliedId: String,
-    val successorStateId: String,
-    val handoffRevision: Long,
-)
-
-/** Monotone observed evidence and the exact applied proof prefix for one
- * already handed-off replica. IDs of pending/competing observations are
- * barriers, NOT recovery acknowledgements. Old commits remain retained. */
-@Entity(tableName = "sync_recovery_receipt", foreignKeys = [
-    ForeignKey(entity = SyncEpochReceiptRow::class, parentColumns = ["singletonId"],
-        childColumns = ["singletonId"], onDelete = ForeignKey.NO_ACTION)])
-data class SyncRecoveryReceiptRow(
-    @PrimaryKey val singletonId: Int = 1,
-    val linkId: String,
-    val knownOldIds: String,
-    val knownSuccessorIds: String,
-    val knownProofIds: String,
-    val knownCompletedProofIds: String,
-    val storedOldIds: String,
-    val completedProofs: String,
-)
-
-/** Old-device evidence barrier, before a successful recovered handoff. The
- * original epoch remains the editing store. No pending proof is coverage. */
-@Entity(tableName = "sync_handoff_observation", foreignKeys = [
-    ForeignKey(entity = SyncEnrollmentRow::class, parentColumns = ["singletonId"],
-        childColumns = ["singletonId"], onDelete = ForeignKey.NO_ACTION)])
-data class SyncHandoffObservationRow(
-    @PrimaryKey val singletonId: Int = 1,
-    val link: String,
-    val knownOldIds: String,
-    val knownSuccessorIds: String,
-    val knownProofIds: String,
-    val knownCompletedProofIds: String,
 )
 
 /** Separate bounded evidence rows for a verified multi-generation history.

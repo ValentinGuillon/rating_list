@@ -25,7 +25,7 @@ internal class SyncContent private constructor(val collections: List<CollectionS
         fun capture(rows: List<CollectionSnapshot>): SyncContent {
             val canonical = frozen(rows.sortedBy { it.collection.id }.map { s ->
                 s.copy(collection = s.collection.copy(sortFieldId = null, descending = false,
-                    sortChoiceId = null, sortTagKeys = null, sortStrategy = "DEFAULT", searchCriteria = null),
+                    sortStrategy = "DEFAULT", searchCriteria = null),
                     fields = frozen(s.fields.sortedBy { it.id }), cards = frozen(s.cards.sortedBy { it.id }),
                     choiceOptions = frozen(s.choiceOptions.sortedBy { it.id }),
                     values = frozen(s.values.sortedWith(compareBy({ it.cardId }, { it.fieldId })).map {

@@ -34,30 +34,6 @@ object TagValues {
             } }, ::browseTextKey, ::key))
     }
 
-    // A leading newline cannot occur in a valid label. Explicit mode markers also
-    // prevent the former case-folded development filter keys from being revived.
-    private const val ANY_PREFIX = "\nANY\n"
-    private const val ALL_PREFIX = "\nALL\n"
-
-    fun filterToken(keys: Set<String>, requireAll: Boolean = false): String? {
-        val canonical = keys.map(::key).distinct().sorted().joinToString("\n")
-        return canonical.takeIf { it.isNotEmpty() }?.let { (if (requireAll) ALL_PREFIX else ANY_PREFIX) + it }
-    }
-
-    fun isCurrentFilterToken(token: String?): Boolean =
-        token == null || token.startsWith(ANY_PREFIX) || token.startsWith(ALL_PREFIX)
-
-    fun filterRequiresAll(token: String?): Boolean = token?.startsWith(ALL_PREFIX) == true
-
-    fun filterKeys(token: String?): Set<String> {
-        if (token == null) return emptySet()
-        require(isCurrentFilterToken(token)) { "Invalid tag filter" }
-        val prefix = if (filterRequiresAll(token)) ALL_PREFIX else ANY_PREFIX
-        val keys = decode(token.removePrefix(prefix)).toSet()
-        require(keys.isNotEmpty() && filterToken(keys, filterRequiresAll(token)) == token) { "Invalid tag filter" }
-        return keys
-    }
-
     fun matches(labels: List<String>, selected: Set<String>, requireAll: Boolean): Boolean {
         if (selected.isEmpty()) return true
         val present = labels.map(::key).toSet()

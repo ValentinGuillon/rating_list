@@ -65,17 +65,17 @@ class ExtendedDateTest {
             card("midnight", "@3/0/0"), card("noon", "@3/12/0"),
             card("minute", "@4/59"), card("second", "@5/0"), card("missing", ""))
         assertEquals(listOf("yearOld", "yearNew", "jan", "dec", "day", "midnight", "noon", "minute", "second", "missing"),
-            CardBrowsing.ordered(cards, "", false).map { it.id })
+            CardBrowsing.ordered(cards, false).map { it.id })
         assertEquals(listOf("yearNew", "yearOld", "dec", "jan", "day", "noon", "midnight", "minute", "second", "missing"),
-            CardBrowsing.ordered(cards, "", true).map { it.id })
+            CardBrowsing.ordered(cards, true).map { it.id })
         val tie = cards.map { it.copy(value = FieldValue.Text("same"), primaryValue = it.value) }
         assertEquals(listOf("yearNew", "yearOld", "dec", "jan", "day", "noon", "midnight", "minute", "second", "missing"),
-            CardBrowsing.ordered(tie, "", false, primaryType = FieldType.DATE).map { it.id })
+            CardBrowsing.ordered(tie, false, primaryType = FieldType.DATE).map { it.id })
         // Missing finer components compare as legal minima, not as stored values.
         val year = PartialDate(2024)
         val exact = PartialDate(2024, 1, 1, 0, 0, 0)
         assertEquals(0, year.compareForSort(exact, false))
-        assertTrue(primaryEqualityKey(FieldValue.Date(year)) != primaryEqualityKey(FieldValue.Date(exact)))
+        assertTrue(primaryEqualityKey(FieldValue.Dates(listOf(year))) != primaryEqualityKey(FieldValue.Dates(listOf(exact))))
         assertEquals(primaryEqualityKey(FieldValue.Dates(listOf(year, exact))), primaryEqualityKey(FieldValue.Dates(listOf(exact, year))))
         assertEquals(PartialDate(2000), PartialDate.decodeList("@1/1,2000,@3/0").minOrNull())
     }
@@ -123,9 +123,9 @@ class ExtendedDateTest {
         val encoded = PartialDate.encodeList(dates)
         assertEquals(dates, PartialDate.decodeList(encoded))
         assertEquals(dates, dates.reversed().sorted())
-        val browsable = dates.mapIndexed { i, date -> BrowsableCard(i.toString(), i.toString(), FieldValue.Date(date)) }
-        assertEquals(browsable, CardBrowsing.ordered(browsable.reversed(), "", false))
-        assertEquals(browsable.reversed(), CardBrowsing.ordered(browsable, "", true))
+        val browsable = dates.mapIndexed { i, date -> BrowsableCard(i.toString(), i.toString(), FieldValue.Dates(listOf(date))) }
+        assertEquals(browsable, CardBrowsing.ordered(browsable.reversed(), false))
+        assertEquals(browsable.reversed(), CardBrowsing.ordered(browsable, true))
         assertEquals("2 BC", DateDisplay.year(year("2", true), Locale.ENGLISH))
         assertEquals("1 BC", DateDisplay.year(year("1", true), Locale.ENGLISH))
         assertEquals("1", DateDisplay.year(year("1", false), Locale.ENGLISH))

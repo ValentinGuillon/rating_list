@@ -5,8 +5,8 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.ImageDecoder
 import android.graphics.Matrix
-import android.media.ExifInterface
 import android.os.Build
+import androidx.exifinterface.media.ExifInterface
 import java.io.DataInputStream
 import java.io.EOFException
 import java.io.File
@@ -33,7 +33,7 @@ object AndroidImageStorage {
         signature == "GIF87a" || signature == "GIF89a"
     }
     /** Decode bounded display bitmaps, not full-resolution photos in a lazy list.
-     * ImageDecoder applies EXIF orientation. Older devices use the platform EXIF API. */
+     * ImageDecoder applies EXIF orientation. Older devices use BitmapFactory with AndroidX EXIF orientation. */
     fun decode(file: File, maximum: Int): Bitmap? {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
             return ImageDecoder.decodeBitmap(ImageDecoder.createSource(file)) { decoder, info, _ ->
@@ -43,13 +43,20 @@ object AndroidImageStorage {
                 decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
             }
         }
+        return decodeWithBitmapFactory(file, maximum)
+    }
+
+    /** API 26-27 decoder, also exercised directly on newer devices in tests. */
+    internal fun decodeWithBitmapFactory(file: File, maximum: Int): Bitmap? {
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeFile(file.path, bounds)
         if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
         var sample = 1
         while (maxOf(bounds.outWidth, bounds.outHeight) / sample > maximum * 2) sample *= 2
         val bitmap = BitmapFactory.decodeFile(file.path, BitmapFactory.Options().apply { inSampleSize = sample }) ?: return null
-        val orientation = runCatching { ExifInterface(file.path).getAttributeInt(ExifInterface.TAG_ORIENTATION, 1) }.getOrDefault(1)
+        val orientation = runCatching {
+            ExifInterface(file).getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL)
+        }.getOrDefault(ExifInterface.ORIENTATION_NORMAL)
         val matrix = Matrix()
         when (orientation) {
             2 -> matrix.setScale(-1f, 1f)

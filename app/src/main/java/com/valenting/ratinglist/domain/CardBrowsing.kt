@@ -18,8 +18,7 @@ fun browseTextKey(text: String): String {
 /** Natural comparator direction for Default mode. Choice stores its highest rank at position zero. */
 fun FieldType.defaultSortDescending(): Boolean = when (this) {
     FieldType.TEXT, FieldType.LONG_TEXT, FieldType.CHOICE, FieldType.TAGS, FieldType.IMAGES -> false
-    FieldType.NUMBER, FieldType.YEAR, FieldType.MONTH_YEAR, FieldType.YEARS,
-    FieldType.YEAR_PERIOD, FieldType.DATE, FieldType.DATES, FieldType.PERIOD, FieldType.PERIODS, FieldType.DURATION -> true
+    FieldType.NUMBER, FieldType.DATE, FieldType.PERIOD, FieldType.DURATION -> true
 }
 
 /** The arrow represents the displayed order, not the underlying numeric rank.
@@ -40,7 +39,7 @@ data class BrowsableCard(val id: String, val primary: String, val value: FieldVa
     val primaryValue: FieldValue? = primary.takeIf { it.isNotBlank() }?.let { FieldValue.Text(it) }, val addedAt: Long? = null,
     val secondaryValue: FieldValue? = null)
 
-/** Typed sort and optional Choice filtering. Missing sort values are included last in either direction.
+/** Typed sort of already matched cards. Missing sort values are included last in either direction.
  * Only the chosen field is reversed, never the default primary tie-breaker. */
 object CardBrowsing {
     private data class Row(val card: BrowsableCard, val primaryKey: Comparable<*>?, val sortKey: Comparable<*>?,
@@ -82,7 +81,6 @@ object CardBrowsing {
     /** Relative strategies alone can make a populated Date field ineligible. */
     fun hasRelativeDateOccurrence(value: FieldValue?, options: SortOptions, now: LocalDateTime): Boolean =
         when (value) {
-            is FieldValue.Date -> dateKey(listOf(value.value), options, now) != null
             is FieldValue.Dates -> dateKey(value.values, options, now) != null
             else -> false
         }
@@ -92,13 +90,7 @@ object CardBrowsing {
         null -> null
         is FieldValue.Text -> value.value.takeUnless { it.isBlank() }?.let(::browseTextKey)
         is FieldValue.Numbers -> select(value.values, options?.entry ?: EntryOrder.FIRST)
-        is FieldValue.Year -> value.value
-        is FieldValue.MonthYear -> value.year * 12 + value.month
-        is FieldValue.Years -> value.values.minOrNull()
-        is FieldValue.Date -> dateKey(listOf(value.value), options, now)
         is FieldValue.Dates -> dateKey(value.values, options, now)
-        is FieldValue.YearPeriod -> value.first
-        is FieldValue.Period -> periodKey(listOf(value.value), options ?: SortOptions.initial(FieldType.PERIOD), now)
         is FieldValue.Periods -> periodKey(value.values, options ?: SortOptions.initial(FieldType.PERIOD), now)
         is FieldValue.Durations -> select(value.values.map { it.comparisonSeconds }, options?.entry ?: EntryOrder.FIRST)
         is FieldValue.Choice -> choicePositions[value.optionId]
@@ -129,22 +121,13 @@ object CardBrowsing {
             (primaryEqualityKey(left) as? String).orEmpty().compareTo((primaryEqualityKey(right) as? String).orEmpty()).let { if (reverse) -it else it } else 0
     }
 
-    fun filledCount(cards: List<BrowsableCard>, choicePositions: Map<String, Int> = emptyMap()): Int =
-        cards.count { key(it.value, choicePositions) != null }
-
-    fun ordered(cards: List<BrowsableCard>, query: String, descending: Boolean,
-        choicePositions: Map<String, Int> = emptyMap(), choiceFilter: String? = null,
-        primaryType: FieldType = FieldType.TEXT, tagFilter: Set<String> = emptySet(),
-        requireAllTags: Boolean = false, options: SortOptions? = null,
-        now: LocalDateTime = LocalDateTime.now(), added: Boolean = false, secondaryType: FieldType? = null, imageSort: Boolean = false): List<BrowsableCard> {
-        val needle = browseTextKey(query.trim())
-        val rows = cards.mapNotNull { card ->
-            val primaryKey = browseTextKey(card.primary)
+    fun ordered(cards: List<BrowsableCard>, descending: Boolean,
+        choicePositions: Map<String, Int> = emptyMap(), primaryType: FieldType = FieldType.TEXT,
+        options: SortOptions? = null, now: LocalDateTime = LocalDateTime.now(),
+        added: Boolean = false, secondaryType: FieldType? = null, imageSort: Boolean = false): List<BrowsableCard> {
+        val rows = cards.map { card ->
             val sortKey = if (added) card.addedAt else key(card.value, choicePositions, options, now)
-            if (needle !in primaryKey ||
-                (choiceFilter != null && (card.value as? FieldValue.Choice)?.optionId != choiceFilter) ||
-                !TagValues.matches((card.value as? FieldValue.Tags)?.values.orEmpty(), tagFilter, requireAllTags)) null
-            else Row(card, key(card.primaryValue, choicePositions, now = now), sortKey,
+            Row(card, key(card.primaryValue, choicePositions, now = now), sortKey,
                 key(card.secondaryValue, choicePositions, now = now))
         }
         return rows.sortedWith { a, b ->

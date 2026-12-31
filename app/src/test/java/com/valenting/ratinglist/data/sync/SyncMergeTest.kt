@@ -242,4 +242,19 @@ class SyncMergeTest {
         assertTrue(runCatching { (content.collections as MutableList).clear() }.isFailure)
         assertTrue(runCatching { (content.collections.single().fields as MutableList).clear() }.isFailure)
     }
+    @Test fun hiddenCollectionSurvivesIndependentCreationArchiveAndContentChanges() {
+        val secret = base.copy(collection = base.collection.copy(hidden = true))
+        val normal = syncCollection(500, 2)
+        val independent = merged(SyncMerge.merge(shared(), listOf(shared(secret), shared(normal))))
+        assertEquals(setOf(secret.collection.id, normal.collection.id), independent.collections.map { it.collection.id }.toSet())
+        assertTrue(independent.collections.single { it.collection.id == secret.collection.id }.collection.hidden)
+        assertFalse(independent.collections.single { it.collection.id == normal.collection.id }.collection.hidden)
+        val archived = secret.copy(collection = secret.collection.copy(archived = true))
+        val edited = secret.text(notes, "Edited offline")
+        assertEquals(shared(archived.text(notes, "Edited offline")),
+            merged(SyncMerge.merge(shared(secret), listOf(shared(archived), shared(edited)))))
+        val changedVisibility = base.copy(collection = base.collection.copy(hidden = true))
+        assertEquals(shared(changedVisibility.rename("Renamed")), merged(merge(changedVisibility, base.rename("Renamed"))))
+    }
+
 }

@@ -31,6 +31,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
@@ -153,7 +154,8 @@ internal fun ImageDetailPanel(hashes: List<String>, enabled: Boolean, onOpen: (I
                 .testTag("detailImage-$index"), description = stringResource(R.string.image_position, index + 1, hashes.size),
                 downloadEnabled = enabled, onClick = if (enabled) ({ onOpen(index) }) else null,
                 onDoubleClick = onQuickEdit?.takeIf { enabled })
-            if (hashes.size > 4) TextButton(onClick = { onOpen(4) }, enabled = enabled, modifier = Modifier.width(56.dp)) {
+            if (hashes.size > 4) TextButton(onClick = { onOpen(4) }, enabled = enabled, modifier = Modifier.width(56.dp),
+                colors = ButtonDefaults.textButtonColors(contentColor = RatingListTokens.colors.text)) {
                 Text("…", style = MaterialTheme.typography.titleLarge)
             }
         }
@@ -368,19 +370,37 @@ internal fun ImageGallery(title: String, hashes: List<String>, initialIndex: Int
                 }
                 Text(stringResource(R.string.image_position, selected + 1, hashes.size), Modifier.align(Alignment.CenterHorizontally),
                     style = MaterialTheme.typography.bodySmall)
-                if (hashes.size > 1) LazyRow(Modifier.fillMaxWidth().padding(10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    itemsIndexed(hashes, key = { _, hash -> hash }) { i, hash ->
-                        // Bare image thumbnails, not padded/card-shaped buttons. Keep a
-                        // small selection marker and accessible selection semantics.
-                        val isSelected = i == selected
-                        ImageDownloadBox(hash, draftId, Modifier.width(76.dp).testTag("galleryImage-$i")
-                            .semantics { this.selected = isSelected }, onClick = { index = i }) {
-                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                StoredImage(hash, Modifier.size(76.dp), draftId, maximum = 256,
-                                    description = stringResource(R.string.image_position, i + 1, hashes.size), downloadEnabled = false)
-                                Spacer(Modifier.height(3.dp))
-                                Box(Modifier.fillMaxWidth().height(2.dp).background(
-                                    if (isSelected) RatingListTokens.colors.highlightBorder else Color.Transparent))
+                if (hashes.size > 1) BoxWithConstraints(Modifier.fillMaxWidth().padding(10.dp)) {
+                    val thumbnailSize = 76.dp
+                    val spacing = 8.dp
+                    val viewportWidth = constraints.maxWidth
+                    val position = with(LocalDensity.current) {
+                        galleryThumbnailPosition(selected, hashes.size, thumbnailSize.roundToPx(), spacing.roundToPx(), viewportWidth)
+                    }
+                    val thumbnails = rememberLazyListState(position.firstIndex, position.firstOffset)
+                    // Follow actual selection changes, not manual strip scrolling or
+                    // zoom/pan updates. Start at the correct position on first open.
+                    LaunchedEffect(selected, viewportWidth, position) {
+                        if (thumbnails.firstVisibleItemIndex != position.firstIndex ||
+                            thumbnails.firstVisibleItemScrollOffset != position.firstOffset) {
+                            thumbnails.animateScrollToItem(position.firstIndex, position.firstOffset)
+                        }
+                    }
+                    LazyRow(Modifier.fillMaxWidth().testTag("imageGalleryThumbnails"), state = thumbnails,
+                        horizontalArrangement = Arrangement.spacedBy(spacing)) {
+                        itemsIndexed(hashes, key = { _, hash -> hash }) { i, hash ->
+                            // Bare image thumbnails, not padded/card-shaped buttons. Keep a
+                            // small selection marker and accessible selection semantics.
+                            val isSelected = i == selected
+                            ImageDownloadBox(hash, draftId, Modifier.width(thumbnailSize).testTag("galleryImage-$i")
+                                .semantics { this.selected = isSelected }, onClick = { index = i }) {
+                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                    StoredImage(hash, Modifier.size(thumbnailSize), draftId, maximum = 256,
+                                        description = stringResource(R.string.image_position, i + 1, hashes.size), downloadEnabled = false)
+                                    Spacer(Modifier.height(3.dp))
+                                    Box(Modifier.fillMaxWidth().height(2.dp).background(
+                                        if (isSelected) RatingListTokens.colors.highlightBorder else Color.Transparent))
+                                }
                             }
                         }
                     }

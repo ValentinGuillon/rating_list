@@ -7,11 +7,11 @@ import java.util.UUID
 
 // Persist enum names, never ordinals. The current development schema is authoritative.
 enum class FieldType {
-    TEXT, LONG_TEXT, NUMBER, YEAR, MONTH_YEAR, YEARS, YEAR_PERIOD, CHOICE, DATE, DATES, PERIOD, PERIODS, TAGS, DURATION, IMAGES;
+    TEXT, LONG_TEXT, NUMBER, DATE, PERIOD, DURATION, CHOICE, TAGS, IMAGES;
 
     companion object {
-        // Historical date helpers are not selectable or valid in current profiles.
-        val selectable = listOf(TEXT, LONG_TEXT, NUMBER, DATE, PERIOD, DURATION, CHOICE, TAGS, IMAGES)
+        // Keep the template category order explicit. Enum names, not ordinals, are stored.
+        val selectable = entries.toList()
     }
 }
 
@@ -32,15 +32,6 @@ object CollectionRules {
         return String.format(Locale.ROOT, "%04d-%02d", this.year(year), month)
     }
 
-    /** Independent release years, not the endpoints of a period. */
-    fun years(values: List<Int>): List<Int> = values.map(::year).distinct().sorted()
-    fun encodeYears(values: List<Int>): String = years(values).joinToString(",")
-    fun decodeYears(stored: String): List<Int> {
-        if (stored.isEmpty()) return emptyList()
-        val values = stored.split(',').map(String::toInt)
-        require(encodeYears(values) == stored) { "Invalid stored years" }
-        return values
-    }
 }
 
 data class FieldDraft(
@@ -56,13 +47,7 @@ sealed interface FieldValue {
     data class Numbers(val values: List<ExactNumber>) : FieldValue {
         constructor(value: BigDecimal) : this(listOf(ExactNumber.decimal(value)))
     }
-    data class Year(val value: Int) : FieldValue
-    data class MonthYear(val year: Int, val month: Int) : FieldValue
-    data class Years(val values: List<Int>) : FieldValue
-    data class Date(val value: PartialDate) : FieldValue
     data class Dates(val values: List<PartialDate>, val entryMetadata: List<DateEntryMetadata>? = null, val activateEntryIds: Set<String> = emptySet()) : FieldValue
-    data class YearPeriod(val first: Int, val latest: Int) : FieldValue
-    data class Period(val value: PartialPeriod) : FieldValue
     data class Periods(val values: List<PartialPeriod>) : FieldValue
     data class Durations(val values: List<StandaloneDuration>) : FieldValue
     data class Choice(val optionId: String) : FieldValue

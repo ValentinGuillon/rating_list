@@ -11,50 +11,38 @@ class CardValueDraftTest {
         assertEquals(FieldValue.Text("First\nSecond"), CardValueDraft.parse(FieldType.LONG_TEXT, "First\nSecond"))
         assertEquals(FieldValue.Numbers(BigDecimal("12.5")), CardValueDraft.parse(FieldType.NUMBER, "12,500"))
         assertEquals(FieldValue.Numbers(BigDecimal("-0.125")), CardValueDraft.parse(FieldType.NUMBER, "-.125"))
-        assertEquals(FieldValue.Year(2020), CardValueDraft.parse(FieldType.YEAR, "2020"))
-        assertEquals(FieldValue.MonthYear(2024, 4), CardValueDraft.parse(FieldType.MONTH_YEAR, "2024-04"))
-        assertEquals(FieldValue.MonthYear(1, 1), CardValueDraft.parse(FieldType.MONTH_YEAR, "0001-01"))
-        assertEquals(FieldValue.Years(listOf(2001, 2004, 2010)), CardValueDraft.parse(FieldType.YEARS, "2001,2004,2010"))
-        assertEquals(FieldValue.YearPeriod(2001, 2010), CardValueDraft.parse(FieldType.YEAR_PERIOD, "2001:2010"))
         assertEquals(FieldValue.Choice("rating-id"), CardValueDraft.parse(FieldType.CHOICE, "rating-id"))
+        assertEquals(FieldValue.Dates(PartialDate.decodeList("2020,2024-04,0001-01,2020")),
+            CardValueDraft.parse(FieldType.DATE, "2020,2024-04,0001-01,2020"))
+        assertEquals(FieldValue.Periods(PartialPeriod.decodeList("2001:2010,2001:2010")),
+            CardValueDraft.parse(FieldType.PERIOD, "2001:2010,2001:2010"))
+        assertEquals(FieldValue.Durations(StandaloneDuration.decodeList(":::::0")),
+            CardValueDraft.parse(FieldType.DURATION, ":::::0"))
+        assertEquals(FieldValue.Tags(listOf("A", "a")), CardValueDraft.parse(FieldType.TAGS, "A\na"))
+        val hash = "a".repeat(64)
+        assertEquals(FieldValue.Images(listOf(hash)), CardValueDraft.parse(FieldType.IMAGES, hash))
     }
 
     @Test fun invalidValuesNeverParseAsAbsence() {
         assertFalse(CardValueDraft.valid(FieldType.TEXT, "First\nSecond"))
         assertFalse(CardValueDraft.valid(FieldType.NUMBER, "-"))
         assertFalse(CardValueDraft.valid(FieldType.NUMBER, "1,2.3"))
-        assertFalse(CardValueDraft.valid(FieldType.YEAR, "0"))
-        listOf("2024-00", "2024-13", "0000-01", "10000-01", "2024-1", "April 2024", "2024").forEach {
-            assertFalse(CardValueDraft.valid(FieldType.MONTH_YEAR, it))
+        listOf("2024-00", "2024-13", "0000-01", "10000-01", "2024-1", "April 2024").forEach {
+            assertFalse(CardValueDraft.valid(FieldType.DATE, it))
         }
-        assertFalse(CardValueDraft.valid(FieldType.YEAR, "10000"))
-        assertFalse(CardValueDraft.valid(FieldType.YEARS, "2010,2001"))
-        assertFalse(CardValueDraft.valid(FieldType.YEARS, "2001,2001"))
-        assertFalse(CardValueDraft.valid(FieldType.YEAR_PERIOD, "2010:2001"))
-        assertFalse(CardValueDraft.valid(FieldType.YEAR_PERIOD, "2001:"))
-        assertFalse(CardValueDraft.valid(FieldType.YEAR_PERIOD, ":2001"))
+        listOf("2010:2001", "2001:", ":2001").forEach {
+            assertFalse(CardValueDraft.valid(FieldType.PERIOD, it))
+        }
         assertFalse(CardValueDraft.valid(FieldType.CHOICE, "not-in-scale", setOf("a")))
         assertTrue(CardValueDraft.valid(FieldType.CHOICE, "a", setOf("a")))
         assertTrue(CardValueDraft.valid(FieldType.CHOICE, "", setOf("a")))
         assertFalse(CardValueDraft.valid(FieldType.CHOICE, "MISSING", setOf("a")))
     }
 
-    @Test fun periodsSupportIncompleteDraftsWithoutPersistingThem() {
-        assertEquals("", CardValueDraft.period(null, null))
-        assertEquals("2001:", CardValueDraft.period(2001, null))
-        assertEquals(2001 to null, CardValueDraft.periodParts("2001:"))
-        assertEquals(null to 2010, CardValueDraft.periodParts(":2010"))
-        assertEquals(2001 to 2010, CardValueDraft.periodParts(CardValueDraft.period(2001, 2010)))
-        assertTrue(CardValueDraft.valid(FieldType.YEAR_PERIOD, CardValueDraft.period(2001, 2001)))
-    }
-
-    @Test fun monthYearEncodingAndNewPeriodDefaults() {
+    @Test fun compactDateEncodingStillUsesCanonicalYearMonth() {
         assertEquals("0001-01", CollectionRules.encodeMonthYear(1, 1))
         assertEquals("2024-12", CollectionRules.encodeMonthYear(2024, 12))
         assertThrows(IllegalArgumentException::class.java) { CollectionRules.encodeMonthYear(2024, 13) }
         assertThrows(IllegalArgumentException::class.java) { CollectionRules.encodeMonthYear(0, 1) }
-        assertEquals("2026:2026", CardValueDraft.defaultValue(FieldType.YEAR_PERIOD, 2026))
-        assertEquals("", CardValueDraft.defaultValue(FieldType.PERIOD, 2026))
-        FieldType.entries.filter { it != FieldType.YEAR_PERIOD && it != FieldType.PERIOD }.forEach { assertEquals("", CardValueDraft.defaultValue(it, 2026)) }
     }
 }

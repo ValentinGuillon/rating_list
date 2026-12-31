@@ -67,6 +67,19 @@ class SyncContentCodecTest {
         assertTrue(runCatching { SyncContentCodec.decode(bytes + 0.toByte()) }.isFailure)
     }
 
+    @Test fun publicContentDoesNotAcceptDevelopmentLayoutDiscriminators() {
+        val content = shared(base)
+        val full = SyncContentCodec.encode(content)
+        val delta = SyncContentCodec.encodeDelta(content, shared(base.rename("Changed")))
+        assertEquals(1, SyncContentCodec.VERSION)
+        val oldFull = full.copyOf().also { ByteBuffer.wrap(it).putInt(0x524C5343) }
+        val oldDelta = delta.copyOf().also { ByteBuffer.wrap(it).putInt(0x524C5344) }
+        assertTrue(runCatching { SyncContentCodec.decode(oldFull) }.isFailure)
+        assertTrue(runCatching { SyncContentCodec.decodeDelta(oldDelta, content) }.isFailure)
+        assertTrue(runCatching { SyncJournalPayload.unpack(oldFull, oldFull.size.toLong()) }.isFailure)
+        assertTrue(runCatching { SyncJournalPayload.unpack(oldDelta, oldDelta.size.toLong()) }.isFailure)
+    }
+
     @Test fun rejectsEveryTruncationOfSmallSnapshot() {
         val bytes = SyncContentCodec.encode(shared(base))
         for (n in bytes.indices) assertTrue("Truncation at $n", runCatching { SyncContentCodec.decode(bytes.copyOf(n)) }.isFailure)
@@ -102,4 +115,19 @@ class SyncContentCodecTest {
         assertEquals(content, decoded)
         assertEquals(setOf(first, second), decoded.imageHashes)
     }
+    @Test fun hiddenCollectionIsSharedContentAndFullAndDeltaRoundTrip() {
+        val normal = shared(base)
+        val hidden = shared(base.copy(collection = base.collection.copy(hidden = true)))
+        assertNotEquals(normal.fingerprint, hidden.fingerprint)
+        val bytes = SyncContentCodec.encode(hidden)
+        assertEquals(hidden, SyncContentCodec.decode(bytes))
+        assertEquals(hidden, SyncContentCodec.decodeDelta(SyncContentCodec.encodeDelta(normal, hidden), normal))
+        assertTrue(SyncLocalProjection.project(hidden, normal.collections).single().collection.hidden)
+        // Missing or malformed hidden flags cannot be decoded as the public layout.
+        val flag = 12 + 4 + base.collection.id.length + 4 + base.collection.name.toByteArray().size + 1
+        assertTrue(runCatching { SyncContentCodec.decode(bytes.copyOf().apply { this[flag] = 2 }) }.isFailure)
+        val withoutHidden = bytes.copyOfRange(0, flag) + bytes.copyOfRange(flag + 1, bytes.size)
+        assertTrue(runCatching { SyncContentCodec.decode(withoutHidden) }.isFailure)
+    }
+
 }

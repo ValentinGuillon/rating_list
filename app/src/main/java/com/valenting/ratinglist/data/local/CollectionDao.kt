@@ -19,12 +19,12 @@ interface CollectionDao {
     @Query("SELECT * FROM field_values WHERE cardId = :cardId ORDER BY fieldId")
     suspend fun cardValues(cardId: String): List<FieldValueEntity>
 
-    @Query("""SELECT c.id, c.name, c.nameKey, c.archived, COUNT(k.id) AS cardCount
+    @Query("""SELECT c.id, c.name, c.nameKey, c.archived, c.hidden, COUNT(k.id) AS cardCount
         FROM collections c LEFT JOIN cards k ON c.id = k.collectionId
         GROUP BY c.id ORDER BY c.creationOrder, c.id""")
     fun observeCollections(): Flow<List<CollectionSummary>>
 
-    @Query("""SELECT c.id, c.name, c.nameKey, c.archived, COUNT(k.id) AS cardCount
+    @Query("""SELECT c.id, c.name, c.nameKey, c.archived, c.hidden, COUNT(k.id) AS cardCount
         FROM collections c LEFT JOIN cards k ON c.id = k.collectionId
         GROUP BY c.id ORDER BY c.creationOrder, c.id""")
     suspend fun collectionSummaries(): List<CollectionSummary>
@@ -70,8 +70,6 @@ interface CollectionDao {
     @Query("DELETE FROM field_values WHERE fieldId = :fieldId AND choiceOptionId = :optionId")
     suspend fun clearChoiceValues(fieldId: String, optionId: String)
     @Query("DELETE FROM choice_options WHERE id = :id") suspend fun deleteOption(id: String)
-    @Query("SELECT COUNT(*) FROM field_values WHERE fieldId = :fieldId AND choiceOptionId = :optionId")
-    suspend fun choiceUsage(fieldId: String, optionId: String): Int
     @Query("SELECT DISTINCT collectionId FROM field_values WHERE dateEntryMetadata LIKE '%|%'")
     suspend fun reminderCollectionIds(): List<String>
     @Query("SELECT * FROM field_values WHERE dateEntryMetadata IS NOT NULL")

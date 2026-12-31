@@ -343,6 +343,9 @@ class SyncResolutionReviewTest {
         val item = plan.reviewItems()!!.single()
         val review = SyncResolutionReview("account", "debug", "replica", "commit", "state", plan.conflictId, listOf(item))
         assertEquals(setOf(h1, h2), review.imageHashes)
+        assertEquals(setOf(h2), review.requiredImageHashes(emptySet()))
+        assertEquals(setOf(h2), review.requiredImageHashes(setOf(h2)))
+        assertEquals(setOf(h1, h2), review.requiredImageHashes(setOf(h1, h2)))
         val keep = item.alternatives.single { it.display.structure != null }
         assertEquals(listOf(h2), keep.display.structure!!.cardValues(initial.cards.single().id).last().imageHashes)
     }

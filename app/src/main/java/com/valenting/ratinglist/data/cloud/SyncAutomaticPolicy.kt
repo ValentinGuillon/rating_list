@@ -13,8 +13,8 @@ internal data class SyncAutoTarget(val generation: String, val replicaId: String
 }
 
 internal fun syncAutoTarget(link: CloudLink?, binding: SyncEnrollmentRow?, namespace: String): SyncAutoTarget? {
-    // Never automatically enroll an old backup link. Room is authoritative
-    // when an enrolled replica's link file still has the old backup mode.
+    // A connection alone never authorizes background enrollment. Room
+    // must contain the matching enrolled replica.
     if (!sharedSyncAvailable(namespace) || link == null || link.disconnecting || binding == null ||
         binding.accountId != link.account.permissionId || binding.namespace != namespace) return null
     return SyncAutoTarget(link.generation, binding.replicaId)

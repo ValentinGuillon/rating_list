@@ -41,6 +41,15 @@ internal data class SyncResolutionReview(val accountId: String, val namespace: S
     }.toSet() + items.flatMap { item ->
         (listOf(item.before) + item.alternatives.map { it.display }).flatMap { it.structure?.imageHashes.orEmpty() }
     }.toSet()
+
+    /** Historical Before/context images are for inspection only. An accepted
+     * deletion can make their bytes unavailable. Every selectable alternative
+     * and any displayed image still required by a live tip/local head must
+     * remain intact; actual resolution re-verifies the remote graph. */
+    fun requiredImageHashes(live: Set<String>): Set<String> = imageHashes.intersect(live) +
+        items.flatMap { item -> item.alternatives.flatMap { alternative ->
+            alternative.display.imageHashes + alternative.display.structure?.imageHashes.orEmpty()
+        } }
 }
 internal data class SyncResolutionRequest(val review: SyncResolutionReview, val selections: Map<SyncConflict, Int>)
 
@@ -190,7 +199,7 @@ internal fun SyncPlan.Conflicted.reviewItems(): List<SyncReviewItem>? {
  * offering a choice. Evidence from a failed/incomplete read is a barrier. */
 internal fun SyncJournalSnapshot.reviewResolution(general: Boolean = false): SyncResolutionReview? {
     val conflict = plan as? SyncPlan.Conflict ?: return null
-    if (pendingIds.isNotEmpty() || deferredLocal != null || epochReceipt != null || recoveryReceipt != null || handoffObservation != null) return null
+    if (pendingIds.isNotEmpty() || deferredLocal != null) return null
     val chain = localChain ?: return null
     val fence = chainReadFence ?: return null
     if (chain.applied != chain.observed.copy(slot = "applied") || fence.overflow) return null

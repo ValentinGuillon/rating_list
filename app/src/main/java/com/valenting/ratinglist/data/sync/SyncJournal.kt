@@ -14,7 +14,8 @@ import java.util.UUID
 internal class SyncJournalBlocked(val reason: SyncBlock) : IllegalStateException("Sync history blocked: $reason")
 internal class SyncJournalStale : IllegalStateException("Synchronization enrollment or local state changed")
 internal class SyncJournalConflict : IllegalStateException("Synchronization has unresolved alternatives")
-internal class SyncJournalLimit : IllegalStateException("Synchronization journal prototype limit exceeded")
+internal class SyncJournalLimit : IllegalStateException("Synchronization journal limit exceeded")
+internal class SyncEpochRecoveryRequired : IllegalStateException("Uncovered or competing epoch history requires recovery review")
 internal class SyncJournalDeferred : IllegalStateException("Local changes are waiting for synchronization history recovery")
 internal class SyncDetachBlocked : IllegalStateException("Synchronize and resolve outstanding changes before detaching")
 internal class SyncJournalReplacementBlocked : IllegalStateException("Detach or explicitly resolve the shared profile before restoring a backup")
@@ -27,8 +28,7 @@ internal data class SyncStorageCompaction(val beforeBytes: Long, val afterBytes:
 
 internal data class SyncJournalSnapshot(val enrollment: SyncEnrollmentRow, val commits: List<SyncCommit>,
     val pendingIds: Set<String>, val plan: SyncPlan, val deferredLocal: SyncDeferredLocal? = null,
-    val epochReceipt: SyncEpochReceipt? = null, val recoveryReceipt: SyncLocalRecovery? = null,
-    val handoffObservation: SyncHandoffObservationRow? = null, val localChain: SyncLocalChain? = null,
+    val localChain: SyncLocalChain? = null,
     val chainReadFence: SyncChainReadFence? = null) {
     // The last materialized commit, NOT the current live content when deferredLocal is present.
     val applied: SyncCommit get() = commits.single { it.id == enrollment.appliedCommitId }
@@ -94,7 +94,7 @@ internal class SyncJournal(private val db: RatingListDatabase,
         require(namespace == "debug" || namespace == "release")
         val state = collections.profileState() ?: throw SyncJournalStale()
         if (state.head != expectedHead || dao.enrollmentCount() != 0) throw SyncJournalStale()
-        check(dao.commits(1).isEmpty() && dao.contents(1).isEmpty() && dao.chunkCount() == 0L && dao.pinCount() == 0L && dao.deferredCount() == 0 && dao.epochReceiptCount() == 0 && dao.recoveryReceiptCount() == 0 && dao.handoffObservationCount() == 0 && dao.chainEvidence().isEmpty()) { "Orphan sync history" }
+        check(dao.commits(1).isEmpty() && dao.contents(1).isEmpty() && dao.chunkCount() == 0L && dao.pinCount() == 0L && dao.deferredCount() == 0 && dao.chainEvidence().isEmpty()) { "Orphan sync history" }
         require(scope.profileId == state.profileId)
         val root = SyncCommit.create(scope, emptyList(), liveContent())
         val enrollment = SyncEnrollmentRow(accountId = accountId, namespace = namespace, profileId = scope.profileId,
@@ -118,7 +118,6 @@ internal class SyncJournal(private val db: RatingListDatabase,
         val target = observation.target
         require(observation.readId == null && target.scope == chain.origin)
         if (state.head != expectedHead) throw SyncJournalStale()
-        if (chain.ledgers.any { it.uncoveredOldIds.isNotEmpty() }) throw SyncEpochRecoveryRequired()
         val head = chain.readyHead() ?: throw SyncJournalConflict()
         val offer = SyncJoinOffer(state.head, target, head.id)
         if (replacement != null && replacement != offer) throw SyncJournalStale()
@@ -137,7 +136,7 @@ internal class SyncJournal(private val db: RatingListDatabase,
         val row = SyncEnrollmentRow(accountId = target.accountId, namespace = target.namespace,
             profileId = adopted.profileId, epochId = head.scope.epochId, replicaId = UUID.randomUUID().toString(),
             appliedCommitId = head.id, appliedStateId = adopted.stateId, journalRevision = 0, protocolVersion = SyncCommit.VERSION)
-        val retained = chain.retainedHistories.flatten()
+        val retained = chain.activeHistory
         storeNew(retained, emptyMap(), 0, retained.map { it.id }.toSet())
         dao.insertEnrollment(row)
         val evidence = SyncChainEvidenceRow(slot = "observed", accountId = row.accountId, namespace = row.namespace,
@@ -158,8 +157,7 @@ internal class SyncJournal(private val db: RatingListDatabase,
         check(dao.enrollmentCount() == if (row == null) 0 else 1)
         if (row == null) check(dao.commits(1).isEmpty() && dao.contents(1).isEmpty() &&
             dao.chunkCount() == 0L && dao.pinCount() == 0L && dao.deferredCount() == 0 &&
-            dao.epochReceiptCount() == 0 && dao.recoveryReceiptCount() == 0 &&
-            dao.handoffObservationCount() == 0 && dao.chainEvidence().isEmpty()) { "Orphan sync history" }
+            dao.chainEvidence().isEmpty()) { "Orphan sync history" }
         row
     }
 
@@ -194,7 +192,7 @@ internal class SyncJournal(private val db: RatingListDatabase,
         val local = read() ?: throw SyncDetachBlocked()
         val chain = local.localChain ?: throw SyncDetachBlocked()
         val fence = local.chainReadFence ?: throw SyncDetachBlocked()
-        if (local.deferredLocal != null || local.epochReceipt != null || local.recoveryReceipt != null || local.handoffObservation != null ||
+        if (local.deferredLocal != null ||
             local.plan !is SyncPlan.Ready || local.plan.newCommit || local.plan.commit != local.applied ||
             chain.applied != chain.observed.copy(slot = "applied") || fence.overflow) throw SyncDetachBlocked()
         val verified = local.commits.filterNot { it.id in local.pendingIds }
@@ -228,7 +226,7 @@ internal class SyncJournal(private val db: RatingListDatabase,
         val local = loaded.snapshot
         val previous = collections.profileState() ?: throw SyncJournalStale()
         val imported = remapSharedImport(source, local.applied.content, binding.profileId,
-            local.localChain?.archived.orEmpty().flatten() + local.commits)
+            local.commits)
         val content = SyncContent.capture(imported.collections)
         val commit = if (content == local.applied.content) local.applied
             else SyncCommit.create(binding.scope, listOf(local.applied.id), content)
@@ -288,8 +286,7 @@ internal class SyncJournal(private val db: RatingListDatabase,
         val local = checkedLive(row).snapshot
         val proof = accepted.proof
         if (proof.target != SyncRemoteTarget(row.accountId, row.namespace, row.scope) ||
-            row.replicaId !in accepted.acknowledgedReplicas || local.epochReceipt != null || local.recoveryReceipt != null ||
-            local.handoffObservation != null || local.localChain?.archived?.isNotEmpty() == true ||
+            row.replicaId !in accepted.acknowledgedReplicas ||
             local.plan !is SyncPlan.Ready || local.plan.newCommit || local.plan.commit != local.applied)
             throw SyncEpochRecoveryRequired()
         val evidence = local.localChain ?: throw SyncEpochRecoveryRequired()
@@ -372,12 +369,11 @@ internal class SyncJournal(private val db: RatingListDatabase,
      * same Room read transaction as the live image-reference query. Validate
      * every retained snapshot and pin before treating absence as evidence.
      * An incomplete observation may refer to images not yet stored in Room;
-     * retain everything in that case, as well as in the older legacy mode.
+     * retain everything in that case.
      * This is never permission to delete a remote original or history row. */
     suspend fun retainedImagesForCollection(): Set<String>? = db.withTransaction {
         val local = read() ?: return@withTransaction emptySet()
-        if (local.deferredLocal != null || local.epochReceipt != null || local.recoveryReceipt != null ||
-            local.handoffObservation != null) return@withTransaction null
+        if (local.deferredLocal != null) return@withTransaction null
         val chain = local.localChain
         if (chain != null && chain.observed.evidence != chain.applied?.evidence) return@withTransaction null
         val fence = local.chainReadFence
@@ -393,7 +389,7 @@ internal class SyncJournal(private val db: RatingListDatabase,
             fence.requireCovered(target, verified, fence.readId)
         }
         // read() has checked all pin rows against actual reconstructed content,
-        // including archived epochs, supplemental recovery, and pending edits.
+        // including all active causal history and pending edits.
         dao.allPinnedImages().toSet()
     }
 
@@ -487,13 +483,10 @@ internal class SyncJournal(private val db: RatingListDatabase,
             if (plan.reason == SyncBlock.LIMIT_EXCEEDED) throw SyncJournalLimit()
             throw SyncJournalBlocked(plan.reason)
         }
-        loaded.snapshot.epochReceipt?.requireNoRetiredIds(listOf(commit))
-        loaded.snapshot.recoveryReceipt?.requireValidActive(checkNotNull(loaded.snapshot.epochReceipt).link, combined)
         loaded.snapshot.localChain?.let { local ->
             // Treat capacity separately from invalid provenance; ordinary
             // local saves can defer at a genuine capacity boundary.
-            if (!SyncEpochTransition.withinBudget(local.archived.flatten() + combined) ||
-                local.archived.sumOf { it.size } + combined.size > SyncEpochChain.MAX_CHAIN_COMMITS) throw SyncJournalLimit()
+            if (!syncHistoryWithinBudget(combined)) throw SyncJournalLimit()
             local.verifyActive(combined)
         }
         storeNew(listOf(commit), loaded.contents, loaded.bytes, emptySet(), loaded.snapshot.commits)
@@ -523,16 +516,14 @@ internal class SyncJournal(private val db: RatingListDatabase,
      * validator. Recheck the exact enrollment/version/live head, validate all
      * observed commits together, then persist observations and receipts in one
      * transaction. Remote content is NOT applied by this method. */
-    suspend fun observeVerified(expected: SyncEnrollmentRow, observations: Collection<SyncCommit>,
-        epochObservation: SyncEpochObservation? = null): SyncJournalSnapshot = db.withTransaction {
+    suspend fun observeVerified(expected: SyncEnrollmentRow, observations: Collection<SyncCommit>): SyncJournalSnapshot = db.withTransaction {
         val enrollment = dao.enrollment() ?: throw SyncJournalStale()
         if (expected != enrollment) throw SyncJournalStale()
         val loaded = checkedLive(enrollment)
         if (observations.size > SyncGraph.MAX_OBSERVATIONS) throw SyncJournalLimit()
-        loaded.snapshot.requireCoveredObservation(epochObservation, observations)
+        loaded.snapshot.requireUntrackedObservation()
         val combined = loaded.snapshot.commits + observations
         requireValid(enrollment.scope, combined, setOf(enrollment.appliedCommitId))
-        loaded.snapshot.epochReceipt?.requireNoRetiredIds(observations)
         val known = loaded.snapshot.commits.associateBy { it.id }
         val incoming = observations.distinctBy { it.id }
         val additions = incoming.filter { it.id !in known }
@@ -549,11 +540,11 @@ internal class SyncJournal(private val db: RatingListDatabase,
      * callback writes domain rows inside this transaction, never the head or
      * journal. Local content changes do not become independent EDIT commits. */
     suspend fun applyReady(expected: SyncEnrollmentRow, expectedCommitId: String,
-        epochObservation: SyncEpochObservation? = null, writeContent: suspend (SyncContent) -> Unit): SyncJournalSnapshot = db.withTransaction {
+        writeContent: suspend (SyncContent) -> Unit): SyncJournalSnapshot = db.withTransaction {
         val enrollment = dao.enrollment() ?: throw SyncJournalStale()
         if (enrollment != expected) throw SyncJournalStale()
         val loaded = checkedLive(enrollment)
-        loaded.snapshot.requireCoveredObservation(epochObservation)
+        loaded.snapshot.requireUntrackedObservation()
         val plan = loaded.snapshot.requireReady(expectedCommitId)
         val commit = plan.commit
         if (commit.id == enrollment.appliedCommitId) return@withTransaction loaded.snapshot
@@ -562,7 +553,6 @@ internal class SyncJournal(private val db: RatingListDatabase,
             val combined = loaded.snapshot.commits + commit
             val checked = requireValid(enrollment.scope, combined, setOf(enrollment.appliedCommitId, commit.id))
             check(checked is SyncPlan.Ready && checked.commit == commit && !checked.newCommit)
-            loaded.snapshot.epochReceipt?.requireNoRetiredIds(listOf(commit))
             storeNew(listOf(commit), loaded.contents, loaded.bytes, emptySet(), loaded.snapshot.commits)
         }
         val next = if (commit.content == loaded.snapshot.applied.content) previous else {
@@ -595,131 +585,6 @@ internal class SyncJournal(private val db: RatingListDatabase,
         checkedLive(updated).snapshot.also { check(it.applied == commit && commit.id in it.pendingIds) }
     }
 
-    /** One-hop covered handoff only. The caller must obtain a verified
-     * account-bound observation and install all required originals first.
-     * Recompute from the exact enrollment inside SQL; retain the complete old
-     * journal and receipt, switch the active graph, and apply domain rows in
-     * one transaction. No uncovered old edits are acknowledged here. */
-    suspend fun applyCoveredHandoff(expected: SyncEnrollmentRow, observation: SyncEpochObservation.Linked,
-        writeContent: suspend (SyncContent) -> Unit): SyncJournalSnapshot = db.withTransaction {
-        val enrollment = dao.enrollment() ?: throw SyncJournalStale()
-        if (enrollment != expected) throw SyncJournalStale()
-        val loaded = checkedLive(enrollment)
-        val handoff = SyncCoveredHandoff.prepare(loaded.snapshot, observation)
-        finishHandoff(loaded, handoff, handoff.oldHistory.map { it.id }.toSet(), null, writeContent)
-    }
-
-    /** The old replica may remember evidence even while it has a deferred
-     * tail. This never changes the domain rows or acknowledges its edits. */
-    suspend fun noteHandoffObservation(expected: SyncEnrollmentRow, link: SyncEpochLink,
-        observation: SyncRemoteRecoveryObservation): SyncJournalSnapshot = db.withTransaction {
-        val enrollment = dao.enrollment() ?: throw SyncJournalStale()
-        if (enrollment != expected) throw SyncJournalStale()
-        val local = read() ?: throw SyncJournalStale()
-        val row = local.handoffObservationRow(link, observation)
-        if (row == local.handoffObservation) return@withTransaction local
-        dao.upsertHandoffObservation(row)
-        advance(enrollment, enrollment.appliedCommitId, enrollment.appliedStateId)
-        checkNotNull(read())
-    }
-
-    suspend fun applyRecoveredHandoff(expected: SyncEnrollmentRow, link: SyncEpochLink,
-        observation: SyncRemoteRecoveryObservation, writeContent: suspend (SyncContent) -> Unit): SyncJournalSnapshot = db.withTransaction {
-        val enrollment = dao.enrollment() ?: throw SyncJournalStale()
-        if (enrollment != expected) throw SyncJournalStale()
-        val loaded = checkedLive(enrollment)
-        val prepared = SyncRecoveredHandoff.prepare(loaded.snapshot, link, observation)
-        finishHandoff(loaded, prepared.handoff, prepared.checkpointIds, prepared.recoveryRow, writeContent)
-    }
-
-    /** Both handoff paths use the same transaction. The original checkpoint
-     * subset and the additional recovered history have distinct receipts. */
-    private suspend fun finishHandoff(loaded: Loaded, handoff: SyncCoveredHandoff, checkpointIds: Set<String>,
-        recoveryRow: SyncRecoveryReceiptRow?, writeContent: suspend (SyncContent) -> Unit): SyncJournalSnapshot {
-        val enrollment = loaded.snapshot.enrollment
-        val previous = collections.profileState() ?: throw SyncJournalStale()
-        val known = loaded.snapshot.commits.map { it.id }.toSet()
-        val additions = handoff.oldHistory.filter { it.id !in known }
-        storeNew(additions, loaded.contents, loaded.bytes, additions.map { it.id }.toSet(), loaded.snapshot.commits)
-        for (id in loaded.snapshot.pendingIds) check(dao.markVerified(id) == 1)
-        // Reload the old graph after storing all covered observations. The
-        // same aggregate physical/logical budget also bounds both epochs.
-        val old = load(enrollment)
-        check(old.snapshot.pendingIds.isEmpty())
-        storeNew(handoff.successorHistory, old.contents, old.bytes, handoff.successorHistory.map { it.id }.toSet())
-        val next = if (handoff.applied.content == loaded.snapshot.applied.content) previous else {
-            writeContent(handoff.applied.content)
-            check(collections.profileState() == previous && liveContent() == handoff.applied.content) { "Incomplete epoch handoff" }
-            previous.changed().also { collections.upsertProfileState(it) }
-        }
-        val updated = enrollment.copy(epochId = handoff.link.successor.epochId, appliedCommitId = handoff.applied.id,
-            appliedStateId = next.stateId, journalRevision = Math.addExact(enrollment.journalRevision, 1))
-        dao.insertEpochReceipt(SyncEpochReceiptRow(accountId = enrollment.accountId, namespace = enrollment.namespace,
-            replicaId = enrollment.replicaId, link = handoff.link.encode().toString(Charsets.US_ASCII),
-            coveredIds = SyncLocalRecovery.encodeIds(checkpointIds), sourceAppliedId = enrollment.appliedCommitId,
-            sourceStateId = previous.stateId, successorAppliedId = handoff.applied.id, successorStateId = next.stateId,
-            handoffRevision = updated.journalRevision))
-        if (recoveryRow != null) {
-            dao.upsertRecoveryReceipt(recoveryRow)
-            check(dao.clearHandoffObservation() == 1)
-        }
-        check(dao.updateEnrollment(updated) == 1)
-        return checkedLive(updated).snapshot
-    }
-
-    /** Persist observed evidence BEFORE image preparation or attempted apply.
-     * A pending/competing proof is only a barrier. Later failed preparation,
-     * rollback, or restart cannot make a previously seen proof disappear. */
-    suspend fun noteRecoveryObservation(expected: SyncEnrollmentRow,
-        observation: SyncRemoteRecoveryObservation): SyncJournalSnapshot = db.withTransaction {
-        val enrollment = dao.enrollment() ?: throw SyncJournalStale()
-        if (enrollment != expected) throw SyncJournalStale()
-        val local = read() ?: throw SyncJournalStale()
-        val row = local.recoveryObservationRow(observation)
-        if (row == local.recoveryReceipt?.row) return@withTransaction local
-        dao.upsertRecoveryReceipt(row)
-        advance(enrollment, enrollment.appliedCommitId, enrollment.appliedStateId)
-        checkNotNull(read())
-    }
-
-    /** Verified, fully covered post-handoff recovery. All remote old commits,
-     * proof bytes, successor commits, receipts, and any ready domain update
-     * become durable together. A successor conflict retains both graphs but
-     * leaves the live database unchanged. Deferred local tails are protected. */
-    suspend fun applyRecovery(expected: SyncEnrollmentRow, observation: SyncRemoteRecoveryObservation,
-        writeContent: suspend (SyncContent) -> Unit): SyncJournalSnapshot = db.withTransaction {
-        val enrollment = dao.enrollment() ?: throw SyncJournalStale()
-        if (enrollment != expected) throw SyncJournalStale()
-        val loaded = checkedLive(enrollment)
-        val prepared = loaded.snapshot.prepareRecovery(observation)
-        val local = checkNotNull(loaded.snapshot.recoveryReceipt)
-        val oldKnown = local.oldHistory.map { it.id }.toSet()
-        val oldAdditions = prepared.oldHistory.filter { it.id !in oldKnown }
-        val known = loaded.snapshot.commits.map { it.id }.toSet()
-        val remote = prepared.remoteSuccessor.map { it.id }.toSet()
-        val additions = prepared.remoteSuccessor.filter { it.id !in known }.toMutableList()
-        val acknowledged = loaded.snapshot.pendingIds.intersect(remote)
-        val ready = prepared.plan as? SyncPlan.Ready
-        if (ready?.newCommit == true) additions += ready.commit
-        if (additions.isEmpty() && oldAdditions.isEmpty() && acknowledged.isEmpty() &&
-            prepared.row == local.row && (ready == null || ready.commit.id == enrollment.appliedCommitId)) return@withTransaction loaded.snapshot
-        val fullActive = (loaded.snapshot.commits + additions).distinctBy { it.id }
-        SyncLocalRecovery(prepared.row, prepared.oldHistory).requireValidActive(checkNotNull(loaded.snapshot.epochReceipt).link, fullActive)
-        val oldStored = storeNew(oldAdditions, loaded.contents, loaded.bytes, oldAdditions.map { it.id }.toSet(), local.oldHistory)
-        storeNew(additions, oldStored.first, oldStored.second, remote, loaded.snapshot.commits)
-        for (id in acknowledged) check(dao.markVerified(id) == 1)
-        dao.upsertRecoveryReceipt(prepared.row)
-        val previous = collections.profileState() ?: throw SyncJournalStale()
-        val applied = ready?.commit ?: loaded.snapshot.applied
-        val next = if (applied.content == loaded.snapshot.applied.content) previous else {
-            writeContent(applied.content)
-            check(collections.profileState() == previous && liveContent() == applied.content) { "Incomplete recovery application" }
-            previous.changed().also { collections.upsertProfileState(it) }
-        }
-        val updated = advance(enrollment, applied.id, next.stateId)
-        checkedLive(updated).snapshot
-    }
-
     /** Start a tracked network read before leaving Room. A failed or cancelled
      * read must not leave an earlier observation authorized for application.
      * Local edits remain allowed; this does not change content or backup state. */
@@ -727,8 +592,6 @@ internal class SyncJournal(private val db: RatingListDatabase,
         val enrollment = dao.enrollment() ?: throw SyncJournalStale()
         if (enrollment != expected) throw SyncJournalStale()
         val local = read() ?: throw SyncJournalStale()
-        if (local.epochReceipt != null || local.recoveryReceipt != null || local.handoffObservation != null)
-            throw SyncEpochRecoveryRequired()
         val origin = local.chainReadFence?.origin ?: local.localChain?.let { SyncChainManifest.decode(it.observed.evidence).origin }
             ?: enrollment.scope
         if (target != SyncRemoteTarget(enrollment.accountId, enrollment.namespace, origin)) throw SyncJournalStale()
@@ -798,56 +661,6 @@ internal class SyncJournal(private val db: RatingListDatabase,
         checkNotNull(read())
     }
 
-    /** Read-only stale-device recovery review. No receipt, content mutation,
-     * history publication or pruning; local saved work and backup state stay
-     * intact. Caller must first note a fresh tracked complete observation. */
-    suspend fun previewStaleRecovery(expected: SyncEnrollmentRow,
-        observation: SyncChainObservation): SyncStaleRecoveryReview = db.withTransaction {
-        val local = read() ?: throw SyncJournalStale()
-        if (local.enrollment != expected) throw SyncJournalStale()
-        local.prepareStaleRecovery(observation)
-    }
-
-    /** Capture the exact compatible proposal from the current journal. No
-     * network access, no durable acknowledgement and no local data mutation. */
-    suspend fun prepareStalePackage(expected: SyncEnrollmentRow,
-        observation: SyncChainObservation): SyncStaleRecoveryPackage = db.withTransaction {
-        SyncStaleRecoveryPackage.prepare(previewStaleRecovery(expected, observation))
-    }
-
-    /** Recheck a previously reviewed package before a future publication.
-     * Even content-equivalent newer commits change the exact package ID. */
-    suspend fun recheckStalePackage(expected: SyncEnrollmentRow, observation: SyncChainObservation,
-        reviewedId: String): SyncStaleRecoveryPackage = db.withTransaction {
-        prepareStalePackage(expected, observation).also { if (it.id != reviewedId) throw SyncJournalStale() }
-    }
-
-    /** Recipient-side acceptance planning from a fresh tracked, applied
-     * current head. No write to content or remote history. The exact proof
-     * and actual result must later be verified by completeStale and applyChain. */
-    suspend fun prepareStaleAcceptance(expected: SyncEnrollmentRow, observation: SyncChainObservation,
-        packetBytes: ByteArray): SyncStaleAcceptancePlan = db.withTransaction {
-        val enrollment = dao.enrollment() ?: throw SyncJournalStale()
-        if (enrollment != expected) throw SyncJournalStale()
-        val local = checkedLive(enrollment).snapshot
-        val chain = local.localChain ?: throw SyncJournalStale()
-        if (observation.readId == null || local.chainReadFence == null ||
-            local.chainObservationRow(observation) != chain.observed ||
-            chain.applied != chain.observed.copy(slot = "applied") ||
-            enrollment.scope != observation.chain.activeScope || local.pendingIds.isNotEmpty() ||
-            local.applied != observation.chain.readyHead()) throw SyncJournalStale()
-        SyncStaleAcceptancePlan.prepare(observation.target, observation.chain, packetBytes)
-    }
-
-    /** Capture an exact archival candidate only from a fresh tracked,
-     * applied, fully acknowledged chain. The resulting immutable archive
-     * does not retire any records or acknowledge any replica. */
-    suspend fun prepareRetirementArchive(expected: SyncEnrollmentRow,
-        observation: SyncChainObservation): SyncRetirementArchive = db.withTransaction {
-        requireRetirementBase(expected, observation)
-        SyncRetirementArchive.prepare(observation.target, observation.chain)
-    }
-
     /** Prepare a compact successor instead of archiving every old payload.
      * The remote slot must still arbitrate it against ALL ordinary writes.
      * This transaction changes neither content nor the existing read fence. */
@@ -870,18 +683,12 @@ internal class SyncJournal(private val db: RatingListDatabase,
             chain.applied != chain.observed.copy(slot = "applied") ||
             fence.required != SyncChainReadFence.recordKeys(observation.target, observation.chain) ||
             local.pendingIds.isNotEmpty() || local.applied != observation.chain.readyHead() ||
-            chain.archived + listOf(local.commits) != observation.chain.retainedHistories) throw SyncJournalStale()
+            local.commits != observation.chain.activeHistory) throw SyncJournalStale()
         return local
     }
 
-    suspend fun recheckRetirementArchive(expected: SyncEnrollmentRow, observation: SyncChainObservation,
-        archiveId: String): SyncRetirementArchive = db.withTransaction {
-        prepareRetirementArchive(expected, observation).also { if (it.id != archiveId) throw SyncJournalStale() }
-    }
-
-    /** Generic multi-epoch application. Verify the exact observed prefix
-     * and retain every archived graph and pin. No pruning, no legacy receipt
-     * conversion, and no replacement of uncovered local work. */
+    /** Apply the exact observed current generation. Preserve local pending
+     * work and all current causal history. Compact adoption is separate. */
     suspend fun applyChain(expected: SyncEnrollmentRow, observation: SyncChainObservation,
         writeContent: suspend (SyncContent) -> Unit): SyncJournalSnapshot = db.withTransaction {
         val enrollment = dao.enrollment() ?: throw SyncJournalStale()
@@ -892,23 +699,14 @@ internal class SyncJournal(private val db: RatingListDatabase,
         val chain = observation.chain
         val manifest = SyncChainManifest.from(chain)
         val appliedRow = checkNotNull(local.localChain).observed.copy(slot = "applied")
-        val remote = chain.retainedHistories.flatten().map { it.id }.toSet()
-        val knownByScope = (local.localChain.archived + listOf(local.commits)).associateBy { it.first().scope }
-        val histories = chain.retainedHistories.dropLast(1) + listOf(prepared.active)
+        val remote = chain.activeHistory.map { it.id }.toSet()
         val ready = prepared.plan as? SyncPlan.Ready
         val applied = ready?.commit ?: local.applied
         val acknowledged = local.pendingIds.intersect(remote)
         if (appliedRow == local.localChain.applied && acknowledged.isEmpty() && applied.id == local.applied.id &&
-            histories.all { history -> history.toSet() == knownByScope[history.first().scope]?.toSet() }) return@withTransaction local
-        var contents = loaded.contents
-        var bytes = loaded.bytes
-        for (history in histories) {
-            val known = knownByScope[history.first().scope].orEmpty()
-            val ids = known.map { it.id }.toSet()
-            val additions = history.filter { it.id !in ids }
-            val stored = storeNew(additions, contents, bytes, remote, known)
-            contents = stored.first; bytes = stored.second
-        }
+            prepared.active.toSet() == local.commits.toSet()) return@withTransaction local
+        val known = local.commits.map { it.id }.toSet()
+        storeNew(prepared.active.filter { it.id !in known }, loaded.contents, loaded.bytes, remote, local.commits)
         for (id in acknowledged) check(dao.markVerified(id) == 1)
         val previous = collections.profileState() ?: throw SyncJournalStale()
         val next = if (applied.content == local.applied.content) previous else {
@@ -1035,16 +833,6 @@ internal class SyncJournal(private val db: RatingListDatabase,
         check(UUID.fromString(enrollment.replicaId).toString() == enrollment.replicaId &&
             UUID.fromString(enrollment.appliedStateId).toString() == enrollment.appliedStateId)
         val scope = enrollment.scope
-        val receiptRow = dao.epochReceipt()
-        check(dao.epochReceiptCount() == if (receiptRow == null) 0 else 1) { "Invalid epoch receipt rows" }
-        val covered = receiptRow?.let { SyncEpochReceipt.coveredIds(it) }.orEmpty()
-        val recoveryRow = dao.recoveryReceipt()
-        check(dao.recoveryReceiptCount() == if (recoveryRow == null) 0 else 1) { "Invalid recovery receipt rows" }
-        val sourceIds = recoveryRow?.let {
-            check(receiptRow != null) { "Orphan recovery receipt" }
-            SyncLocalRecovery.ids(it.storedOldIds).also { ids -> check(ids.containsAll(covered)) }
-        } ?: covered
-        val sourceScope = receiptRow?.let { SyncEpochLink.decode(it.link.toByteArray(Charsets.US_ASCII)).source }
         val evidence = dao.chainEvidence()
         check(evidence.size <= 3 && evidence.map { it.slot }.distinct().size == evidence.size && evidence.all {
             it.slot in listOf("applied", "observed", "read-fence") && it.singletonId == 1 && it.accountId == enrollment.accountId &&
@@ -1057,27 +845,16 @@ internal class SyncJournal(private val db: RatingListDatabase,
         val appliedManifest = appliedRow?.let { SyncChainManifest.decode(it.evidence) }
         val chainReadFence = evidence.singleOrNull { it.slot == "read-fence" }?.let { SyncChainReadFence.decode(it.evidence) }
         if (chainReadFence != null) {
-            check(receiptRow == null && recoveryRow == null && dao.handoffObservationCount() == 0 &&
-                chainReadFence.origin == (observedManifest?.origin ?: scope)) { "Invalid chain read fence" }
+            check(chainReadFence.origin == (observedManifest?.origin ?: scope)) { "Invalid chain read fence" }
         }
         if (observedManifest != null) {
-            check(receiptRow == null && recoveryRow == null && dao.handoffObservationCount() == 0) { "Mixed legacy and chain evidence" }
-            check(observedManifest.origin.profileId == enrollment.profileId &&
-                (appliedManifest?.scopes?.last() ?: observedManifest.origin) == scope)
+            check(observedManifest.origin == scope)
             if (appliedManifest != null) observedManifest.requireExtends(appliedManifest)
         }
-        val archivedScopes = appliedManifest?.let { manifest -> manifest.retainedIds.dropLast(1).flatMapIndexed { i, ids ->
-            ids.map { it to manifest.scopes[i] }
-        }.toMap() }.orEmpty()
-        val historicalIds = sourceIds + archivedScopes.keys
-        val limit = if (appliedManifest != null) minOf(SyncEpochChain.MAX_CHAIN_COMMITS, SyncGraph.MAX_COMMITS + historicalIds.size)
-            else SyncGraph.MAX_COMMITS + sourceIds.size
+        val limit = SyncGraph.MAX_COMMITS
         val rows = dao.commits(limit + 1)
         val contentRows = dao.contents(limit + 1)
         if (rows.size > limit || contentRows.size > limit) throw SyncJournalLimit()
-        check(rows.map { it.id }.toSet().containsAll(historicalIds)) { "Missing covered epoch commits" }
-        check(rows.filter { it.id in historicalIds }.all { it.remoteVerified }) { "Unverified covered epoch commits" }
-        if (receiptRow != null) check(rows.any { it.id == receiptRow.successorAppliedId && it.id !in sourceIds && it.remoteVerified })
         check(contentRows.map { it.contentHash }.toSet() == rows.map { it.contentHash }.toSet()) { "Missing or orphan sync content" }
         var bytes = 0L; var decoded = 0L; var chunks = 0L; var pins = 0L
         val byHash = contentRows.associateBy { it.contentHash }
@@ -1118,43 +895,29 @@ internal class SyncJournal(private val db: RatingListDatabase,
         val commits = rows.map { row ->
             check(row.parentIds.length <= SyncGraph.MAX_FRONTIER * 65)
             val parents = if (row.parentIds.isEmpty()) emptyList() else row.parentIds.split(',')
-            val commitScope = archivedScopes[row.id] ?: if (row.id in sourceIds) checkNotNull(sourceScope) else scope
+            val commitScope = scope
             val commit = SyncCommit.create(commitScope, parents, contents.getValue(row.contentHash).content, SyncCommitKind.valueOf(row.kind), row.resolutionOf)
             check(commit.id == row.id && commit.parents == parents) { "Wrong sync commit identity" }
             commit
         }
-        val active = commits.filter { it.id !in historicalIds }
+        val active = commits
         val plan = requireValid(scope, active, setOf(enrollment.appliedCommitId))
-        val receipt = receiptRow?.let { SyncEpochReceipt.verify(it, enrollment, commits.filter { c -> c.id in covered }, active,
-            commits.filter { c -> c.id in sourceIds }) }
         val pending = java.util.Collections.unmodifiableSet(rows.filterNot { it.remoteVerified }.map { it.id }.toSet())
-        val recovery = recoveryRow?.let { SyncLocalRecovery.verify(it, checkNotNull(receipt),
-            commits.filter { c -> c.id in sourceIds }, active, active.map { c -> c.id }.toSet() - pending) }
         // Even a structurally valid active graph cannot authorize an imported
         // change without the durable verified proof prefix. Fail closed on a
         // missing receipt, including after process death or damaged storage.
         val localChain = observedRow?.let { observed ->
-            val archived = appliedManifest?.scopes?.dropLast(1)?.map { past -> frozen(commits.filter { it.scope == past }) }.orEmpty()
-            val local = SyncLocalChain(observed, appliedRow, frozen(archived))
+            val local = SyncLocalChain(observed, appliedRow)
             val verifiedActive = active.map { it.id }.toSet() - pending
             val seen = checkNotNull(observedManifest)
-            check(seen.retainedIds[seen.scopes.indexOf(scope)].containsAll(verifiedActive)) { "Missing observed active history" }
+            check(seen.ids.containsAll(verifiedActive)) { "Missing observed active history" }
             if (appliedManifest != null) {
-                check(verifiedActive == appliedManifest.ids.last()) { "Wrong applied chain coverage" }
-                val replay = checkNotNull(local.verifyActive(active))
-                check(replay.ledgers.all { it.uncoveredOldIds.isEmpty() }) { "Uncovered stored old history" }
+                check(verifiedActive == appliedManifest.ids) { "Wrong applied chain coverage" }
+                checkNotNull(local.verifyActive(active))
             }
             local
         }
-        check(recovery != null || localChain?.applied != null || active.none { it.kind == SyncCommitKind.RECOVERY }) { "Missing durable recovery proof" }
-        val handoffObservation = dao.handoffObservation()
-        check(dao.handoffObservationCount() == if (handoffObservation == null) 0 else 1)
-        if (handoffObservation != null) {
-            check(receipt == null && recovery == null) { "Old-device observation survived handoff" }
-            handoffObservation.requireValid(enrollment, active.map { it.id }.toSet() - pending)
-        }
-        return Loaded(SyncJournalSnapshot(enrollment, frozen(active), pending, plan, epochReceipt = receipt,
-            recoveryReceipt = recovery, handoffObservation = handoffObservation, localChain = localChain,
+        return Loaded(SyncJournalSnapshot(enrollment, frozen(active), pending, plan, localChain = localChain,
             chainReadFence = chainReadFence), contents, bytes)
     }
 }
@@ -1166,4 +929,11 @@ internal fun SyncJournalSnapshot.requireReady(expectedCommitId: String): SyncPla
     val ready = plan as? SyncPlan.Ready ?: throw SyncJournalConflict()
     if (ready.commit.id != expectedCommitId) throw SyncJournalStale()
     return ready
+}
+
+/** The low-level single-generation observation boundary cannot apply tracked
+ * chain history or unproven recovery commits. Normal exchanges use applyChain. */
+internal fun SyncJournalSnapshot.requireUntrackedObservation() {
+    if (localChain != null || chainReadFence != null)
+        throw SyncEpochRecoveryRequired()
 }

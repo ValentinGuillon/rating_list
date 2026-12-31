@@ -1,15 +1,21 @@
 package com.valenting.ratinglist.ui.screens.home
 
 import android.content.Intent
+import android.content.ClipboardManager
+import android.view.ViewConfiguration
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.click
+import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
 import com.valenting.ratinglist.data.preferences.AppLanguage
 import com.valenting.ratinglist.ui.localization.RatingListLanguage
 import com.valenting.ratinglist.ui.theme.RatingListTheme
@@ -68,6 +74,28 @@ class ContactDialogTest {
         compose.runOnIdle { assertEquals(listOf(address, address), opened) }
         compose.onNodeWithText("Close").performClick()
         compose.onNodeWithText(address).assertDoesNotExist()
+    }
+
+    @Test fun holdingContactAddressCopiesItWithoutOpeningEmail() {
+        val opened = mutableListOf<String>()
+        val clipboard = requireNotNull(InstrumentationRegistry.getInstrumentation().targetContext
+            .getSystemService(ClipboardManager::class.java))
+        compose.setContent {
+            RatingListTheme(darkTheme = true) {
+                RatingListLanguage(AppLanguage.FRENCH) {
+                    ContactDialog(onDismiss = {}, emailAddress = address,
+                        onOpenEmail = { opened += it; true })
+                }
+            }
+        }
+        val link = compose.onNodeWithText(address)
+        link.performTouchInput { longClick(durationMillis = ViewConfiguration.getLongPressTimeout().toLong() + 150) }
+        compose.runOnIdle {
+            assertEquals(address, clipboard.primaryClip?.getItemAt(0)?.text?.toString())
+            assertTrue(opened.isEmpty())
+        }
+        link.performTouchInput { click() }
+        compose.runOnIdle { assertEquals(listOf(address), opened) }
     }
 
     @Test fun frenchWordingAndMissingAddressAreLocalized() {

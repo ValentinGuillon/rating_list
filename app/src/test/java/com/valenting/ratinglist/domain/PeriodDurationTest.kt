@@ -141,7 +141,7 @@ class PeriodDurationTest {
         assertEquals(a, fixed.durationAt(clock.plusDays(2)))
         assertNull(period.durationAt(clock.minusDays(1)))
         assertEquals(period, PartialPeriod.decode(period.encode()))
-        assertNotEquals(primaryEqualityKey(FieldValue.Period(period)), primaryEqualityKey(FieldValue.Period(fixed)))
+        assertNotEquals(primaryEqualityKey(FieldValue.Periods(listOf(period))), primaryEqualityKey(FieldValue.Periods(listOf(fixed))))
         val list = listOf(period, fixed, period)
         assertEquals(primaryEqualityKey(FieldValue.Periods(list)), primaryEqualityKey(FieldValue.Periods(list.reversed())))
         assertNotEquals(primaryEqualityKey(FieldValue.Periods(list)), primaryEqualityKey(FieldValue.Periods(list.dropLast(1))))
@@ -155,10 +155,10 @@ class PeriodDurationTest {
         val cards = listOf(card("BC", "@0/0:1"), card("AD", "2024:PRESENT"), card("Jan", "@1/1:@1/2"),
             card("Dec", "@1/12:@1/1"), card("Day", "@2/25:@2/5"), card("Early", "@3/1:@3/2"),
             card("Late", "@3/23:@3/2"), card("Minute", "@4/50:@4/10"), card("Second", "@5/59:@5/0"), card("Missing", ""))
-        assertEquals(cards.map { it.id }, CardBrowsing.ordered(cards.reversed(), "", false).map { it.id })
+        assertEquals(cards.map { it.id }, CardBrowsing.ordered(cards.reversed(), false).map { it.id })
         assertEquals(listOf("AD", "BC", "Dec", "Jan", "Day", "Late", "Early", "Minute", "Second", "Missing"),
-            CardBrowsing.ordered(cards, "", true).map { it.id })
-        assertEquals(9, CardBrowsing.filledCount(cards))
+            CardBrowsing.ordered(cards, true).map { it.id })
+
     }
 
     @Test fun stagedEndpointsRepairWithoutErasingContentAndNowRespectsPrecision() {

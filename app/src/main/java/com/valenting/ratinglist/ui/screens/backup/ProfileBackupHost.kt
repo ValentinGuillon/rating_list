@@ -26,8 +26,6 @@ import com.valenting.ratinglist.data.sync.SyncImportNotCurrent
 import com.valenting.ratinglist.data.sync.SyncJournalStale
 import com.valenting.ratinglist.data.sync.SyncJournalLimit
 import com.valenting.ratinglist.data.sync.SyncEditorOpen
-import com.valenting.ratinglist.data.cloud.CloudSnapshot
-import com.valenting.ratinglist.data.cloud.StagedCloudProfile
 import com.valenting.ratinglist.data.sync.SyncJournalReplacementBlocked
 import com.valenting.ratinglist.data.backup.ProfileBackupMetadata
 import com.valenting.ratinglist.data.backup.BackupProtectionRequired
@@ -66,7 +64,7 @@ fun ProfileBackupHost(
     welcomeFinish: (() -> Unit)? = null,
     welcomeSaving: Boolean = false,
     content: @Composable (onImport: () -> Unit, onExport: () -> Unit,
-        cloudSection: @Composable (onClose: () -> Unit) -> Unit) -> Unit,
+        cloudSection: @Composable () -> Unit) -> Unit,
 ) {
     val context = LocalContext.current.applicationContext
     val resolver = context.contentResolver
@@ -78,7 +76,6 @@ fun ProfileBackupHost(
     var busy by remember { mutableStateOf(false) }
     var pickerOpen by remember { mutableStateOf(false) }
     var pending by remember { mutableStateOf<ProfileBackup?>(null) }
-    var stagedCloud by remember { mutableStateOf<StagedCloudProfile?>(null) }
     var sharedReview by remember { mutableStateOf<CloudImportReview?>(null) }
     var sharedImportRequested by remember { mutableStateOf(false) }
     var source by remember { mutableStateOf<Uri?>(null) }
@@ -94,7 +91,7 @@ fun ProfileBackupHost(
 
     fun discardImport() {
         importDraftId?.let(store::discard)
-        importDraftId = null; pending = null; stagedCloud = null; source = null; protection = null; editedImport = false; restoreSettings = true
+        importDraftId = null; pending = null; source = null; protection = null; editedImport = false; restoreSettings = true
         sharedReview = null; sharedImportRequested = false
     }
 
@@ -136,23 +133,6 @@ fun ProfileBackupHost(
                 catch (_: Exception) { discardImport(); message = R.string.backup_import_invalid }
                 finally { busy = false }
             }
-        }
-    }
-    fun stageCloud(snapshot: CloudSnapshot) {
-        if (busy || pickerOpen) return
-        discardImport(); busy = true
-        scope.launch {
-            try {
-                val draftId = CollectionRules.newId()
-                importDraftId = draftId
-                val staged = cloud.stage(snapshot, draftId)
-                stagedCloud = staged
-                pending = staged.profile
-            } catch (e: CancellationException) { discardImport(); throw e }
-            catch (_: UnsupportedProfileVersion) { discardImport(); message = R.string.backup_unsupported_version }
-            catch (_: BackupSizeLimitExceeded) { discardImport(); message = R.string.backup_size_limit }
-            catch (_: Exception) { discardImport(); message = R.string.cloud_restore_failed }
-            finally { busy = false }
         }
     }
     fun finishExport(uri: Uri?) {
@@ -202,7 +182,7 @@ fun ProfileBackupHost(
         }
     }
     val backedUp = protection?.let { backupState?.covers(it) } == true
-    val sharedImport = stagedCloud == null && (sharedImportRequested || syncBinding != null || sharedReview != null)
+    val sharedImport = sharedImportRequested || syncBinding != null || sharedReview != null
     // A changed visible head disables confirmation immediately. The actual
     // remote read and transaction checks remain authoritative.
     val reviewedCurrent = sharedReview?.offer?.let { it.profileId == backupState?.profileId && it.appliedStateId == backupState?.stateId &&
@@ -213,14 +193,12 @@ fun ProfileBackupHost(
         val shared = if (sharedImport) sharedReview ?: return else null
         val receipt = protection
         val restore = restoreSettings
-        val fromCloud = stagedCloud
         busy = true
         scope.launch {
             try {
                 withContext(Dispatchers.IO) {
                     if (shared != null) cloud.confirmSharedImport(shared, profile, importDraftId)
-                    else if (fromCloud == null) collections.replaceProfile(profile, importDraftId, receipt)
-                    else cloud.restoreStaged(fromCloud, importDraftId, receipt)
+                    else collections.replaceProfile(profile, importDraftId, receipt)
                     reminders.safeReconcile(force = true, discardPending = true)
                 }
                 replacementGeneration++
@@ -234,16 +212,7 @@ fun ProfileBackupHost(
                     catch (e: CancellationException) { throw e }
                     catch (_: Exception) { settingsFailure = true }
                 }
-                // Data is already committed. A local cloud-setting write failure
-                // is not a failed profile import, and must not undo the restore.
-                var cloudFailure = false
-                if (fromCloud != null) {
-                    try { cloud.noteRestored(fromCloud) }
-                    catch (e: CancellationException) { throw e }
-                    catch (_: Exception) { cloudFailure = true }
-                }
                 message = when {
-                    cloudFailure -> R.string.cloud_restore_settings_failed
                     settingsFailure -> R.string.backup_import_settings_failed
                     shared != null -> R.string.sync_import_success
                     else -> R.string.backup_import_success
@@ -263,8 +232,8 @@ fun ProfileBackupHost(
     }
 
     key(replacementGeneration) {
-        content(::pickImport, ::pickExport) { close ->
-            CloudBackupSection(cloud, backupState, hasCollections, close, ::stageCloud,
+        content(::pickImport, ::pickExport) {
+            CloudBackupSection(cloud, backupState,
                 welcomeFinish = welcomeFinish, welcomeSaving = welcomeSaving,
                 welcomeBlocked = welcomeFinish != null && (busy || pickerOpen || pending != null || message != null || activationOffer > 0))
         }
@@ -310,8 +279,7 @@ fun ProfileBackupHost(
                     if (incoming.imageHashes.isNotEmpty()) Text(stringResource(R.string.backup_image_count, incoming.imageHashes.size))
                     if (incoming.configuredReminderCount > 0) Text(stringResource(R.string.reminder_import_count,
                         incoming.configuredReminderCount, incoming.enabledReminderCount))
-                    Text(stringResource(if (sharedImport) R.string.sync_import_warning else if (stagedCloud != null && cloud.syncPreviewAvailable)
-                        R.string.sync_legacy_restore_warning else R.string.backup_replace_warning), color = colors.duplicate)
+                    Text(stringResource(if (sharedImport) R.string.sync_import_warning else R.string.backup_replace_warning), color = colors.duplicate)
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Checkbox(checked = restoreSettings, onCheckedChange = { restoreSettings = it },
                             colors = CheckboxDefaults.colors(checkedColor = colors.dialogAction, checkmarkColor = colors.background))

@@ -206,6 +206,68 @@ class ImageFieldUiTest {
         compose.onNodeWithText("Image 1 / 5").assertExists()
     }
 
+    private fun manyGalleryImages(): List<String> {
+        val draft = CollectionRules.newId()
+        val images = List(32) { stageSyntheticImage(store, draft, Color.rgb(it * 7, 120, 200)) }
+        store.install(images.toSet(), draft); store.discard(draft)
+        assertEquals(32, images.toSet().size)
+        return images
+    }
+
+    private fun assertGalleryThumbnailCentered(index: Int, count: Int) {
+        compose.onNodeWithText("Image ${index + 1} / $count").assertExists()
+        val strip = compose.onNodeWithTag("imageGalleryThumbnails").getUnclippedBoundsInRoot()
+        val image = compose.onNodeWithTag("galleryImage-$index").assertIsSelected().assertIsDisplayed()
+            .getUnclippedBoundsInRoot()
+        assertTrue("Thumbnail $index is not centered: $image in $strip",
+            kotlin.math.abs((image.left.value + image.right.value - strip.left.value - strip.right.value) / 2f) <= 1f)
+    }
+
+    @Test fun galleryThumbnailsFollowInitialSelectionAndSwipesInBothDirections() {
+        val images = manyGalleryImages()
+        compose.setContent {
+            RatingListTheme(darkTheme = false) { RatingListLanguage(AppLanguage.ENGLISH) {
+                CompositionLocalProvider(LocalImageStore provides store) { ImageGallery("Images", images, 14) {} }
+            } }
+        }
+        assertGalleryThumbnailCentered(14, images.size)
+        val main = compose.onNodeWithTag("imageGalleryMain")
+        for (index in 15..20) {
+            main.performTouchInput { swipeLeft() }
+            assertGalleryThumbnailCentered(index, images.size)
+        }
+        for (index in 19 downTo 16) {
+            main.performTouchInput { swipeRight() }
+            assertGalleryThumbnailCentered(index, images.size)
+        }
+    }
+
+    @Test fun galleryThumbnailTapsCenterAndClampAtBothEndsWithoutPreventingManualScroll() {
+        val images = manyGalleryImages()
+        compose.setContent {
+            RatingListTheme(darkTheme = false) { RatingListLanguage(AppLanguage.ENGLISH) {
+                CompositionLocalProvider(LocalImageStore provides store) { ImageGallery("Images", images, 0) {} }
+            } }
+        }
+        val strip = compose.onNodeWithTag("imageGalleryThumbnails")
+        strip.performScrollToIndex(14)
+        compose.onNodeWithText("Image 1 / 32").assertExists()
+        compose.onNodeWithTag("galleryImage-14").assertIsDisplayed().performTouchInput { click() }
+        assertGalleryThumbnailCentered(14, images.size)
+        strip.performScrollToIndex(images.lastIndex)
+        compose.onNodeWithText("Image 15 / 32").assertExists()
+        val last = compose.onNodeWithTag("galleryImage-${images.lastIndex}")
+        last.performTouchInput { click() }.assertIsSelected()
+        compose.onNodeWithText("Image 32 / 32").assertExists()
+        assertTrue(kotlin.math.abs((last.getUnclippedBoundsInRoot().right - strip.getUnclippedBoundsInRoot().right).value) <= 1f)
+        strip.performScrollToIndex(0)
+        compose.onNodeWithText("Image 32 / 32").assertExists()
+        val first = compose.onNodeWithTag("galleryImage-0")
+        first.performTouchInput { click() }.assertIsSelected()
+        compose.onNodeWithText("Image 1 / 32").assertExists()
+        assertTrue(kotlin.math.abs((first.getUnclippedBoundsInRoot().left - strip.getUnclippedBoundsInRoot().left).value) <= 1f)
+    }
+
     @OptIn(ExperimentalTestApi::class)
     @Test fun gallerySelectionUnderlineContrastsInBothThemes() {
         var dark by mutableStateOf(false)

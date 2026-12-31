@@ -33,7 +33,7 @@ class SyncJournalPayloadTest {
         assertTrue(raw === SyncJournalPayload.unpack(raw, raw.size.toLong()))
         // Exercise the wrapper's lossless byte boundary independently of the
         // subsequent canonical snapshot parser, with high entropy input.
-        val random = ByteArray(16384).also { Random(1872).nextBytes(it); ByteBuffer.wrap(it).putInt(0x524C5343) }
+        val random = ByteArray(16384).also { Random(1872).nextBytes(it); ByteBuffer.wrap(it).putInt(SyncContentCodec.MAGIC) }
         assertTrue(random === SyncJournalPayload.pack(random))
         assertTrue(random === SyncJournalPayload.compact(random, random.size.toLong()))
     }
@@ -79,10 +79,10 @@ class SyncJournalPayloadTest {
                 deflater.setInput(raw); deflater.finish()
                 val buffer = ByteArray(raw.size)
                 val n = deflater.deflate(buffer); assertTrue(deflater.finished())
-                return ByteBuffer.allocate(12 + n).putInt(0x524C535A).putInt(1).putInt(raw.size).put(buffer, 0, n).array()
+                return ByteBuffer.allocate(12 + n).putInt(SyncJournalPayload.MAGIC).putInt(1).putInt(raw.size).put(buffer, 0, n).array()
             } finally { deflater.end() }
         }
-        val nested = full.copyOf().apply { ByteBuffer.wrap(this).putInt(0x524C535A) }
+        val nested = full.copyOf().apply { ByteBuffer.wrap(this).putInt(SyncJournalPayload.MAGIC) }
         assertTrue(runCatching { SyncJournalPayload.unpack(wrap(nested, false), Long.MAX_VALUE) }.isFailure)
         assertTrue(runCatching { SyncJournalPayload.unpack(wrap(full, true), Long.MAX_VALUE) }.isFailure)
     }

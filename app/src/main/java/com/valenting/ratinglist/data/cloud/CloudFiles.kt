@@ -11,6 +11,10 @@ internal data class CloudFile(val id: String, val name: String, val size: Long,
     val createdAtMillis: Long? = null)
 
 internal interface CloudFiles {
+    /** Exact hashes excluded by an accepted publication fence. Only an
+     * authority view may supply this evidence; ordinary missing files never do.
+     * Read together with the most recent list() result. */
+    val retiredImageHashes: Set<String> get() = emptySet()
     suspend fun list(): List<CloudFile>
     suspend fun create(name: String, file: File, properties: Map<String, String>): CloudFile
     suspend fun <T> read(id: String, read: (InputStream) -> T): T

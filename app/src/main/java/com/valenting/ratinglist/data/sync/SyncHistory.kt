@@ -13,22 +13,19 @@ internal data class SyncScope(val profileId: String, val epochId: String) {
     }
 }
 
-internal enum class SyncCommitKind { ROOT, EDIT, MERGE, RESOLUTION, RECOVERY }
+internal enum class SyncCommitKind { ROOT, EDIT, MERGE, RESOLUTION }
 
 private val syncDigest = Regex("[0-9a-f]{64}")
 private fun digest(parts: List<String>): String = MessageDigest.getInstance("SHA-256").digest(
     parts.joinToString("\n").toByteArray(Charsets.UTF_8)
 ).joinToString("") { "%02x".format(it.toInt() and 255) }
 
-/** Candidate protocol v2. Kind and resolution provenance are part of identity.
+/** Initial public causal protocol v1. Kind and resolution provenance are part of identity.
  * Constructing a commit verifies its shape, NOT its causal validity. Every
- * received merge/resolution must pass the complete history validator. A
- * RECOVERY is structurally a single-parent change; its external proof must
- * be validated separately before any live application. The historical
- * resolutionOf slot stores the recovery binding for this kind. */
+ * received merge/resolution must pass the complete history validator. */
 internal class SyncCommit private constructor(val scope: SyncScope, val parents: List<String>,
     val content: SyncContent, val kind: SyncCommitKind, val resolutionOf: String?) {
-    val id: String = digest(listOf("rating-list-sync-commit-v$VERSION", scope.profileId, scope.epochId,
+    val id: String = digest(listOf("rating-list-public-sync-commit-v$VERSION", scope.profileId, scope.epochId,
         kind.name, resolutionOf ?: "-", content.fingerprint) + parents)
 
     override fun equals(other: Any?): Boolean = other is SyncCommit && scope == other.scope &&
@@ -36,7 +33,7 @@ internal class SyncCommit private constructor(val scope: SyncScope, val parents:
     override fun hashCode(): Int = id.hashCode()
 
     companion object {
-        const val VERSION = 2
+        const val VERSION = 1
         fun create(scope: SyncScope, parents: Collection<String>, content: SyncContent,
             kind: SyncCommitKind = when (parents.toSet().size) {
                 0 -> SyncCommitKind.ROOT
@@ -47,10 +44,10 @@ internal class SyncCommit private constructor(val scope: SyncScope, val parents:
             val canonical = frozen(parents.distinct().sorted())
             require(when (kind) {
                 SyncCommitKind.ROOT -> canonical.isEmpty()
-                SyncCommitKind.EDIT, SyncCommitKind.RECOVERY -> canonical.size == 1
+                SyncCommitKind.EDIT -> canonical.size == 1
                 SyncCommitKind.MERGE, SyncCommitKind.RESOLUTION -> canonical.size >= 2
             })
-            require(if (kind == SyncCommitKind.RESOLUTION || kind == SyncCommitKind.RECOVERY) resolutionOf?.matches(syncDigest) == true else resolutionOf == null)
+            require(if (kind == SyncCommitKind.RESOLUTION) resolutionOf?.matches(syncDigest) == true else resolutionOf == null)
             return SyncCommit(scope, canonical, content, kind, resolutionOf)
         }
     }
@@ -90,7 +87,7 @@ internal sealed interface SyncPlan {
 }
 
 internal fun conflictIdentity(scope: SyncScope, frontier: Collection<String>): String = digest(
-    listOf("rating-list-sync-conflict-v${SyncCommit.VERSION}", scope.profileId, scope.epochId) + frontier.distinct().sorted())
+    listOf("rating-list-public-sync-conflict-v${SyncCommit.VERSION}", scope.profileId, scope.epochId) + frontier.distinct().sorted())
 
 /** Reconcile only a complete known history. Missing parents or required local
  * heads stop application; empty/incomplete listings are not enrollment. */

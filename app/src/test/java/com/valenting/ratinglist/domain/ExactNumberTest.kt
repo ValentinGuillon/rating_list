@@ -80,9 +80,9 @@ class ExactNumberTest {
         ).map { (id, raw) -> BrowsableCard(id, id, CardValueDraft.parse(FieldType.NUMBER, raw)) }
         val ascending = listOf("negative", "zero", "quarter", "below", "third", "above", "decimal", "equivalent", "half", "halfDecimal", "missing")
         val descending = listOf("halfDecimal", "half", "equivalent", "decimal", "above", "third", "below", "quarter", "zero", "negative", "missing")
-        assertEquals(ascending, CardBrowsing.ordered(rows, "", false).map { it.id })
-        assertEquals(descending, CardBrowsing.ordered(rows, "", true).map { it.id })
-        assertEquals(10, CardBrowsing.filledCount(rows))
+        assertEquals(ascending, CardBrowsing.ordered(rows, false).map { it.id })
+        assertEquals(descending, CardBrowsing.ordered(rows, true).map { it.id })
+
     }
 
     @Test fun veryLargeFractionsCompareExactlyAndDecimalRoundTripDoesNotExpandStorage() {

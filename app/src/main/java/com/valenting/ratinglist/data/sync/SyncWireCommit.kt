@@ -11,7 +11,7 @@ import java.io.DataOutputStream
 internal object SyncWireCommit {
     const val VERSION = 1
     const val MAX_BYTES = SyncContentCodec.MAX_BYTES + 8192
-    private const val MAGIC = 0x524C5357 // RLSW
+    private const val MAGIC = 0x52505357 // RPSW
     private val digest = Regex("[0-9a-f]{64}")
 
     fun encode(commit: SyncCommit, known: Map<String, SyncCommit>): ByteArray {
@@ -74,11 +74,11 @@ internal object SyncWireCommit {
                 val scope = SyncScope(input.readUTF(), input.readUTF())
                 val kind = SyncCommitKind.valueOf(input.readUTF())
                 val resolution = input.readUTF().takeIf { it.isNotEmpty() }
-                require(if (kind == SyncCommitKind.RESOLUTION || kind == SyncCommitKind.RECOVERY) resolution?.matches(digest) == true else resolution == null)
+                require(if (kind == SyncCommitKind.RESOLUTION) resolution?.matches(digest) == true else resolution == null)
                 val count = input.readInt()
                 require(count in 0..SyncGraph.MAX_FRONTIER && when (kind) {
                     SyncCommitKind.ROOT -> count == 0
-                    SyncCommitKind.EDIT, SyncCommitKind.RECOVERY -> count == 1
+                    SyncCommitKind.EDIT -> count == 1
                     SyncCommitKind.MERGE, SyncCommitKind.RESOLUTION -> count >= 2
                 })
                 val parents = List(count) { input.readUTF().also { require(digest.matches(it)) } }

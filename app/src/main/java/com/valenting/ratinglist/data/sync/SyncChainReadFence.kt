@@ -37,11 +37,6 @@ internal data class SyncChainReadFence private constructor(val origin: SyncScope
         if (target.scope != origin || chain.origin != origin || readId != id) throw SyncJournalStale()
         // A cap is not permission to forget the records that did not fit.
         if (overflow || !recordKeys(target, chain).containsAll(required)) throw SyncEpochRecoveryRequired()
-        chain.staleAcceptances.forEach { accepted ->
-            if (recordKey(target.staleAcceptanceName(accepted.proof.id)) !in required ||
-                recordKey(target.copy(scope = accepted.commit.scope).commitName(accepted.commit.id)) !in required)
-                throw SyncEpochRecoveryRequired()
-        }
     }
 
     fun encode(): String = listOf("RLS-READ-1", origin.profileId, origin.epochId, readId,
@@ -49,7 +44,7 @@ internal data class SyncChainReadFence private constructor(val origin: SyncScope
         .also { require(it.length <= SyncChainManifest.MAX_CHARS) }
 
     companion object {
-        const val MAX_RECORDS = SyncEpochChain.MAX_CHAIN_COMMITS + SyncEpochChain.MAX_LINKS * (SyncRecoveryProof.MAX_PROOFS + 1) + SyncEpochChain.MAX_STALE_ACCEPTANCES
+        const val MAX_RECORDS = SyncGraph.MAX_COMMITS
         private val digest = Regex("[0-9a-f]{64}")
         private fun recordKey(name: String) = syncBytesHash(name.toByteArray(Charsets.UTF_8))
 
@@ -57,18 +52,7 @@ internal data class SyncChainReadFence private constructor(val origin: SyncScope
 
         fun recordKeys(target: SyncRemoteTarget, chain: SyncEpochChain): Set<String> {
             require(chain.origin == target.scope)
-            return buildSet {
-                chain.histories.forEach { history -> history.forEach { commit ->
-                    add(recordKey(target.copy(scope = commit.scope).commitName(commit.id)))
-                } }
-                chain.staleAcceptances.forEach { add(recordKey(target.staleAcceptanceName(it.proof.id))) }
-                chain.ledgers.forEach { ledger ->
-                    val link = ledger.transition.link
-                    val prefix = "${target.prefix}${link.source.profileId}-${link.source.epochId}-"
-                    add(recordKey("${prefix}checkpoint-${link.id}.bin"))
-                    ledger.proofs.forEach { add(recordKey("${prefix}recovery-${it.id}.bin")) }
-                }
-            }
+            return chain.activeHistory.map { recordKey(target.commitName(it.id)) }.toSet()
         }
 
         fun decode(raw: String): SyncChainReadFence {

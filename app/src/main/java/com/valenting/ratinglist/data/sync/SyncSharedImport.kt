@@ -63,7 +63,7 @@ internal fun remapSharedImport(source: ProfileBackup, current: SyncContent, prof
         }.toMap()) }
         s.copy(collection = c.copy(id = collectionId, secondaryFieldId = c.secondaryFieldId?.let(fields::getValue),
             sortFieldId = c.sortFieldId?.let { if (it == ADDED_SORT) it else fields.getValue(it) },
-            sortChoiceId = c.sortChoiceId?.let(options::getValue), searchCriteria = search),
+            searchCriteria = search),
             fields = s.fields.map { it.copy(id = fields.getValue(it.id), collectionId = collectionId) },
             cards = s.cards.map { it.copy(id = cards.getValue(it.id), collectionId = collectionId) },
             choiceOptions = s.choiceOptions.map { it.copy(id = options.getValue(it.id), fieldId = fields.getValue(it.fieldId)) },

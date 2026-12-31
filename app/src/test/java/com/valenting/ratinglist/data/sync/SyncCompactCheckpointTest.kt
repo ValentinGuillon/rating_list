@@ -16,7 +16,7 @@ class SyncCompactCheckpointTest {
     }
     private val root = SyncCommit.create(scope, emptyList(), shared(sample))
     private val head = SyncCommit.create(scope, listOf(root.id), shared(sample.text(sample.fields.last().id, null)))
-    private val chain = SyncEpochChain.verify(scope, listOf(root, head), emptyList())
+    private val chain = SyncEpochChain.verify(scope, listOf(root, head))
     private fun event(replica: Long, kind: SyncDeviceEventKind, commit: SyncCommit = head, revision: Long = 1): SyncDeviceEvent {
         val binding = SyncEnrollmentRow(accountId = target.accountId, namespace = target.namespace,
             profileId = scope.profileId, epochId = commit.scope.epochId, replicaId = syncId(replica), appliedCommitId = commit.id,
@@ -47,7 +47,7 @@ class SyncCompactCheckpointTest {
         assertEquals(SyncEpochLink.from(head), cp.link)
         val reopened = SyncCompactCheckpoint.decode(target, cp.encode())
         assertEquals(cp.id, reopened.id); assertEquals(cp.root, reopened.root)
-        val successor = SyncEpochChain.verify(reopened.root.scope, listOf(reopened.root), emptyList())
+        val successor = SyncEpochChain.verify(reopened.root.scope, listOf(reopened.root))
         assertEquals(reopened.root, successor.readyHead())
         assertEquals(emptySet<String>(), successor.requiredImageHashes)
         assertEquals(cp.successorManifestHash, syncManifestHash(successor))
@@ -59,7 +59,7 @@ class SyncCompactCheckpointTest {
         assertNull(prepare(a, registration(11, null)))
         assertNull(prepare(a, registration(11, root)))
         assertNull(SyncCompactCheckpoint.prepare(target, chain, inventory()))
-        assertNull(SyncCompactCheckpoint.prepare(target, SyncEpochChain.verify(scope, listOf(root), emptyList()), inventory(registration(10, root))))
+        assertNull(SyncCompactCheckpoint.prepare(target, SyncEpochChain.verify(scope, listOf(root)), inventory(registration(10, root))))
     }
 
     @Test fun expiryGraceAndTerminalDevicesRemoveOnlyTheirAcknowledgementRequirement() {
@@ -93,12 +93,12 @@ class SyncCompactCheckpointTest {
         val other = SyncCommit.create(scope, listOf(root.id), shared(sample.text(sample.fields.last().id, null).let { s ->
             s.copy(collection = s.collection.copy(name = "Other", nameKey = "other"))
         }))
-        val unmaterialized = SyncEpochChain.verify(scope, listOf(root, head, other), emptyList())
+        val unmaterialized = SyncEpochChain.verify(scope, listOf(root, head, other))
         assertNull(unmaterialized.readyHead())
         assertNull(SyncCompactCheckpoint.prepare(target, unmaterialized, inventory(registration(10))))
         val left = SyncCommit.create(scope, listOf(root.id), shared(sample.copy(collection = sample.collection.copy(name = "Left", nameKey = "left"))))
         val right = SyncCommit.create(scope, listOf(root.id), shared(sample.copy(collection = sample.collection.copy(name = "Right", nameKey = "right"))))
-        val conflicted = SyncEpochChain.verify(scope, listOf(root, left, right), emptyList())
+        val conflicted = SyncEpochChain.verify(scope, listOf(root, left, right))
         assertNull(SyncCompactCheckpoint.prepare(target, conflicted, inventory(registration(10))))
     }
 
@@ -112,15 +112,17 @@ class SyncCompactCheckpointTest {
         assertTrue(runCatching { SyncCompactCheckpoint.decode(target, bytes.copyOf(bytes.size - 1)) }.isFailure)
     }
 
-    @Test fun laterCoveredEpochCanBeCompactedWithoutRetainingEarlierRoot() {
+    @Test fun laterCoveredGenerationCanBeCompactedWithoutRetainingEarlierRoot() {
         val link = SyncEpochLink.from(head)
         val successor = SyncCommit.create(link.successor, emptyList(), head.content)
-        val next = SyncEpochChain.verify(scope, listOf(root, head), listOf(SyncEpochChainStep(listOf(link), listOf(successor))))
-        val cp = SyncCompactCheckpoint.prepare(target, next, inventory(registration(10, successor)))!!
-        assertEquals(setOf(root.id, head.id, successor.id), cp.coveredCommitIds)
-        assertEquals(setOf(image), cp.historicalOnlyImages)
-        assertEquals(successor.content, cp.checkpoint.root.content)
-        assertEquals(cp.checkpoint.root, SyncCompactCheckpoint.decode(target, cp.checkpoint.encode()).root)
-        assertNull(SyncCompactCheckpoint.prepare(target, next, inventory(registration(10, head))))
+        val edited = SyncCommit.create(successor.scope, listOf(successor.id), shared(head.content.collections.single().rename("Later")))
+        val next = SyncEpochChain.verify(successor.scope, listOf(successor, edited))
+        val nextTarget = target.copy(scope = successor.scope)
+        val cp = SyncCompactCheckpoint.prepare(nextTarget, next, inventory(registration(10, edited)))!!
+        assertEquals(setOf(successor.id, edited.id), cp.coveredCommitIds)
+        assertEquals(emptySet<String>(), cp.historicalOnlyImages)
+        assertEquals(edited.content, cp.checkpoint.root.content)
+        assertEquals(cp.checkpoint.root, SyncCompactCheckpoint.decode(nextTarget, cp.checkpoint.encode()).root)
+        assertNull(SyncCompactCheckpoint.prepare(nextTarget, next, inventory(registration(10, head))))
     }
 }

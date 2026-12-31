@@ -40,8 +40,8 @@ internal fun MultipleEntryListEditor(fieldId: String, rows: List<String>, type: 
     }
     val add = stringResource(when (type) {
         FieldType.NUMBER -> R.string.entry_add_number
-        FieldType.DATE, FieldType.DATES -> R.string.action_add_date
-        FieldType.PERIOD, FieldType.PERIODS -> R.string.action_add_period
+        FieldType.DATE -> R.string.action_add_date
+        FieldType.PERIOD -> R.string.action_add_period
         FieldType.DURATION -> R.string.action_add_duration
         else -> error("Expected Number, Date, Period or Duration")
     })

@@ -72,6 +72,7 @@ class ProfileIdentityTest {
         assertNotEquals(original, ProfileContent.fingerprint(listOf(s.copy(values = listOf(disabled)))))
         assertNotEquals(original, ProfileContent.fingerprint(listOf(s.copy(collection = s.collection.copy(creationOrder = 2)))))
         assertNotEquals(original, ProfileContent.fingerprint(listOf(s.copy(collection = s.collection.copy(archived = true)))))
+        assertNotEquals(original, ProfileContent.fingerprint(listOf(s.copy(collection = s.collection.copy(hidden = true)))))
         assertNotEquals(original, ProfileContent.fingerprint(listOf(s.copy(cards = listOf(s.cards.single().copy(addedAt = null))))))
         assertNotEquals(original, ProfileContent.fingerprint(listOf(s.copy(fields = listOf(s.fields.single().copy(name = "Autre"))))))
         val other = content()

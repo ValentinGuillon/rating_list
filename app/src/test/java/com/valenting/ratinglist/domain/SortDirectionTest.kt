@@ -5,8 +5,7 @@ import org.junit.Test
 
 class SortDirectionTest {
     @Test fun defaultsForAllExistingFieldTypes() {
-        val descending = setOf(FieldType.NUMBER, FieldType.YEAR, FieldType.MONTH_YEAR, FieldType.YEARS,
-            FieldType.YEAR_PERIOD, FieldType.DATE, FieldType.DATES, FieldType.PERIOD, FieldType.PERIODS, FieldType.DURATION)
+        val descending = setOf(FieldType.NUMBER, FieldType.DATE, FieldType.PERIOD, FieldType.DURATION)
         FieldType.entries.forEach { type ->
             assertEquals(type.name, type in descending, type.defaultSortDescending())
         }

@@ -1,6 +1,6 @@
 {
-  "format": "rating-list-profile",
-  "version": 19,
+  "format": "rating-list-portable-profile",
+  "version": 1,
   "preferences": {
     "language": "en",
     "darkTheme": null,
@@ -11,12 +11,11 @@
       "id": "fe827e8e-ea80-53a3-898a-205e4a5a6ad3",
       "name": "Test lab",
       "archived": false,
+      "hidden": false,
       "creationOrder": 1,
       "sortFieldId": "82fd74d9-00bb-5615-9c6c-529ca3f944e4",
       "descending": false,
       "secondaryFieldId": "60025f6e-d3c4-56d2-8333-72286e21eed5",
-      "sortChoiceId": null,
-      "sortTagKeys": null,
       "sortStrategy": "DEFAULT",
       "searchCriteria": null,
       "fields": [
@@ -342,8 +341,6 @@
           "fieldId": "1bcace6a-e594-59bc-931a-d30c897ea3d7",
           "text": null,
           "number": "3.125",
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -352,8 +349,6 @@
           "fieldId": "2fb735ce-889e-59af-ac73-dec100de9823",
           "text": "2010",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": [
             {
@@ -367,8 +362,6 @@
           "fieldId": "5e445f55-3de6-5027-9401-c69844a3968f",
           "text": null,
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": "e0a46e95-ece3-5aad-a607-4a973c9995c5",
           "dateEntries": null
         },
@@ -377,8 +370,6 @@
           "fieldId": "60025f6e-d3c4-56d2-8333-72286e21eed5",
           "text": "This intentionally long note should wrap without clipping. This intentionally long note should wrap without clipping. This intentionally long note should wrap without clipping. This intentionally long note should wrap without clipping. This intentionally long note should wrap without clipping. This intentionally long note should wrap without clipping. This intentionally long note should wrap without clipping. This intentionally long note should wrap without clipping. This intentionally long note should wrap without clipping. \nA second paragraph.\n\nLast line.",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -387,8 +378,6 @@
           "fieldId": "82fd74d9-00bb-5615-9c6c-529ca3f944e4",
           "text": "Long text and wrapping",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -397,8 +386,6 @@
           "fieldId": "cbd839a6-b389-5e3e-a1cf-d7c3954aeb90",
           "text": "This review contains a very long line and a line break. This review contains a very long line and a line break. This review contains a very long line and a line break. This review contains a very long line and a line break. This review contains a very long line and a line break. \nEnd of review.",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -407,8 +394,6 @@
           "fieldId": "deafe12c-6998-5eae-9e6a-f72025edd543",
           "text": null,
           "number": "3",
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -417,8 +402,6 @@
           "fieldId": "12b56d26-02bf-5068-a2f8-15605e979f34",
           "text": "Keep this too",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -427,8 +410,6 @@
           "fieldId": "12bd2f06-0538-5a94-ad08-25e39b4a575d",
           "text": "Comedy\nHorror",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -437,8 +418,6 @@
           "fieldId": "1bcace6a-e594-59bc-931a-d30c897ea3d7",
           "text": null,
           "number": "-2.5",
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -447,8 +426,6 @@
           "fieldId": "2fb735ce-889e-59af-ac73-dec100de9823",
           "text": "2000-01-01",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": [
             {
@@ -462,8 +439,6 @@
           "fieldId": "55dcc79e-b726-542b-ad81-f294dd4953ff",
           "text": "2000:2000",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -472,8 +447,6 @@
           "fieldId": "5e445f55-3de6-5027-9401-c69844a3968f",
           "text": null,
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": "b30143c9-506d-5ed6-b122-9eceddb9e5ae",
           "dateEntries": null
         },
@@ -482,8 +455,6 @@
           "fieldId": "60025f6e-d3c4-56d2-8333-72286e21eed5",
           "text": "A short note",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -492,8 +463,6 @@
           "fieldId": "82fd74d9-00bb-5615-9c6c-529ca3f944e4",
           "text": "Alpha",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -502,8 +471,6 @@
           "fieldId": "858b85bb-262b-532a-acbc-2cf5cd14a069",
           "text": null,
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": "ee5d5a14-d448-5fba-8f9d-d280605d6938",
           "dateEntries": null
         },
@@ -512,8 +479,6 @@
           "fieldId": "8b9d64e9-098a-55c1-9527-d5ca48f4f794",
           "text": "2024-03-01:2024-03-03",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -522,8 +487,6 @@
           "fieldId": "9fd3d4ba-4e6b-5819-a2a8-b08a26e871fa",
           "text": null,
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": "76c9c7e3-6f51-5890-a4a6-5c9533f969b7",
           "dateEntries": null
         },
@@ -532,8 +495,6 @@
           "fieldId": "cbd839a6-b389-5e3e-a1cf-d7c3954aeb90",
           "text": "Same score as another card.",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -542,8 +503,6 @@
           "fieldId": "d804c512-171a-5614-a005-28c87651c811",
           "text": "Alex",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -552,8 +511,6 @@
           "fieldId": "deafe12c-6998-5eae-9e6a-f72025edd543",
           "text": null,
           "number": "1",
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -562,8 +519,6 @@
           "fieldId": "f88f5563-999b-59d5-a0c6-ff0c795073ff",
           "text": "Second text field",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -572,8 +527,6 @@
           "fieldId": "fa6d6429-26cc-5e45-b3ae-8f271fab8a45",
           "text": "2000",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": [
             {
@@ -587,8 +540,6 @@
           "fieldId": "12bd2f06-0538-5a94-ad08-25e39b4a575d",
           "text": "Café, Paris\nScience fiction",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -597,8 +548,6 @@
           "fieldId": "1bcace6a-e594-59bc-931a-d30c897ea3d7",
           "text": null,
           "number": "1E+3",
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -607,8 +556,6 @@
           "fieldId": "2fb735ce-889e-59af-ac73-dec100de9823",
           "text": "2026-12-25",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": [
             {
@@ -622,8 +569,6 @@
           "fieldId": "82fd74d9-00bb-5615-9c6c-529ca3f944e4",
           "text": "Résumé",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -632,8 +577,6 @@
           "fieldId": "858b85bb-262b-532a-acbc-2cf5cd14a069",
           "text": null,
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": "25285a1c-6790-5b34-8597-4b2bd4b22c68",
           "dateEntries": null
         },
@@ -642,8 +585,6 @@
           "fieldId": "8b9d64e9-098a-55c1-9527-d5ca48f4f794",
           "text": "2010:2011,2020-03:2020-04",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -652,8 +593,6 @@
           "fieldId": "9fd3d4ba-4e6b-5819-a2a8-b08a26e871fa",
           "text": null,
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": "639aa475-6bf5-5c89-a1e7-50f753e09725",
           "dateEntries": null
         },
@@ -662,8 +601,6 @@
           "fieldId": "cbd839a6-b389-5e3e-a1cf-d7c3954aeb90",
           "text": "Accent-insensitive search: resume.",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -672,8 +609,6 @@
           "fieldId": "d804c512-171a-5614-a005-28c87651c811",
           "text": "Élodie",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -682,8 +617,6 @@
           "fieldId": "55dcc79e-b726-542b-ad81-f294dd4953ff",
           "text": "@1/2/1:@1/3,@3/23/0:@3/2/0,2000:PRESENT",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -692,8 +625,6 @@
           "fieldId": "60025f6e-d3c4-56d2-8333-72286e21eed5",
           "text": "Mixed period precision, duration ranges, fixed and dynamic ends.",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -702,8 +633,6 @@
           "fieldId": "82fd74d9-00bb-5615-9c6c-529ca3f944e4",
           "text": "Period component lab",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -712,8 +641,6 @@
           "fieldId": "8b9d64e9-098a-55c1-9527-d5ca48f4f794",
           "text": "@2/25:@2/5,2025-01-31:2025-02-28",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -722,8 +649,6 @@
           "fieldId": "12bd2f06-0538-5a94-ad08-25e39b4a575d",
           "text": "Horror\nDrama",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -732,8 +657,6 @@
           "fieldId": "1bcace6a-e594-59bc-931a-d30c897ea3d7",
           "text": null,
           "number": "1234567890.0000000000000002",
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -742,8 +665,6 @@
           "fieldId": "2a59ac0a-8d05-5c17-ae6b-6d578f0c2d40",
           "text": "Second preserved note",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -752,8 +673,6 @@
           "fieldId": "2fb735ce-889e-59af-ac73-dec100de9823",
           "text": "2024",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": [
             {
@@ -767,8 +686,6 @@
           "fieldId": "55dcc79e-b726-542b-ad81-f294dd4953ff",
           "text": "2024:2024-02",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -777,8 +694,6 @@
           "fieldId": "5e445f55-3de6-5027-9401-c69844a3968f",
           "text": null,
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": "e0a46e95-ece3-5aad-a607-4a973c9995c5",
           "dateEntries": null
         },
@@ -787,8 +702,6 @@
           "fieldId": "60025f6e-d3c4-56d2-8333-72286e21eed5",
           "text": "Duplicate title; independent card.",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -797,8 +710,6 @@
           "fieldId": "82fd74d9-00bb-5615-9c6c-529ca3f944e4",
           "text": "éclair",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -807,8 +718,6 @@
           "fieldId": "858b85bb-262b-532a-acbc-2cf5cd14a069",
           "text": null,
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": "3a7f39eb-e54e-577c-819f-f8a1efee77a2",
           "dateEntries": null
         },
@@ -817,8 +726,6 @@
           "fieldId": "9fd3d4ba-4e6b-5819-a2a8-b08a26e871fa",
           "text": null,
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": "46c6a770-e1b2-5f46-9311-0232bc175d1b",
           "dateEntries": null
         },
@@ -827,8 +734,6 @@
           "fieldId": "a085792f-8aea-531e-a39c-4447744b71d4",
           "text": "2024-02",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": [
             {
@@ -842,8 +747,6 @@
           "fieldId": "d804c512-171a-5614-a005-28c87651c811",
           "text": "Morgan\nSam",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -852,8 +755,6 @@
           "fieldId": "deafe12c-6998-5eae-9e6a-f72025edd543",
           "text": null,
           "number": "24",
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -862,8 +763,6 @@
           "fieldId": "f88f5563-999b-59d5-a0c6-ff0c795073ff",
           "text": "Different content, same primary",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -872,8 +771,6 @@
           "fieldId": "fa6d6429-26cc-5e45-b3ae-8f271fab8a45",
           "text": "2024-02",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": [
             {
@@ -887,8 +784,6 @@
           "fieldId": "2a59ac0a-8d05-5c17-ae6b-6d578f0c2d40",
           "text": "Only archived data remains. Confirm keeping or deleting this card.",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -897,8 +792,6 @@
           "fieldId": "1bcace6a-e594-59bc-931a-d30c897ea3d7",
           "text": null,
           "number": "-2.5",
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -907,8 +800,6 @@
           "fieldId": "2a59ac0a-8d05-5c17-ae6b-6d578f0c2d40",
           "text": "Archived without a title",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -917,8 +808,6 @@
           "fieldId": "2fb735ce-889e-59af-ac73-dec100de9823",
           "text": "2026-01",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": [
             {
@@ -932,8 +821,6 @@
           "fieldId": "55dcc79e-b726-542b-ad81-f294dd4953ff",
           "text": "2025-12:2026-01",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -942,8 +829,6 @@
           "fieldId": "5e445f55-3de6-5027-9401-c69844a3968f",
           "text": null,
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": "e0a46e95-ece3-5aad-a607-4a973c9995c5",
           "dateEntries": null
         },
@@ -952,8 +837,6 @@
           "fieldId": "60025f6e-d3c4-56d2-8333-72286e21eed5",
           "text": "No primary value, but other information exists.",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -962,8 +845,6 @@
           "fieldId": "9fd3d4ba-4e6b-5819-a2a8-b08a26e871fa",
           "text": null,
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": "46c6a770-e1b2-5f46-9311-0232bc175d1b",
           "dateEntries": null
         },
@@ -972,8 +853,6 @@
           "fieldId": "f88f5563-999b-59d5-a0c6-ff0c795073ff",
           "text": "Unknown title",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -982,8 +861,6 @@
           "fieldId": "1c315344-5791-5580-ae73-5852e464cbe5",
           "text": "::::135:",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -992,8 +869,6 @@
           "fieldId": "60025f6e-d3c4-56d2-8333-72286e21eed5",
           "text": "Normalize individual entries using exact Gregorian averages.",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -1002,8 +877,6 @@
           "fieldId": "82fd74d9-00bb-5615-9c6c-529ca3f944e4",
           "text": "Duration component lab",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -1012,8 +885,6 @@
           "fieldId": "ee6b2f2b-4878-597f-a76f-e314127e25cd",
           "text": "2::3:::,1:0::::,::::90:,::::90:,:::::0",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -1022,8 +893,6 @@
           "fieldId": "1bcace6a-e594-59bc-931a-d30c897ea3d7",
           "text": null,
           "number": "0",
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -1032,8 +901,6 @@
           "fieldId": "2fb735ce-889e-59af-ac73-dec100de9823",
           "text": "2024-02",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": [
             {
@@ -1047,8 +914,6 @@
           "fieldId": "55dcc79e-b726-542b-ad81-f294dd4953ff",
           "text": "2024-02:2024-02-29",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -1057,8 +922,6 @@
           "fieldId": "5e445f55-3de6-5027-9401-c69844a3968f",
           "text": null,
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": "6dc670bb-49e2-5e6e-8dc6-5fdda6f53bbf",
           "dateEntries": null
         },
@@ -1067,8 +930,6 @@
           "fieldId": "60025f6e-d3c4-56d2-8333-72286e21eed5",
           "text": "Zero versus a missing number",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -1077,8 +938,6 @@
           "fieldId": "82fd74d9-00bb-5615-9c6c-529ca3f944e4",
           "text": "Beta",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -1087,8 +946,6 @@
           "fieldId": "858b85bb-262b-532a-acbc-2cf5cd14a069",
           "text": null,
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": "3a7f39eb-e54e-577c-819f-f8a1efee77a2",
           "dateEntries": null
         },
@@ -1097,8 +954,6 @@
           "fieldId": "9fd3d4ba-4e6b-5819-a2a8-b08a26e871fa",
           "text": null,
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": "76c9c7e3-6f51-5890-a4a6-5c9533f969b7",
           "dateEntries": null
         },
@@ -1107,8 +962,6 @@
           "fieldId": "deafe12c-6998-5eae-9e6a-f72025edd543",
           "text": null,
           "number": "0",
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -1117,8 +970,6 @@
           "fieldId": "f88f5563-999b-59d5-a0c6-ff0c795073ff",
           "text": "Zero is not empty",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -1127,8 +978,6 @@
           "fieldId": "fa6d6429-26cc-5e45-b3ae-8f271fab8a45",
           "text": "2024,2024-02,2024-02-29",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": [
             {
@@ -1150,8 +999,6 @@
           "fieldId": "12b56d26-02bf-5068-a2f8-15605e979f34",
           "text": "Archived text",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -1160,8 +1007,6 @@
           "fieldId": "12bd2f06-0538-5a94-ad08-25e39b4a575d",
           "text": "Drama\nScience fiction",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -1170,8 +1015,6 @@
           "fieldId": "1bcace6a-e594-59bc-931a-d30c897ea3d7",
           "text": null,
           "number": "1234567890.0000000000000001,-2.5,0,-2.5,2/4,-1/3",
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -1180,8 +1023,6 @@
           "fieldId": "2a59ac0a-8d05-5c17-ae6b-6d578f0c2d40",
           "text": "Preserved first note\nStill here.",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -1190,8 +1031,6 @@
           "fieldId": "2fb735ce-889e-59af-ac73-dec100de9823",
           "text": "2024-02-29,1998,2024-02-29",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": [
             {
@@ -1213,8 +1052,6 @@
           "fieldId": "55dcc79e-b726-542b-ad81-f294dd4953ff",
           "text": "2024-02-29:2025-03,1998:2001,2024-02-29:2025-03",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -1223,8 +1060,6 @@
           "fieldId": "5e445f55-3de6-5027-9401-c69844a3968f",
           "text": null,
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": "6dc670bb-49e2-5e6e-8dc6-5fdda6f53bbf",
           "dateEntries": null
         },
@@ -1233,8 +1068,6 @@
           "fieldId": "60025f6e-d3c4-56d2-8333-72286e21eed5",
           "text": "First line\nSecond line\nThird line",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -1243,8 +1076,6 @@
           "fieldId": "82fd74d9-00bb-5615-9c6c-529ca3f944e4",
           "text": "Éclair",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -1253,8 +1084,6 @@
           "fieldId": "858b85bb-262b-532a-acbc-2cf5cd14a069",
           "text": null,
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": "25285a1c-6790-5b34-8597-4b2bd4b22c68",
           "dateEntries": null
         },
@@ -1263,8 +1092,6 @@
           "fieldId": "8b9d64e9-098a-55c1-9527-d5ca48f4f794",
           "text": "2020-12:2021-02",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -1273,8 +1100,6 @@
           "fieldId": "9fd3d4ba-4e6b-5819-a2a8-b08a26e871fa",
           "text": null,
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": "639aa475-6bf5-5c89-a1e7-50f753e09725",
           "dateEntries": null
         },
@@ -1283,8 +1108,6 @@
           "fieldId": "a085792f-8aea-531e-a39c-4447744b71d4",
           "text": "1998",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": [
             {
@@ -1298,8 +1121,6 @@
           "fieldId": "cbd839a6-b389-5e3e-a1cf-d7c3954aeb90",
           "text": "A detailed review with accents: été, Noël, résumé.",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -1308,8 +1129,6 @@
           "fieldId": "d804c512-171a-5614-a005-28c87651c811",
           "text": "Alex\nMorgan",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -1318,8 +1137,6 @@
           "fieldId": "deafe12c-6998-5eae-9e6a-f72025edd543",
           "text": null,
           "number": "12,24,12",
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -1328,8 +1145,6 @@
           "fieldId": "f88f5563-999b-59d5-a0c6-ff0c795073ff",
           "text": "Alternate title",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -1338,8 +1153,6 @@
           "fieldId": "fa6d6429-26cc-5e45-b3ae-8f271fab8a45",
           "text": "2026-12-25,@1/2/29,@3/15/30,@4/30/15,2001-04,@3/15/30",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": [
             {
@@ -1373,8 +1186,6 @@
           "fieldId": "12bd2f06-0538-5a94-ad08-25e39b4a575d",
           "text": "Comedy",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -1383,8 +1194,6 @@
           "fieldId": "82fd74d9-00bb-5615-9c6c-529ca3f944e4",
           "text": "Zebra",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -1393,8 +1202,6 @@
           "fieldId": "9fd3d4ba-4e6b-5819-a2a8-b08a26e871fa",
           "text": null,
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": "0898cff2-7739-516e-940e-9b8e8fe22c54",
           "dateEntries": null
         },
@@ -1403,8 +1210,6 @@
           "fieldId": "cbd839a6-b389-5e3e-a1cf-d7c3954aeb90",
           "text": "Some values are missing.",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         }
@@ -1414,12 +1219,11 @@
       "id": "31af0def-da04-5610-9469-a9739f287cd4",
       "name": "Test lab",
       "archived": false,
+      "hidden": false,
       "creationOrder": 2,
       "sortFieldId": "f828e36b-47cd-5e07-98bd-e3b4d5a7d1a2",
       "descending": true,
       "secondaryFieldId": "5fb94390-2490-5169-8b29-0b36d9947f55",
-      "sortChoiceId": null,
-      "sortTagKeys": null,
       "sortStrategy": "DEFAULT",
       "searchCriteria": null,
       "fields": [
@@ -1523,8 +1327,6 @@
           "fieldId": "5fb94390-2490-5169-8b29-0b36d9947f55",
           "text": "Negative",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -1533,8 +1335,6 @@
           "fieldId": "ca2f8a19-52ed-5fce-a619-312a80a63ff4",
           "text": null,
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": "59e7d1ad-1dc9-550e-88de-05f49d0bac6d",
           "dateEntries": null
         },
@@ -1543,8 +1343,6 @@
           "fieldId": "f828e36b-47cd-5e07-98bd-e3b4d5a7d1a2",
           "text": null,
           "number": "-5.25",
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -1553,8 +1351,6 @@
           "fieldId": "5fb94390-2490-5169-8b29-0b36d9947f55",
           "text": "Missing primary",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -1563,8 +1359,6 @@
           "fieldId": "ca2f8a19-52ed-5fce-a619-312a80a63ff4",
           "text": null,
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": "8d986b3b-c968-5ba2-912f-62c19a99b7d9",
           "dateEntries": null
         },
@@ -1573,8 +1367,6 @@
           "fieldId": "5fb94390-2490-5169-8b29-0b36d9947f55",
           "text": "Exact third; cannot be represented by a finite decimal",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -1583,8 +1375,6 @@
           "fieldId": "ca2f8a19-52ed-5fce-a619-312a80a63ff4",
           "text": null,
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": "59e7d1ad-1dc9-550e-88de-05f49d0bac6d",
           "dateEntries": null
         },
@@ -1593,8 +1383,6 @@
           "fieldId": "f828e36b-47cd-5e07-98bd-e3b4d5a7d1a2",
           "text": null,
           "number": "1/3",
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -1603,8 +1391,6 @@
           "fieldId": "5fb94390-2490-5169-8b29-0b36d9947f55",
           "text": "Only this field is filled; clear it to test card deletion.",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -1613,8 +1399,6 @@
           "fieldId": "5fb94390-2490-5169-8b29-0b36d9947f55",
           "text": "Half as a decimal; same numerical value",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -1623,8 +1407,6 @@
           "fieldId": "ca2f8a19-52ed-5fce-a619-312a80a63ff4",
           "text": null,
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": "59e7d1ad-1dc9-550e-88de-05f49d0bac6d",
           "dateEntries": null
         },
@@ -1633,8 +1415,6 @@
           "fieldId": "f828e36b-47cd-5e07-98bd-e3b4d5a7d1a2",
           "text": null,
           "number": "0.5",
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -1643,8 +1423,6 @@
           "fieldId": "5fb94390-2490-5169-8b29-0b36d9947f55",
           "text": "Unreduced half; preserve this representation",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -1653,8 +1431,6 @@
           "fieldId": "ca2f8a19-52ed-5fce-a619-312a80a63ff4",
           "text": null,
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": "6db29463-f724-5e7b-9e09-78c704086826",
           "dateEntries": null
         },
@@ -1663,8 +1439,6 @@
           "fieldId": "f828e36b-47cd-5e07-98bd-e3b4d5a7d1a2",
           "text": null,
           "number": "2/4",
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -1673,8 +1447,6 @@
           "fieldId": "5fb94390-2490-5169-8b29-0b36d9947f55",
           "text": "Duplicate zero",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -1683,8 +1455,6 @@
           "fieldId": "ca2f8a19-52ed-5fce-a619-312a80a63ff4",
           "text": null,
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": "6db29463-f724-5e7b-9e09-78c704086826",
           "dateEntries": null
         },
@@ -1693,8 +1463,6 @@
           "fieldId": "f828e36b-47cd-5e07-98bd-e3b4d5a7d1a2",
           "text": null,
           "number": "0",
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -1703,8 +1471,6 @@
           "fieldId": "5fb94390-2490-5169-8b29-0b36d9947f55",
           "text": "Ordered numbers with a repeated value",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -1713,8 +1479,6 @@
           "fieldId": "ca2f8a19-52ed-5fce-a619-312a80a63ff4",
           "text": null,
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": "59e7d1ad-1dc9-550e-88de-05f49d0bac6d",
           "dateEntries": null
         },
@@ -1723,8 +1487,6 @@
           "fieldId": "f828e36b-47cd-5e07-98bd-e3b4d5a7d1a2",
           "text": null,
           "number": "1234567890.0000000000000001,3,-2.5,3",
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -1733,8 +1495,6 @@
           "fieldId": "5fb94390-2490-5169-8b29-0b36d9947f55",
           "text": "Zero",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -1743,8 +1503,6 @@
           "fieldId": "ca2f8a19-52ed-5fce-a619-312a80a63ff4",
           "text": null,
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": "8d986b3b-c968-5ba2-912f-62c19a99b7d9",
           "dateEntries": null
         },
@@ -1753,8 +1511,6 @@
           "fieldId": "f828e36b-47cd-5e07-98bd-e3b4d5a7d1a2",
           "text": null,
           "number": "0",
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -1763,8 +1519,6 @@
           "fieldId": "5fb94390-2490-5169-8b29-0b36d9947f55",
           "text": "Half as a fraction",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -1773,8 +1527,6 @@
           "fieldId": "ca2f8a19-52ed-5fce-a619-312a80a63ff4",
           "text": null,
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": "8d986b3b-c968-5ba2-912f-62c19a99b7d9",
           "dateEntries": null
         },
@@ -1783,8 +1535,6 @@
           "fieldId": "f828e36b-47cd-5e07-98bd-e3b4d5a7d1a2",
           "text": null,
           "number": "1/2",
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -1793,8 +1543,6 @@
           "fieldId": "5fb94390-2490-5169-8b29-0b36d9947f55",
           "text": "Slightly higher decimal",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -1803,8 +1551,6 @@
           "fieldId": "ca2f8a19-52ed-5fce-a619-312a80a63ff4",
           "text": null,
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": "6db29463-f724-5e7b-9e09-78c704086826",
           "dateEntries": null
         },
@@ -1813,8 +1559,6 @@
           "fieldId": "f828e36b-47cd-5e07-98bd-e3b4d5a7d1a2",
           "text": null,
           "number": "1234567890.0000000000000002",
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         }
@@ -1824,12 +1568,11 @@
       "id": "4c7b38ce-c449-54cc-8f33-b44affe5fc76",
       "name": "Notepad primary",
       "archived": false,
+      "hidden": false,
       "creationOrder": 3,
       "sortFieldId": "1f667e4f-91be-5c69-9570-da4ba289682b",
       "descending": false,
       "secondaryFieldId": "0a020198-a203-522e-a209-49ed420b3650",
-      "sortChoiceId": null,
-      "sortTagKeys": null,
       "sortStrategy": "DEFAULT",
       "searchCriteria": null,
       "fields": [
@@ -1885,8 +1628,6 @@
           "fieldId": "0a020198-a203-522e-a209-49ed420b3650",
           "text": "Single line",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -1895,8 +1636,6 @@
           "fieldId": "1f667e4f-91be-5c69-9570-da4ba289682b",
           "text": "One line",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -1905,8 +1644,6 @@
           "fieldId": "0a020198-a203-522e-a209-49ed420b3650",
           "text": "Only this field is filled; clear it to test card deletion.",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -1915,8 +1652,6 @@
           "fieldId": "0a020198-a203-522e-a209-49ed420b3650",
           "text": "Multiple lines",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -1925,8 +1660,6 @@
           "fieldId": "1f667e4f-91be-5c69-9570-da4ba289682b",
           "text": "Two lines\nWith accents: café",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -1935,8 +1668,6 @@
           "fieldId": "0a020198-a203-522e-a209-49ed420b3650",
           "text": "Missing primary",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -1945,8 +1676,6 @@
           "fieldId": "0a020198-a203-522e-a209-49ed420b3650",
           "text": "Duplicate",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -1955,8 +1684,6 @@
           "fieldId": "1f667e4f-91be-5c69-9570-da4ba289682b",
           "text": "Two lines\nWith accents: café",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -1965,8 +1692,6 @@
           "fieldId": "0a020198-a203-522e-a209-49ed420b3650",
           "text": "Long note",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -1975,8 +1700,6 @@
           "fieldId": "1f667e4f-91be-5c69-9570-da4ba289682b",
           "text": "A long line intended to wrap when this Notepad is Primary. A long line intended to wrap when this Notepad is Primary. A long line intended to wrap when this Notepad is Primary. A long line intended to wrap when this Notepad is Primary. A long line intended to wrap when this Notepad is Primary. A long line intended to wrap when this Notepad is Primary. A long line intended to wrap when this Notepad is Primary. A long line intended to wrap when this Notepad is Primary. \nSecond line\nLast line.",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         }
@@ -1986,12 +1709,11 @@
       "id": "46f10efe-beaf-5cbe-bc32-e7026f578d41",
       "name": "Date primary",
       "archived": false,
+      "hidden": false,
       "creationOrder": 4,
       "sortFieldId": "329690b8-3667-534d-ab16-df5859db0b7a",
       "descending": true,
       "secondaryFieldId": "baba01a8-86ca-5d72-b102-a32936184277",
-      "sortChoiceId": null,
-      "sortTagKeys": null,
       "sortStrategy": "DEFAULT",
       "searchCriteria": null,
       "fields": [
@@ -2091,8 +1813,6 @@
           "fieldId": "329690b8-3667-534d-ab16-df5859db0b7a",
           "text": "@0/1000000000000000000000000000000000000000",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": [
             {
@@ -2106,8 +1826,6 @@
           "fieldId": "baba01a8-86ca-5d72-b102-a32936184277",
           "text": "Arbitrary-precision future year",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -2116,8 +1834,6 @@
           "fieldId": "baba01a8-86ca-5d72-b102-a32936184277",
           "text": "Only this field is filled; clear it to test card deletion.",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -2126,8 +1842,6 @@
           "fieldId": "329690b8-3667-534d-ab16-df5859db0b7a",
           "text": "@0/-64999999",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": [
             {
@@ -2141,8 +1855,6 @@
           "fieldId": "baba01a8-86ca-5d72-b102-a32936184277",
           "text": "65,000,000 BC; arbitrary precision",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -2151,8 +1863,6 @@
           "fieldId": "329690b8-3667-534d-ab16-df5859db0b7a",
           "text": "@4/30/15",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": [
             {
@@ -2166,8 +1876,6 @@
           "fieldId": "baba01a8-86ca-5d72-b102-a32936184277",
           "text": "Minute and second, no hour",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -2176,8 +1884,6 @@
           "fieldId": "329690b8-3667-534d-ab16-df5859db0b7a",
           "text": "@5/0",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": [
             {
@@ -2191,8 +1897,6 @@
           "fieldId": "baba01a8-86ca-5d72-b102-a32936184277",
           "text": "Zero seconds is not absence",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -2201,8 +1905,6 @@
           "fieldId": "329690b8-3667-534d-ab16-df5859db0b7a",
           "text": "@0/0/2/29",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": [
             {
@@ -2216,8 +1918,6 @@
           "fieldId": "baba01a8-86ca-5d72-b102-a32936184277",
           "text": "1 BC leap day (astronomical year zero)",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -2226,8 +1926,6 @@
           "fieldId": "329690b8-3667-534d-ab16-df5859db0b7a",
           "text": "1",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": [
             {
@@ -2241,8 +1939,6 @@
           "fieldId": "baba01a8-86ca-5d72-b102-a32936184277",
           "text": "1 AD follows 1 BC; no displayed year zero",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -2251,8 +1947,6 @@
           "fieldId": "329690b8-3667-534d-ab16-df5859db0b7a",
           "text": "2024-02",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": [
             {
@@ -2266,8 +1960,6 @@
           "fieldId": "baba01a8-86ca-5d72-b102-a32936184277",
           "text": "Month and year",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -2276,8 +1968,6 @@
           "fieldId": "329690b8-3667-534d-ab16-df5859db0b7a",
           "text": "2024-02-29",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": [
             {
@@ -2291,8 +1981,6 @@
           "fieldId": "baba01a8-86ca-5d72-b102-a32936184277",
           "text": "Duplicate leap day",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -2301,8 +1989,6 @@
           "fieldId": "baba01a8-86ca-5d72-b102-a32936184277",
           "text": "Missing primary",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -2311,8 +1997,6 @@
           "fieldId": "329690b8-3667-534d-ab16-df5859db0b7a",
           "text": "2026-12,1999,2024-02-29,1999",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": [
             {
@@ -2338,8 +2022,6 @@
           "fieldId": "baba01a8-86ca-5d72-b102-a32936184277",
           "text": "Ordered dates with a repeated year",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -2348,8 +2030,6 @@
           "fieldId": "329690b8-3667-534d-ab16-df5859db0b7a",
           "text": "@3/0/0",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": [
             {
@@ -2363,8 +2043,6 @@
           "fieldId": "baba01a8-86ca-5d72-b102-a32936184277",
           "text": "Midnight in 12-hour and 24-hour time",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -2373,8 +2051,6 @@
           "fieldId": "329690b8-3667-534d-ab16-df5859db0b7a",
           "text": "2024",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": [
             {
@@ -2388,8 +2064,6 @@
           "fieldId": "baba01a8-86ca-5d72-b102-a32936184277",
           "text": "Year only",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -2398,8 +2072,6 @@
           "fieldId": "329690b8-3667-534d-ab16-df5859db0b7a",
           "text": "@0/2026/12/24/15/30/45",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": [
             {
@@ -2413,8 +2085,6 @@
           "fieldId": "baba01a8-86ca-5d72-b102-a32936184277",
           "text": "Full date and time",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -2423,8 +2093,6 @@
           "fieldId": "329690b8-3667-534d-ab16-df5859db0b7a",
           "text": "@1/2/29",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": [
             {
@@ -2438,8 +2106,6 @@
           "fieldId": "baba01a8-86ca-5d72-b102-a32936184277",
           "text": "February 29 without a year",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -2448,8 +2114,6 @@
           "fieldId": "329690b8-3667-534d-ab16-df5859db0b7a",
           "text": "@2/24/15",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": [
             {
@@ -2463,8 +2127,6 @@
           "fieldId": "baba01a8-86ca-5d72-b102-a32936184277",
           "text": "Day 24, hour 15; no month or year",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -2473,8 +2135,6 @@
           "fieldId": "329690b8-3667-534d-ab16-df5859db0b7a",
           "text": "2024-02-29",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": [
             {
@@ -2488,8 +2148,6 @@
           "fieldId": "baba01a8-86ca-5d72-b102-a32936184277",
           "text": "Leap day",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         }
@@ -2499,12 +2157,11 @@
       "id": "bfae9260-c627-5879-92bb-3d9d7bbe71f9",
       "name": "Period primary",
       "archived": false,
+      "hidden": false,
       "creationOrder": 5,
       "sortFieldId": "78921706-f07c-5640-8ad1-28195e1e6eed",
       "descending": true,
       "secondaryFieldId": "a4718ce1-d5d2-59a4-9b87-f737a74a181f",
-      "sortChoiceId": null,
-      "sortTagKeys": null,
       "sortStrategy": "DEFAULT",
       "searchCriteria": null,
       "fields": [
@@ -2604,8 +2261,6 @@
           "fieldId": "78921706-f07c-5640-8ad1-28195e1e6eed",
           "text": "@3/15/30:@3/15/30/0",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -2614,8 +2269,6 @@
           "fieldId": "a4718ce1-d5d2-59a4-9b87-f737a74a181f",
           "text": "Different precisions, zero duration.",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -2624,8 +2277,6 @@
           "fieldId": "78921706-f07c-5640-8ad1-28195e1e6eed",
           "text": "@0/0/12/31/23/59/59:@0/1/1/1/0/0/0",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -2634,8 +2285,6 @@
           "fieldId": "a4718ce1-d5d2-59a4-9b87-f737a74a181f",
           "text": "One second across the BC/AD boundary.",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -2644,8 +2293,6 @@
           "fieldId": "78921706-f07c-5640-8ad1-28195e1e6eed",
           "text": "1999:2002",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -2654,8 +2301,6 @@
           "fieldId": "a4718ce1-d5d2-59a4-9b87-f737a74a181f",
           "text": "Years",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -2664,8 +2309,6 @@
           "fieldId": "78921706-f07c-5640-8ad1-28195e1e6eed",
           "text": "@1/2/28:@1/3/1,@1/2/29:@1/3/1",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -2674,8 +2317,6 @@
           "fieldId": "a4718ce1-d5d2-59a4-9b87-f737a74a181f",
           "text": "One to two days, then exactly one day.",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -2684,8 +2325,6 @@
           "fieldId": "78921706-f07c-5640-8ad1-28195e1e6eed",
           "text": "@1/2/1:@1/3",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -2694,8 +2333,6 @@
           "fieldId": "a4718ce1-d5d2-59a4-9b87-f737a74a181f",
           "text": "February 1 to March: 28 to 29 days.",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -2704,8 +2341,6 @@
           "fieldId": "78921706-f07c-5640-8ad1-28195e1e6eed",
           "text": "@1/2:@1/3",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -2714,8 +2349,6 @@
           "fieldId": "a4718ce1-d5d2-59a4-9b87-f737a74a181f",
           "text": "February to March: one month, without a day equivalent.",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -2724,8 +2357,6 @@
           "fieldId": "78921706-f07c-5640-8ad1-28195e1e6eed",
           "text": "2025-01-31:2025-02-28",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -2734,8 +2365,6 @@
           "fieldId": "a4718ce1-d5d2-59a4-9b87-f737a74a181f",
           "text": "One complete clamped calendar month.",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -2744,8 +2373,6 @@
           "fieldId": "78921706-f07c-5640-8ad1-28195e1e6eed",
           "text": "2024-02:2024-03",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -2754,8 +2381,6 @@
           "fieldId": "a4718ce1-d5d2-59a4-9b87-f737a74a181f",
           "text": "Months",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -2764,8 +2389,6 @@
           "fieldId": "78921706-f07c-5640-8ad1-28195e1e6eed",
           "text": "2024-02:2024-03",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -2774,8 +2397,6 @@
           "fieldId": "a4718ce1-d5d2-59a4-9b87-f737a74a181f",
           "text": "Duplicate period",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -2784,8 +2405,6 @@
           "fieldId": "78921706-f07c-5640-8ad1-28195e1e6eed",
           "text": "2024-02-29:2024-03-01",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -2794,8 +2413,6 @@
           "fieldId": "a4718ce1-d5d2-59a4-9b87-f737a74a181f",
           "text": "Days",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -2804,8 +2421,6 @@
           "fieldId": "a4718ce1-d5d2-59a4-9b87-f737a74a181f",
           "text": "Missing primary",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -2814,8 +2429,6 @@
           "fieldId": "78921706-f07c-5640-8ad1-28195e1e6eed",
           "text": "@3/23/0:@3/2/0,@4/50:@4/10,@5/59:@5/0",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -2824,8 +2437,6 @@
           "fieldId": "a4718ce1-d5d2-59a4-9b87-f737a74a181f",
           "text": "Midnight, hour and minute wrapping.",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -2834,8 +2445,6 @@
           "fieldId": "78921706-f07c-5640-8ad1-28195e1e6eed",
           "text": "@0/-64999999:@0/1000000000000000000000000000000000000000",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -2844,8 +2453,6 @@
           "fieldId": "a4718ce1-d5d2-59a4-9b87-f737a74a181f",
           "text": "Arbitrary-precision years.",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -2854,8 +2461,6 @@
           "fieldId": "78921706-f07c-5640-8ad1-28195e1e6eed",
           "text": "@2/25:@2/5,@2/31:@2/1",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -2864,8 +2469,6 @@
           "fieldId": "a4718ce1-d5d2-59a4-9b87-f737a74a181f",
           "text": "8 to 11 days; exactly one day.",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -2874,8 +2477,6 @@
           "fieldId": "78921706-f07c-5640-8ad1-28195e1e6eed",
           "text": "2000:PRESENT",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -2884,8 +2485,6 @@
           "fieldId": "a4718ce1-d5d2-59a4-9b87-f737a74a181f",
           "text": "Dynamic Present; no stored inferred end.",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -2894,8 +2493,6 @@
           "fieldId": "78921706-f07c-5640-8ad1-28195e1e6eed",
           "text": "2025-12:2026-01,2000:2001,2025-12:2026-01",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -2904,8 +2501,6 @@
           "fieldId": "a4718ce1-d5d2-59a4-9b87-f737a74a181f",
           "text": "Ordered periods with a repeated range",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -2914,8 +2509,6 @@
           "fieldId": "a4718ce1-d5d2-59a4-9b87-f737a74a181f",
           "text": "Only this field is filled; clear it to test card deletion.",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         }
@@ -2925,12 +2518,11 @@
       "id": "1ecb50e2-7266-553c-a9ef-e0248cfe568b",
       "name": "Choice primary - Rating",
       "archived": false,
+      "hidden": false,
       "creationOrder": 6,
       "sortFieldId": "b0dba53b-6a36-5840-9893-532086824e2d",
       "descending": false,
       "secondaryFieldId": "5da44ab2-5b71-587c-9704-9f9b58bf722e",
-      "sortChoiceId": null,
-      "sortTagKeys": null,
       "sortStrategy": "DEFAULT",
       "searchCriteria": null,
       "fields": [
@@ -3036,8 +2628,6 @@
           "fieldId": "5da44ab2-5b71-587c-9704-9f9b58bf722e",
           "text": "Lowest",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -3046,8 +2636,6 @@
           "fieldId": "b0dba53b-6a36-5840-9893-532086824e2d",
           "text": null,
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": "0fc7c32e-d298-5626-af4d-10f373e3af80",
           "dateEntries": null
         },
@@ -3056,8 +2644,6 @@
           "fieldId": "5da44ab2-5b71-587c-9704-9f9b58bf722e",
           "text": "Second",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -3066,8 +2652,6 @@
           "fieldId": "b0dba53b-6a36-5840-9893-532086824e2d",
           "text": null,
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": "debd64b9-ef14-5387-8f8a-dec82bcf22df",
           "dateEntries": null
         },
@@ -3076,8 +2660,6 @@
           "fieldId": "5da44ab2-5b71-587c-9704-9f9b58bf722e",
           "text": "Missing primary",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -3086,8 +2668,6 @@
           "fieldId": "0741bf30-1794-5faf-972a-52889943115f",
           "text": null,
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": "c4bc3f4d-7609-5000-952f-d0db028de2b8",
           "dateEntries": null
         },
@@ -3096,8 +2676,6 @@
           "fieldId": "5da44ab2-5b71-587c-9704-9f9b58bf722e",
           "text": "Only this field is filled; clear it to test card deletion.",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -3106,8 +2684,6 @@
           "fieldId": "5da44ab2-5b71-587c-9704-9f9b58bf722e",
           "text": "Highest",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -3116,8 +2692,6 @@
           "fieldId": "b0dba53b-6a36-5840-9893-532086824e2d",
           "text": null,
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": "8ee061d1-91cf-51f4-b9c7-84ac148ddc66",
           "dateEntries": null
         },
@@ -3126,8 +2700,6 @@
           "fieldId": "5da44ab2-5b71-587c-9704-9f9b58bf722e",
           "text": "Duplicate",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -3136,8 +2708,6 @@
           "fieldId": "b0dba53b-6a36-5840-9893-532086824e2d",
           "text": null,
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": "debd64b9-ef14-5387-8f8a-dec82bcf22df",
           "dateEntries": null
         },
@@ -3146,8 +2716,6 @@
           "fieldId": "b0dba53b-6a36-5840-9893-532086824e2d",
           "text": null,
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": "0fc7c32e-d298-5626-af4d-10f373e3af80",
           "dateEntries": null
         }
@@ -3157,12 +2725,11 @@
       "id": "c3eeed68-c68f-5549-8c45-91a23724fcbb",
       "name": "Choice primary - Status",
       "archived": false,
+      "hidden": false,
       "creationOrder": 7,
       "sortFieldId": "59d2e21f-412a-58fa-9855-9c0f5e9d6418",
       "descending": false,
       "secondaryFieldId": "176e7d82-1cc5-5a84-b0f7-b9d4fccc9b42",
-      "sortChoiceId": null,
-      "sortTagKeys": null,
       "sortStrategy": "DEFAULT",
       "searchCriteria": null,
       "fields": [
@@ -3256,8 +2823,6 @@
           "fieldId": "176e7d82-1cc5-5a84-b0f7-b9d4fccc9b42",
           "text": "Only this field is filled; clear it to test card deletion.",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -3266,8 +2831,6 @@
           "fieldId": "176e7d82-1cc5-5a84-b0f7-b9d4fccc9b42",
           "text": "Missing primary",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -3276,8 +2839,6 @@
           "fieldId": "59d2e21f-412a-58fa-9855-9c0f5e9d6418",
           "text": null,
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": "16d86904-6e02-5d17-85ea-40db40ae2a39",
           "dateEntries": null
         },
@@ -3286,8 +2847,6 @@
           "fieldId": "176e7d82-1cc5-5a84-b0f7-b9d4fccc9b42",
           "text": "Duplicate",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -3296,8 +2855,6 @@
           "fieldId": "59d2e21f-412a-58fa-9855-9c0f5e9d6418",
           "text": null,
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": "16d86904-6e02-5d17-85ea-40db40ae2a39",
           "dateEntries": null
         },
@@ -3306,8 +2863,6 @@
           "fieldId": "176e7d82-1cc5-5a84-b0f7-b9d4fccc9b42",
           "text": "In progress",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -3316,8 +2871,6 @@
           "fieldId": "59d2e21f-412a-58fa-9855-9c0f5e9d6418",
           "text": null,
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": "16d86904-6e02-5d17-85ea-40db40ae2a39",
           "dateEntries": null
         },
@@ -3326,8 +2879,6 @@
           "fieldId": "176e7d82-1cc5-5a84-b0f7-b9d4fccc9b42",
           "text": "Cancelled",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -3336,8 +2887,6 @@
           "fieldId": "59d2e21f-412a-58fa-9855-9c0f5e9d6418",
           "text": null,
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": "0ebd8e2a-4866-57ea-aae3-2cf48ce34fb0",
           "dateEntries": null
         },
@@ -3346,8 +2895,6 @@
           "fieldId": "176e7d82-1cc5-5a84-b0f7-b9d4fccc9b42",
           "text": "Finished",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -3356,8 +2903,6 @@
           "fieldId": "44c08441-6994-5877-847f-c9bc039f1fe9",
           "text": null,
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": "8be1cfd4-3e73-559c-9b7b-f6e219bc2432",
           "dateEntries": null
         },
@@ -3366,8 +2911,6 @@
           "fieldId": "59d2e21f-412a-58fa-9855-9c0f5e9d6418",
           "text": null,
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": "65c2e404-e809-5b06-be5d-eaa65cb8450a",
           "dateEntries": null
         }
@@ -3377,12 +2920,11 @@
       "id": "f1e8112e-8d24-516e-8038-8930e0edde32",
       "name": "Tags primary",
       "archived": false,
+      "hidden": false,
       "creationOrder": 8,
       "sortFieldId": "8516be87-80f6-59f9-9deb-1137a74c5d34",
       "descending": false,
       "secondaryFieldId": "62feace8-dfcd-5af6-9e96-292d4110f616",
-      "sortChoiceId": null,
-      "sortTagKeys": null,
       "sortStrategy": "DEFAULT",
       "searchCriteria": null,
       "fields": [
@@ -3460,8 +3002,6 @@
           "fieldId": "62feace8-dfcd-5af6-9e96-292d4110f616",
           "text": "Remove this card to remove Unique from suggestions",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -3470,8 +3010,6 @@
           "fieldId": "8516be87-80f6-59f9-9deb-1137a74c5d34",
           "text": "Unique",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -3480,8 +3018,6 @@
           "fieldId": "2dee28bb-ba23-553b-8179-5d501f2b7b39",
           "text": "Alex\nMorgan",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -3490,8 +3026,6 @@
           "fieldId": "62feace8-dfcd-5af6-9e96-292d4110f616",
           "text": "First tag Horror; two values",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -3500,8 +3034,6 @@
           "fieldId": "8516be87-80f6-59f9-9deb-1137a74c5d34",
           "text": "Horror\nDrama",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -3510,8 +3042,6 @@
           "fieldId": "e5026d52-1bac-57e9-8723-0d0d2d094881",
           "text": "Archived label",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -3520,8 +3050,6 @@
           "fieldId": "8516be87-80f6-59f9-9deb-1137a74c5d34",
           "text": "Horror\nCom",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -3530,8 +3058,6 @@
           "fieldId": "e5026d52-1bac-57e9-8723-0d0d2d094881",
           "text": "Archived label",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -3540,8 +3066,6 @@
           "fieldId": "2dee28bb-ba23-553b-8179-5d501f2b7b39",
           "text": "Alex",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -3550,8 +3074,6 @@
           "fieldId": "62feace8-dfcd-5af6-9e96-292d4110f616",
           "text": "Missing primary, other field filled",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -3560,8 +3082,6 @@
           "fieldId": "62feace8-dfcd-5af6-9e96-292d4110f616",
           "text": "Punctuation and wrapping",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -3570,8 +3090,6 @@
           "fieldId": "8516be87-80f6-59f9-9deb-1137a74c5d34",
           "text": "Café, Paris\nOne; two\nA tag with a very long label that should wrap without losing text\ncom",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -3580,8 +3098,6 @@
           "fieldId": "2dee28bb-ba23-553b-8179-5d501f2b7b39",
           "text": "Élodie",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -3590,8 +3106,6 @@
           "fieldId": "62feace8-dfcd-5af6-9e96-292d4110f616",
           "text": "Both case variants; matches All (Com and com)",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -3600,8 +3114,6 @@
           "fieldId": "8516be87-80f6-59f9-9deb-1137a74c5d34",
           "text": "Comedy\nScience fiction\nCom\ncom",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -3610,8 +3122,6 @@
           "fieldId": "2dee28bb-ba23-553b-8179-5d501f2b7b39",
           "text": "Morgan",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -3620,8 +3130,6 @@
           "fieldId": "62feace8-dfcd-5af6-9e96-292d4110f616",
           "text": "Same tag set in reverse order",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -3630,8 +3138,6 @@
           "fieldId": "8516be87-80f6-59f9-9deb-1137a74c5d34",
           "text": "Drama\nHorror",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         }
@@ -3641,12 +3147,11 @@
       "id": "a09cf4dc-6cb4-552e-a77b-7e9f439d60a6",
       "name": "Test lab",
       "archived": true,
+      "hidden": false,
       "creationOrder": 9,
       "sortFieldId": "6b34d1be-e9c4-5eb5-8477-2afa93cdac58",
       "descending": false,
       "secondaryFieldId": "82a2d83e-b770-5c34-8593-2c752c1f6dc4",
-      "sortChoiceId": null,
-      "sortTagKeys": null,
       "sortStrategy": "DEFAULT",
       "searchCriteria": null,
       "fields": [
@@ -3712,8 +3217,6 @@
           "fieldId": "6b34d1be-e9c4-5eb5-8477-2afa93cdac58",
           "text": "Archived card",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -3722,8 +3225,6 @@
           "fieldId": "82a2d83e-b770-5c34-8593-2c752c1f6dc4",
           "text": "This entire collection is archived.",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -3732,8 +3233,6 @@
           "fieldId": "e9d913e9-5862-5221-a586-04c6bea3761d",
           "text": null,
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": "017beaed-2902-5eee-b843-287c57f07345",
           "dateEntries": null
         },
@@ -3742,8 +3241,6 @@
           "fieldId": "82a2d83e-b770-5c34-8593-2c752c1f6dc4",
           "text": "Archived collection, missing primary.",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -3752,8 +3249,6 @@
           "fieldId": "6b34d1be-e9c4-5eb5-8477-2afa93cdac58",
           "text": "Archived card",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -3762,8 +3257,6 @@
           "fieldId": "82a2d83e-b770-5c34-8593-2c752c1f6dc4",
           "text": "Independent duplicate.",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -3772,8 +3265,6 @@
           "fieldId": "e9d913e9-5862-5221-a586-04c6bea3761d",
           "text": null,
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": "b9dec382-e03a-592d-a2a7-e2a15623e2c0",
           "dateEntries": null
         }
@@ -3783,12 +3274,11 @@
       "id": "28e7a466-0fa3-5aa4-9e52-8b8765b87689",
       "name": "Empty collection",
       "archived": false,
+      "hidden": false,
       "creationOrder": 10,
       "sortFieldId": "0b57be46-b0cb-567d-8b4a-77e27d3d6ace",
       "descending": false,
       "secondaryFieldId": null,
-      "sortChoiceId": null,
-      "sortTagKeys": null,
       "sortStrategy": "DEFAULT",
       "searchCriteria": null,
       "fields": [
@@ -3810,12 +3300,11 @@
       "id": "13262948-11f2-5b52-bf8f-994d418b875c",
       "name": "Duration primary",
       "archived": false,
+      "hidden": false,
       "creationOrder": 11,
       "sortFieldId": "db585aba-7fa4-5b32-9778-8c098bbc91ad",
       "descending": true,
       "secondaryFieldId": "69025914-765c-55d1-845e-36cf5234dee2",
-      "sortChoiceId": null,
-      "sortTagKeys": null,
       "sortStrategy": "DEFAULT",
       "searchCriteria": null,
       "fields": [
@@ -3907,8 +3396,6 @@
           "fieldId": "69025914-765c-55d1-845e-36cf5234dee2",
           "text": "Explicit zero seconds",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -3917,8 +3404,6 @@
           "fieldId": "db585aba-7fa4-5b32-9778-8c098bbc91ad",
           "text": ":::::0",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -3927,8 +3412,6 @@
           "fieldId": "db585aba-7fa4-5b32-9778-8c098bbc91ad",
           "text": ":::::1",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -3937,8 +3420,6 @@
           "fieldId": "69025914-765c-55d1-845e-36cf5234dee2",
           "text": "One Gregorian average year",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -3947,8 +3428,6 @@
           "fieldId": "db585aba-7fa4-5b32-9778-8c098bbc91ad",
           "text": "1:::::",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -3957,8 +3436,6 @@
           "fieldId": "69025914-765c-55d1-845e-36cf5234dee2",
           "text": "Exact duplicate of 135 minutes",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -3967,8 +3444,6 @@
           "fieldId": "db585aba-7fa4-5b32-9778-8c098bbc91ad",
           "text": "::::135:",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -3977,8 +3452,6 @@
           "fieldId": "69025914-765c-55d1-845e-36cf5234dee2",
           "text": "Explicit zero hours and minutes",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -3987,8 +3460,6 @@
           "fieldId": "db585aba-7fa4-5b32-9778-8c098bbc91ad",
           "text": ":::0:0:",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -3997,8 +3468,6 @@
           "fieldId": "69025914-765c-55d1-845e-36cf5234dee2",
           "text": "135 minutes; normalize voluntarily",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -4007,8 +3476,6 @@
           "fieldId": "db585aba-7fa4-5b32-9778-8c098bbc91ad",
           "text": "::::135:",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -4017,8 +3484,6 @@
           "fieldId": "69025914-765c-55d1-845e-36cf5234dee2",
           "text": "One average Gregorian month",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -4027,8 +3492,6 @@
           "fieldId": "db585aba-7fa4-5b32-9778-8c098bbc91ad",
           "text": ":1::::",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -4037,8 +3500,6 @@
           "fieldId": "69025914-765c-55d1-845e-36cf5234dee2",
           "text": "30 days, shorter than an average month",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -4047,8 +3508,6 @@
           "fieldId": "db585aba-7fa4-5b32-9778-8c098bbc91ad",
           "text": "::30:::",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -4057,8 +3516,6 @@
           "fieldId": "69025914-765c-55d1-845e-36cf5234dee2",
           "text": "Normalize across all six units using Gregorian averages",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -4067,8 +3524,6 @@
           "fieldId": "db585aba-7fa4-5b32-9778-8c098bbc91ad",
           "text": ":25:400:49:90:",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -4077,8 +3532,6 @@
           "fieldId": "69025914-765c-55d1-845e-36cf5234dee2",
           "text": "31 days, longer than an average month",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -4087,8 +3540,6 @@
           "fieldId": "db585aba-7fa4-5b32-9778-8c098bbc91ad",
           "text": "::31:::",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -4097,8 +3548,6 @@
           "fieldId": "69025914-765c-55d1-845e-36cf5234dee2",
           "text": "Missing primary, other field filled",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -4107,8 +3556,6 @@
           "fieldId": "69025914-765c-55d1-845e-36cf5234dee2",
           "text": "12 months, equal magnitude but distinct identity",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -4117,8 +3564,6 @@
           "fieldId": "db585aba-7fa4-5b32-9778-8c098bbc91ad",
           "text": ":12::::",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -4127,8 +3572,6 @@
           "fieldId": "69025914-765c-55d1-845e-36cf5234dee2",
           "text": "Repeated entries; sort by first saved duration",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -4137,8 +3580,6 @@
           "fieldId": "db585aba-7fa4-5b32-9778-8c098bbc91ad",
           "text": "::::90:,:::::15,::::90:",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -4147,8 +3588,6 @@
           "fieldId": "69025914-765c-55d1-845e-36cf5234dee2",
           "text": "Arbitrary-precision years",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -4157,8 +3596,6 @@
           "fieldId": "db585aba-7fa4-5b32-9778-8c098bbc91ad",
           "text": "1000000000000000000000000000000000000000:::::",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -4167,8 +3604,6 @@
           "fieldId": "69025914-765c-55d1-845e-36cf5234dee2",
           "text": "2 hours, 15 minutes; same magnitude, different identity",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -4177,8 +3612,6 @@
           "fieldId": "db585aba-7fa4-5b32-9778-8c098bbc91ad",
           "text": ":::2:15:",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         }
@@ -4188,12 +3621,11 @@
       "id": "8f18350b-dbf0-5823-b596-ce36b65a44ae",
       "name": "Advanced search lab",
       "archived": false,
+      "hidden": false,
       "creationOrder": 12,
       "sortFieldId": "7ef2b877-c682-535e-9892-8765562e1e3d",
       "descending": false,
       "secondaryFieldId": "3cdc981f-8238-555c-b41c-b7c091d9adc6",
-      "sortChoiceId": null,
-      "sortTagKeys": null,
       "sortStrategy": "DEFAULT",
       "searchCriteria": null,
       "fields": [
@@ -4381,8 +3813,6 @@
           "fieldId": "3cdc981f-8238-555c-b41c-b7c091d9adc6",
           "text": null,
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": "00b75819-f982-50e4-8544-5b1c3be58072",
           "dateEntries": null
         },
@@ -4391,8 +3821,6 @@
           "fieldId": "49004a6c-d6af-5964-a573-a81b7a43d303",
           "text": ":::2::",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -4401,8 +3829,6 @@
           "fieldId": "5839597f-c8f1-5ff6-b33e-4ed4de4ea531",
           "text": "2001",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": [
             {
@@ -4416,8 +3842,6 @@
           "fieldId": "5f1c5934-68ff-57f1-8b15-7e2aa9d35f90",
           "text": "Morgan Example",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -4426,8 +3850,6 @@
           "fieldId": "7ef2b877-c682-535e-9892-8765562e1e3d",
           "text": "Snowbound Adventure",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -4436,8 +3858,6 @@
           "fieldId": "81bab153-ec62-5f38-b48d-fa5780feef85",
           "text": null,
           "number": "2/4",
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -4446,8 +3866,6 @@
           "fieldId": "f077e64d-df2f-5f47-b79c-5ff8af296b1d",
           "text": "Adventure\nComedy",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -4456,8 +3874,6 @@
           "fieldId": "f5620609-1c86-56fa-a2a1-26bf51ab26e8",
           "text": "1999:2002",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -4466,8 +3882,6 @@
           "fieldId": "3cdc981f-8238-555c-b41c-b7c091d9adc6",
           "text": null,
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": "a1d2da48-0d73-5048-bca1-dfa0c2c65bad",
           "dateEntries": null
         },
@@ -4476,8 +3890,6 @@
           "fieldId": "49004a6c-d6af-5964-a573-a81b7a43d303",
           "text": ":::1:20:,:::3::",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -4486,8 +3898,6 @@
           "fieldId": "5839597f-c8f1-5ff6-b33e-4ed4de4ea531",
           "text": "2007",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": [
             {
@@ -4501,8 +3911,6 @@
           "fieldId": "5f1c5934-68ff-57f1-8b15-7e2aa9d35f90",
           "text": "Morgan Example",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -4511,8 +3919,6 @@
           "fieldId": "7ef2b877-c682-535e-9892-8765562e1e3d",
           "text": "Long Voyage",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -4521,8 +3927,6 @@
           "fieldId": "81bab153-ec62-5f38-b48d-fa5780feef85",
           "text": null,
           "number": "12,3,25",
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -4531,8 +3935,6 @@
           "fieldId": "f077e64d-df2f-5f47-b79c-5ff8af296b1d",
           "text": "Drama\nAdventure",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -4541,8 +3943,6 @@
           "fieldId": "f5620609-1c86-56fa-a2a1-26bf51ab26e8",
           "text": "1990:2025",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -4551,8 +3951,6 @@
           "fieldId": "49004a6c-d6af-5964-a573-a81b7a43d303",
           "text": ":::2::",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -4561,8 +3959,6 @@
           "fieldId": "5f1c5934-68ff-57f1-8b15-7e2aa9d35f90",
           "text": "Jim Carrey",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -4571,8 +3967,6 @@
           "fieldId": "7ef2b877-c682-535e-9892-8765562e1e3d",
           "text": "Unknown Release",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -4581,8 +3975,6 @@
           "fieldId": "81bab153-ec62-5f38-b48d-fa5780feef85",
           "text": null,
           "number": "0.5",
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -4591,8 +3983,6 @@
           "fieldId": "f077e64d-df2f-5f47-b79c-5ff8af296b1d",
           "text": "Comedy",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -4601,8 +3991,6 @@
           "fieldId": "3cdc981f-8238-555c-b41c-b7c091d9adc6",
           "text": null,
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": "5962fc5f-ea19-5bed-a11c-fcc1347b0320",
           "dateEntries": null
         },
@@ -4611,8 +3999,6 @@
           "fieldId": "49004a6c-d6af-5964-a573-a81b7a43d303",
           "text": "::::89:",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -4621,8 +4007,6 @@
           "fieldId": "5839597f-c8f1-5ff6-b33e-4ed4de4ea531",
           "text": "2011",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": [
             {
@@ -4636,8 +4020,6 @@
           "fieldId": "5f1c5934-68ff-57f1-8b15-7e2aa9d35f90",
           "text": "Jim Carrey",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -4646,8 +4028,6 @@
           "fieldId": "7ef2b877-c682-535e-9892-8765562e1e3d",
           "text": "Future Laughs",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -4656,8 +4036,6 @@
           "fieldId": "81bab153-ec62-5f38-b48d-fa5780feef85",
           "text": null,
           "number": "1/3",
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -4666,8 +4044,6 @@
           "fieldId": "f077e64d-df2f-5f47-b79c-5ff8af296b1d",
           "text": "Comedy",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -4676,8 +4052,6 @@
           "fieldId": "f5620609-1c86-56fa-a2a1-26bf51ab26e8",
           "text": "2011:2012",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -4686,8 +4060,6 @@
           "fieldId": "7e6a615d-381a-5738-a9e4-3aabb31c5102",
           "text": "Second duplicate title control.",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -4696,8 +4068,6 @@
           "fieldId": "7ef2b877-c682-535e-9892-8765562e1e3d",
           "text": "Undated Project",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -4706,8 +4076,6 @@
           "fieldId": "3cdc981f-8238-555c-b41c-b7c091d9adc6",
           "text": null,
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": "f92fe823-d793-5391-b496-a18692ee8eca",
           "dateEntries": null
         },
@@ -4716,8 +4084,6 @@
           "fieldId": "49004a6c-d6af-5964-a573-a81b7a43d303",
           "text": "::::90:",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -4726,8 +4092,6 @@
           "fieldId": "5839597f-c8f1-5ff6-b33e-4ed4de4ea531",
           "text": "2010-12-25,2012",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": [
             {
@@ -4745,8 +4109,6 @@
           "fieldId": "5f1c5934-68ff-57f1-8b15-7e2aa9d35f90",
           "text": "Jim Carrey",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -4755,8 +4117,6 @@
           "fieldId": "7ef2b877-c682-535e-9892-8765562e1e3d",
           "text": "Summer Rehearsal",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -4765,8 +4125,6 @@
           "fieldId": "81bab153-ec62-5f38-b48d-fa5780feef85",
           "text": null,
           "number": "3,0.5",
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -4775,8 +4133,6 @@
           "fieldId": "f077e64d-df2f-5f47-b79c-5ff8af296b1d",
           "text": "Comedy",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -4785,8 +4141,6 @@
           "fieldId": "f5620609-1c86-56fa-a2a1-26bf51ab26e8",
           "text": "2009:2011",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -4795,8 +4149,6 @@
           "fieldId": "7e6a615d-381a-5738-a9e4-3aabb31c5102",
           "text": "First duplicate title control.",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -4805,8 +4157,6 @@
           "fieldId": "7ef2b877-c682-535e-9892-8765562e1e3d",
           "text": "Undated Project",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -4815,8 +4165,6 @@
           "fieldId": "3cdc981f-8238-555c-b41c-b7c091d9adc6",
           "text": null,
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": "65d8f93a-6907-50ac-bd7e-2aff43c414bf",
           "dateEntries": null
         },
@@ -4825,8 +4173,6 @@
           "fieldId": "49004a6c-d6af-5964-a573-a81b7a43d303",
           "text": "::::70:",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -4835,8 +4181,6 @@
           "fieldId": "5839597f-c8f1-5ff6-b33e-4ed4de4ea531",
           "text": "1989",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": [
             {
@@ -4850,8 +4194,6 @@
           "fieldId": "5f1c5934-68ff-57f1-8b15-7e2aa9d35f90",
           "text": "Jim Carrey",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -4860,8 +4202,6 @@
           "fieldId": "7ef2b877-c682-535e-9892-8765562e1e3d",
           "text": "Early Sketch",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -4870,8 +4210,6 @@
           "fieldId": "81bab153-ec62-5f38-b48d-fa5780feef85",
           "text": null,
           "number": "2",
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -4880,8 +4218,6 @@
           "fieldId": "f077e64d-df2f-5f47-b79c-5ff8af296b1d",
           "text": "Comedy",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -4890,8 +4226,6 @@
           "fieldId": "f5620609-1c86-56fa-a2a1-26bf51ab26e8",
           "text": "1988:1989",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -4900,8 +4234,6 @@
           "fieldId": "3cdc981f-8238-555c-b41c-b7c091d9adc6",
           "text": null,
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": "65d8f93a-6907-50ac-bd7e-2aff43c414bf",
           "dateEntries": null
         },
@@ -4910,8 +4242,6 @@
           "fieldId": "49004a6c-d6af-5964-a573-a81b7a43d303",
           "text": "::::95:",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -4920,8 +4250,6 @@
           "fieldId": "5839597f-c8f1-5ff6-b33e-4ed4de4ea531",
           "text": "1994",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": [
             {
@@ -4935,8 +4263,6 @@
           "fieldId": "5f1c5934-68ff-57f1-8b15-7e2aa9d35f90",
           "text": "Jim Carrey\nMorgan Example",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -4945,8 +4271,6 @@
           "fieldId": "7e6a615d-381a-5738-a9e4-3aabb31c5102",
           "text": "Café scene. Synthetic comedy.",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -4955,8 +4279,6 @@
           "fieldId": "7ef2b877-c682-535e-9892-8765562e1e3d",
           "text": "Coastal Comedy",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -4965,8 +4287,6 @@
           "fieldId": "81bab153-ec62-5f38-b48d-fa5780feef85",
           "text": null,
           "number": "0.5",
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -4975,8 +4295,6 @@
           "fieldId": "f077e64d-df2f-5f47-b79c-5ff8af296b1d",
           "text": "Comedy\nAdventure",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -4985,8 +4303,6 @@
           "fieldId": "f5620609-1c86-56fa-a2a1-26bf51ab26e8",
           "text": "1993:1994",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -4995,8 +4311,6 @@
           "fieldId": "3cdc981f-8238-555c-b41c-b7c091d9adc6",
           "text": null,
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": "00b75819-f982-50e4-8544-5b1c3be58072",
           "dateEntries": null
         },
@@ -5005,8 +4319,6 @@
           "fieldId": "5839597f-c8f1-5ff6-b33e-4ed4de4ea531",
           "text": "2005",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": [
             {
@@ -5020,8 +4332,6 @@
           "fieldId": "5f1c5934-68ff-57f1-8b15-7e2aa9d35f90",
           "text": "Jim Carrey",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -5030,8 +4340,6 @@
           "fieldId": "7ef2b877-c682-535e-9892-8765562e1e3d",
           "text": "Missing Runtime",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -5040,8 +4348,6 @@
           "fieldId": "f077e64d-df2f-5f47-b79c-5ff8af296b1d",
           "text": "Comedy",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -5050,8 +4356,6 @@
           "fieldId": "f5620609-1c86-56fa-a2a1-26bf51ab26e8",
           "text": "2004:2006",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -5060,8 +4364,6 @@
           "fieldId": "3cdc981f-8238-555c-b41c-b7c091d9adc6",
           "text": null,
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": "2f9ed037-45ba-5603-93ee-dc52552949a9",
           "dateEntries": null
         },
@@ -5070,8 +4372,6 @@
           "fieldId": "49004a6c-d6af-5964-a573-a81b7a43d303",
           "text": ":::1:45:",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -5080,8 +4380,6 @@
           "fieldId": "5839597f-c8f1-5ff6-b33e-4ed4de4ea531",
           "text": "1998-06",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": [
             {
@@ -5095,8 +4393,6 @@
           "fieldId": "5f1c5934-68ff-57f1-8b15-7e2aa9d35f90",
           "text": "Jim Carrey",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -5105,8 +4401,6 @@
           "fieldId": "7e6a615d-381a-5738-a9e4-3aabb31c5102",
           "text": "A detective in a café.",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -5115,8 +4409,6 @@
           "fieldId": "7ef2b877-c682-535e-9892-8765562e1e3d",
           "text": "City Detective",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -5125,8 +4417,6 @@
           "fieldId": "81bab153-ec62-5f38-b48d-fa5780feef85",
           "text": null,
           "number": "1/2",
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -5135,8 +4425,6 @@
           "fieldId": "f077e64d-df2f-5f47-b79c-5ff8af296b1d",
           "text": "Crime\nComedy",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -5145,8 +4433,6 @@
           "fieldId": "f5620609-1c86-56fa-a2a1-26bf51ab26e8",
           "text": "1997:1998",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -5155,8 +4441,6 @@
           "fieldId": "3cdc981f-8238-555c-b41c-b7c091d9adc6",
           "text": null,
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": "00b75819-f982-50e4-8544-5b1c3be58072",
           "dateEntries": null
         },
@@ -5165,8 +4449,6 @@
           "fieldId": "49004a6c-d6af-5964-a573-a81b7a43d303",
           "text": "::::130:",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -5175,8 +4457,6 @@
           "fieldId": "5839597f-c8f1-5ff6-b33e-4ed4de4ea531",
           "text": "2004-10",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": [
             {
@@ -5190,8 +4470,6 @@
           "fieldId": "5f1c5934-68ff-57f1-8b15-7e2aa9d35f90",
           "text": "Jim Carrey",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -5200,8 +4478,6 @@
           "fieldId": "7ef2b877-c682-535e-9892-8765562e1e3d",
           "text": "Midnight Mystery",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -5210,8 +4486,6 @@
           "fieldId": "81bab153-ec62-5f38-b48d-fa5780feef85",
           "text": null,
           "number": "3/4",
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -5220,8 +4494,6 @@
           "fieldId": "f077e64d-df2f-5f47-b79c-5ff8af296b1d",
           "text": "Drama\nMystery",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -5230,8 +4502,6 @@
           "fieldId": "f5620609-1c86-56fa-a2a1-26bf51ab26e8",
           "text": "2003:2004",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -5240,8 +4510,6 @@
           "fieldId": "7e6a615d-381a-5738-a9e4-3aabb31c5102",
           "text": "Missing primary, still a valid card.",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -5250,8 +4518,6 @@
           "fieldId": "3cdc981f-8238-555c-b41c-b7c091d9adc6",
           "text": null,
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": "f92fe823-d793-5391-b496-a18692ee8eca",
           "dateEntries": null
         },
@@ -5260,8 +4526,6 @@
           "fieldId": "49004a6c-d6af-5964-a573-a81b7a43d303",
           "text": "::::30:",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -5270,8 +4534,6 @@
           "fieldId": "5839597f-c8f1-5ff6-b33e-4ed4de4ea531",
           "text": "@1/12/25",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": [
             {
@@ -5285,8 +4547,6 @@
           "fieldId": "5f1c5934-68ff-57f1-8b15-7e2aa9d35f90",
           "text": "Morgan Example",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -5295,8 +4555,6 @@
           "fieldId": "7ef2b877-c682-535e-9892-8765562e1e3d",
           "text": "Winter Short",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -5305,8 +4563,6 @@
           "fieldId": "81bab153-ec62-5f38-b48d-fa5780feef85",
           "text": null,
           "number": "4",
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -5315,8 +4571,6 @@
           "fieldId": "f077e64d-df2f-5f47-b79c-5ff8af296b1d",
           "text": "Drama",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         },
@@ -5325,8 +4579,6 @@
           "fieldId": "f5620609-1c86-56fa-a2a1-26bf51ab26e8",
           "text": "@3/23/0:@3/2/0",
           "number": null,
-          "firstYear": null,
-          "latestYear": null,
           "choiceOptionId": null,
           "dateEntries": null
         }
@@ -5341,6 +4593,6 @@
     "backupId": "4dea1c98-0895-567d-a948-46e940eee9dc",
     "previousBackupId": null,
     "exportedAt": "2026-12-28T12:00:00Z",
-    "contentHash": "026a8299ac2f45e5aa4d8c5bb2da1fa2383eeb4cef499623e95de45a605bb8e4"
+    "contentHash": "2668006e68a55c0aa04585042076fe4107ccba69af2597874c8f0c68b192bc96"
   }
 }

@@ -13,7 +13,7 @@ NS=uuid.UUID('60dfb207-1161-4727-a908-806055c23fd7')
 def uid(key):return str(uuid.uuid5(NS,key))
 collections=[]
 class Fixture:
-    def __init__(self,key,name,fields,*,archived=False,secondary=None,sort=None,descending=None,choice_filter=None):
+    def __init__(self,key,name,fields,*,archived=False,secondary=None,sort=None,descending=None):
         self.key=key; self.fields={}; self.options={}
         # field tuple: (key, label, type, sortable, archived, choice labels)
         opts=[]
@@ -24,9 +24,9 @@ class Fixture:
             for i,r in enumerate(ratings):
                 o={'id':uid(f'{key}/field/{fk}/option/{i}'),'fieldId':id,'label':r,'position':i};opts.append(o);self.options[fk,r]=o['id']
         primary=fields[0][0]; sort=sort or primary
-        self.data={'id':uid(f'{key}/collection'),'name':name,'archived':archived,'creationOrder':len(collections)+1,
+        self.data={'id':uid(f'{key}/collection'),'name':name,'archived':archived,'hidden':False,'creationOrder':len(collections)+1,
             'sortFieldId':self.fields[sort]['id'],'descending':self.fields[sort]['type'] in ['NUMBER','DATE','PERIOD','DURATION'] if descending is None else descending,
-            'secondaryFieldId':self.fields[secondary]['id'] if secondary else None,'sortChoiceId':self.options[sort,choice_filter] if choice_filter is not None else None,'sortTagKeys':None,'sortStrategy':'DEFAULT','searchCriteria':None,
+            'secondaryFieldId':self.fields[secondary]['id'] if secondary else None,'sortStrategy':'DEFAULT','searchCriteria':None,
             'fields':list(self.fields.values()),'cards':[],'choiceOptions':opts,'values':[]}
         collections.append(self.data)
     def card(self,key,*,unknown_order=False,**kwargs):
@@ -34,7 +34,7 @@ class Fixture:
         card={'id':uid(f'{self.key}/card/{key}'),'addedAt':None if unknown_order else (datetime(2026,1,1,tzinfo=timezone.utc)+timedelta(days=len(self.data['cards']))).strftime('%Y-%m-%dT%H:%M:%SZ')};self.data['cards'].append(card)
         for fk,val in kwargs.items():
             if val is None:continue
-            f=self.fields[fk];t=f['type'];v=dict(cardId=card['id'],fieldId=f['id'],text=None,number=None,firstYear=None,latestYear=None,choiceOptionId=None,dateEntries=None)
+            f=self.fields[fk];t=f['type'];v=dict(cardId=card['id'],fieldId=f['id'],text=None,number=None,choiceOptionId=None,dateEntries=None)
             if t=='NUMBER': v['number']=val # ordered canonical decimal or integer fraction tokens separated by commas
             elif t=='CHOICE':v['choiceOptionId']=self.options[fk,val]
             elif t=='TAGS':v['text']='\n'.join(val)
@@ -163,7 +163,7 @@ search.card('undated-two',unknown_order=True,title='Undated Project',notes='Seco
 search.card('blank-primary',notes='Missing primary, still a valid card.')
 for c in collections:
     c['cards'].sort(key=lambda x:x['id']);c['values'].sort(key=lambda x:(x['cardId'],x['fieldId']));c['choiceOptions'].sort(key=lambda x:(x['fieldId'],x['position'],x['id']))
-profile={'format':'rating-list-profile','version':19,'preferences':{'language':'en','darkTheme':None,'use24HourClock':True},'collections':collections}
+profile={'format':'rating-list-portable-profile','version':1,'preferences':{'language':'en','darkTheme':None,'use24HourClock':True},'collections':collections}
 def fixture_metadata(key):
     profile['metadata'] = new_metadata(collections, lambda label: uid(f'profile19/{key}/{label}'), '2026-12-28T12:00:00Z')
 fixture_metadata('text')

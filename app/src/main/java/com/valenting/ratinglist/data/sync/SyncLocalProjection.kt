@@ -7,7 +7,6 @@ import com.valenting.ratinglist.domain.FieldType
 import com.valenting.ratinglist.domain.PartialDate
 import com.valenting.ratinglist.domain.SearchCodec
 import com.valenting.ratinglist.domain.SortOptions
-import com.valenting.ratinglist.domain.TagValues
 import com.valenting.ratinglist.domain.defaultSortDescending
 import com.valenting.ratinglist.domain.sortDirectionForSelection
 
@@ -77,15 +76,9 @@ internal object SyncLocalProjection {
             else -> sortDirectionForSelection(FieldType.valueOf(previousSort.type), old.sortDescending(previousSort), type)
         }
         val strategy = c.sortStrategy.takeIf { sameSort && SortOptions.token(type, SortOptions.decode(type, it)) == it } ?: "DEFAULT"
-        val choice = c.sortChoiceId?.takeIf { target != null && !added && sameSort && type == FieldType.CHOICE &&
-            next.choiceOptions.any { o -> o.id == it && o.fieldId == selected.id } }
-        val tagFilter = c.sortTagKeys?.takeIf { target != null && !added && sameSort && type == FieldType.TAGS && TagValues.isCurrentFilterToken(it) }
-            ?.let { TagValues.filterToken(TagValues.filterKeys(it).intersect(next.tagVocabulary(selected.id).map(TagValues::key).toSet()),
-                TagValues.filterRequiresAll(it)) }
         val search = c.searchCriteria?.let { SearchCodec.encode(next.sanitizedSearch(SearchCodec.decode(it))) }
         return next.copy(collection = next.collection.copy(sortFieldId = target, descending = direction,
-            sortStrategy = strategy, sortChoiceId = choice.takeIf { search == null },
-            sortTagKeys = tagFilter.takeIf { search == null }, searchCriteria = search))
+            sortStrategy = strategy, searchCriteria = search))
     }
 }
 

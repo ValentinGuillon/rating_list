@@ -39,7 +39,7 @@ internal fun previewValue(field: FieldEntity, raw: String, choices: List<ChoiceO
     now: LocalDateTime): String {
     if (raw.isBlank()) return ""
     val type = FieldType.valueOf(field.type)
-    if (type != FieldType.PERIOD && type != FieldType.PERIODS)
+    if (type != FieldType.PERIOD)
         return cardValueDisplay(field, raw, choices, multiline = true)
 
     val periods = remember(raw) { PartialPeriod.decodeList(raw) }

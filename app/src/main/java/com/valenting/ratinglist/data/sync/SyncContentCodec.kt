@@ -14,15 +14,14 @@ import java.util.UUID
 
 internal class SyncEncodingLimit : IllegalArgumentException("Sync snapshot too large")
 
-/** Internal snapshot encoding, independent of portable backup format 19.
- * Full v1 bytes are unchanged. Delta v1 is a separate local storage format,
- * not a new causal identity or remote protocol. Only canonical shared columns
- * are encoded; normalized keys are derived. */
+/** Initial public binary content encoding. Full and delta v1 are distinct
+ * storage representations of the same causal content. Only canonical shared
+ * columns are encoded; normalized keys are derived. */
 internal object SyncContentCodec {
     const val VERSION = 1
     const val MAX_BYTES = 32 * 1024 * 1024
-    private const val MAGIC = 0x524C5343 // RLSC
-    private const val DELTA_MAGIC = 0x524C5344 // RLSD
+    internal const val MAGIC = 0x52505343 // RPSC
+    internal const val DELTA_MAGIC = 0x52505344 // RPSD
     private const val DELTA_VERSION = 1
     private val digest = Regex("[0-9a-f]{64}")
 
@@ -65,12 +64,12 @@ internal object SyncContentCodec {
     fun decode(bytes: ByteArray): SyncContent {
         val input = checkedInput(bytes)
         require(input.readInt() == MAGIC && input.readInt() == VERSION) { "Unsupported sync snapshot" }
-        val rows = input.rows(74) {
+        val rows = input.rows(75) {
             val c = collection(); val id = c.id
             val fields = rows(57) { field(id) }
             val cards = rows(41) { card(id) }
             val options = rows(89) { option() }
-            val values = rows(98) { value(id) }
+            val values = rows(96) { value(id) }
             CollectionSnapshot(c, fields, cards, values, options)
         }
         require(input.available() == 0) { "Trailing sync snapshot data" }
@@ -121,13 +120,13 @@ internal object SyncContentCodec {
         val before = base.collections.associateBy { it.collection.id }
         val removed = input.readKeys().toHashSet()
         require(before.keys.containsAll(removed)) { "Missing removed collection" }
-        val changed = input.rows(74) {
+        val changed = input.rows(75) {
             val c = collection(); val old = before[c.id]; val id = c.id
             require(id !in removed) { "Removed and changed collection" }
             val fields = changes(old?.fields.orEmpty(), 57, FieldEntity::id) { field(id) }
             val cards = changes(old?.cards.orEmpty(), 41, CardEntity::id) { card(id) }
             val options = changes(old?.choiceOptions.orEmpty(), 89, ChoiceOptionEntity::id) { option() }
-            val values = changes(old?.values.orEmpty(), 98, ::valueKey) { value(id) }
+            val values = changes(old?.values.orEmpty(), 96, ::valueKey) { value(id) }
             CollectionSnapshot(c, fields, cards, values, options).also { require(it != old) { "Redundant delta collection" } }
         }
         require(strictlySorted(changed.map { it.collection.id }) && input.available() == 0) { "Noncanonical delta collections" }
@@ -177,11 +176,11 @@ internal object SyncContentCodec {
     }
 
     private fun DataOutputStream.collection(c: CollectionEntity) {
-        text(c.id); text(c.name); writeBoolean(c.archived); writeLong(c.creationOrder); text(c.secondaryFieldId)
+        text(c.id); text(c.name); writeBoolean(c.archived); writeBoolean(c.hidden); writeLong(c.creationOrder); text(c.secondaryFieldId)
     }
     private fun DataInputStream.collection(): CollectionEntity {
         val id = requiredId(); val name = requiredText()
-        return CollectionEntity(id, name, Rules.nameKey(name), archived = flag(), creationOrder = readLong(), secondaryFieldId = text())
+        return CollectionEntity(id, name, Rules.nameKey(name), archived = flag(), hidden = flag(), creationOrder = readLong(), secondaryFieldId = text())
     }
     private fun DataOutputStream.field(f: FieldEntity) {
         text(f.id); text(f.name); text(f.type); writeInt(f.position)
@@ -200,9 +199,9 @@ internal object SyncContentCodec {
     }
     private fun DataOutputStream.value(v: FieldValueEntity) {
         text(v.cardId); text(v.fieldId); text(v.textValue); text(v.numberValue)
-        optionalInt(v.firstYear); optionalInt(v.latestYear); text(v.choiceOptionId); text(v.dateEntryMetadata)
+        text(v.choiceOptionId); text(v.dateEntryMetadata)
     }
-    private fun DataInputStream.value(id: String) = FieldValueEntity(requiredId(), requiredId(), id, text(), text(), optionalInt(), optionalInt(), text(), text())
+    private fun DataInputStream.value(id: String) = FieldValueEntity(requiredId(), requiredId(), id, text(), text(), text(), text())
 
     private fun DataOutputStream.text(value: String?) {
         if (value == null) { writeInt(-1); return }
@@ -211,7 +210,6 @@ internal object SyncContentCodec {
         require(bytes.size <= MAX_BYTES && bytes.toString(Charsets.UTF_8) == value)
         writeInt(bytes.size); write(bytes)
     }
-    private fun DataOutputStream.optionalInt(value: Int?) { writeBoolean(value != null); value?.let(::writeInt) }
     private fun DataInputStream.text(maxBytes: Int = MAX_BYTES): String? {
         val n = readInt()
         if (n == -1) return null
@@ -227,7 +225,6 @@ internal object SyncContentCodec {
     private fun DataInputStream.flag(): Boolean = when (readUnsignedByte()) {
         0 -> false; 1 -> true; else -> error("Invalid sync boolean")
     }
-    private fun DataInputStream.optionalInt(): Int? = if (flag()) readInt() else null
     private inline fun <T> DataInputStream.rows(minBytes: Int, readRow: DataInputStream.() -> T): List<T> {
         val n = readInt()
         require(n in 0..available() / minBytes) { "Invalid sync row count" }

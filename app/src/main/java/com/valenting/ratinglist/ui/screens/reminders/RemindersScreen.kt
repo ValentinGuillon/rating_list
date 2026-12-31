@@ -32,7 +32,8 @@ import java.time.LocalDateTime
  * persisted batch, independently of collection filters and sorting. */
 @Composable
 internal fun RemindersScreen(runtime: ReminderRuntime, batchId: String?, onBack: () -> Unit,
-    onOpenCard: (String, String, Map<String, String>, Map<String, Set<String>>) -> Unit) {
+    onOpenCard: (String, String, Map<String, String>, Map<String, Set<String>>) -> Unit,
+    includeHidden: Boolean = false) {
     var inactive by rememberSaveable(batchId) { mutableStateOf(false) }
     val changed by runtime.changes.collectAsState()
     var localRefresh by remember { mutableIntStateOf(0) }
@@ -56,7 +57,8 @@ internal fun RemindersScreen(runtime: ReminderRuntime, batchId: String?, onBack:
                 if (result == null) CircularProgressIndicator() else Text(stringResource(R.string.database_read_error))
             }
         } else {
-            val visible = view.entries.filter { batchId != null || (it.reason != null) == inactive }
+            val available = view.entries.filter { includeHidden || !it.row.snapshot.collection.hidden }
+            val visible = available.filter { batchId != null || (it.reason != null) == inactive }
                 .sortedWith(compareBy<ReminderDisplay> { it.time ?: Long.MAX_VALUE }
                     .thenBy { it.row.snapshot.collection.creationOrder }.thenBy { it.row.card.id }.thenBy { it.row.field.position })
             // LinkedHashMap retains the displayed card order even across collections.
@@ -65,8 +67,8 @@ internal fun RemindersScreen(runtime: ReminderRuntime, batchId: String?, onBack:
             val fieldsByCard = visible.filter { it.row.card.id in session }
                 .groupBy { it.row.card.id }.mapValues { (_, rows) -> rows.map { it.row.field.id }.toSet() }
             val groups = visible.groupBy { it.time }.entries.toList()
-            val pendingActivation = view.entries.any { it.reason == ReminderInactiveReason.NEEDS_ACTIVATION }
-            val missingPermission = view.entries.any { it.reason == ReminderInactiveReason.PERMISSIONS }
+            val pendingActivation = available.any { it.reason == ReminderInactiveReason.NEEDS_ACTIVATION }
+            val missingPermission = available.any { it.reason == ReminderInactiveReason.PERMISSIONS }
             if (batchId == null && (pendingActivation || missingPermission)) {
                 Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     if (pendingActivation) RatingListButton(stringResource(R.string.reminder_activate), {

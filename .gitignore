@@ -19,7 +19,7 @@ local.properties
 RatingList-*.json
 RatingList-*.zip
 
-# Python fixture/converter cache.
+# Python fixture generator cache.
 __pycache__/
 
 # Release signing credentials and binaries must never be committed.
@@ -31,3 +31,8 @@ keystore.properties
 signing.properties
 *.apk
 *.aab
+
+# Machine-local Android Studio selections and result views.
+/.idea/androidTestResultsUserPreferences.xml
+/.idea/deploymentTargetSelector.xml
+/.idea/deviceManager.xml

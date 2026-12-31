@@ -13,9 +13,11 @@ class PartialPeriodTest {
             assertFalse(CardValueDraft.valid(FieldType.PERIOD, raw))
         }
         val first = PartialDate(2024, 4, 5)
-        assertEquals(first to null, CardValueDraft.partialPeriodParts(CardValueDraft.partialPeriod(first, null)))
-        assertEquals(null to first, CardValueDraft.partialPeriodParts(CardValueDraft.partialPeriod(null, first)))
-        assertEquals("", CardValueDraft.partialPeriod(null, null))
+        assertFalse(PeriodEntryDraft(first, null).valid)
+        assertFalse(PeriodEntryDraft(null, PeriodEnd.Fixed(first)).valid)
+        assertTrue(PeriodEntryDraft(null, null).empty)
+        assertTrue(PeriodEntryDraft(null, null).valid)
+        assertNull(PeriodEntryDraft(null, null).toPeriod())
         assertNull(CardValueDraft.parse(FieldType.PERIOD, ""))
         assertTrue(PartialPeriod.canEnd(first, PartialDate(2024, 5)))
         assertFalse(PartialPeriod.canEnd(first, PartialDate(2024, 4)))
@@ -45,10 +47,10 @@ class PartialPeriodTest {
         fun card(name: String, raw: String) = BrowsableCard(name, name, CardValueDraft.parse(FieldType.PERIOD, raw))
         val cards = listOf(card("Zulu", "2001:2020"), card("Alpha", "2001:2002,2024:2025"),
             card("Later", "2001-04:2002"), card("Missing", ""))
-        assertEquals(listOf("Alpha", "Zulu", "Later", "Missing"), CardBrowsing.ordered(cards, "", false).map { it.primary })
-        assertEquals(listOf("Later", "Alpha", "Zulu", "Missing"), CardBrowsing.ordered(cards, "", true).map { it.primary })
+        assertEquals(listOf("Alpha", "Zulu", "Later", "Missing"), CardBrowsing.ordered(cards, false).map { it.primary })
+        assertEquals(listOf("Later", "Alpha", "Zulu", "Missing"), CardBrowsing.ordered(cards, true).map { it.primary })
         val single = listOf(BrowsableCard("a", "A", CardValueDraft.parse(FieldType.PERIOD, "2024-03:2025")),
             BrowsableCard("b", "B", CardValueDraft.parse(FieldType.PERIOD, "2024-04:2024-05")))
-        assertEquals(listOf("A", "B"), CardBrowsing.ordered(single, "", false).map { it.primary })
+        assertEquals(listOf("A", "B"), CardBrowsing.ordered(single, false).map { it.primary })
     }
 }

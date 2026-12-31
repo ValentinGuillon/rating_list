@@ -109,8 +109,7 @@ class MainActivity : ComponentActivity() {
             val syncReport by cloud.syncReport.collectAsState()
             val cloudPhase by cloud.phase.collectAsState()
             val syncProblem = syncProblemNeedsAttention(syncReport, cloudPhase, cloudLink, sharedBinding, cloud.namespace)
-            val syncConflict = cloud.syncPreviewAvailable &&
-                syncConflictNeedsAttention(syncReport, cloudLink, sharedBinding, cloud.namespace)
+            val syncConflict = syncConflictNeedsAttention(syncReport, cloudLink, sharedBinding, cloud.namespace)
             val darkTheme = settings?.preferences?.darkTheme ?: systemDark
             val scope = rememberCoroutineScope()
             var writeFailed by remember { mutableStateOf(false) }
@@ -131,13 +130,13 @@ class MainActivity : ComponentActivity() {
                                 driveContent = { finish, saving ->
                                     val loaded = collectionState
                                     if (loaded?.isSuccess == true && profileState != null) {
-                                        // Use the same connection, legacy recovery and import
-                                        // controls as the normal Home dialog. The introduction
+                                        // Use the same shared-profile connection controls
+                                        // as the normal Home dialog. The introduction
                                         // stays in place until the explicit decision is saved.
                                         ProfileBackupHost(collectionRepository, repository,
                                             loaded.getOrThrow().isNotEmpty(), profileState,
                                             welcomeFinish = finish, welcomeSaving = saving) { _, _, cloudSection ->
-                                            cloudSection { /* A staged restore stays on this page. */ }
+                                            cloudSection()
                                         }
                                     } else {
                                         if (loaded?.isFailure == true) Text(stringResource(R.string.database_read_error))

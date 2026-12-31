@@ -17,7 +17,7 @@ internal class SyncCompactCheckpoint private constructor(val target: SyncRemoteT
     val root: SyncCommit, acknowledgements: Map<String, String>, private val bytes: ByteArray) {
     val acknowledgements: Map<String, String> = Collections.unmodifiableMap(acknowledgements.toSortedMap())
     val id: String = syncBytesHash(bytes)
-    val successorManifestHash: String = syncManifestHash(SyncEpochChain.verify(root.scope, listOf(root), emptyList()))
+    val successorManifestHash: String = syncManifestHash(SyncEpochChain.verify(root.scope, listOf(root)))
     val currentImages: Set<String> get() = root.content.imageHashes
     fun encode(): ByteArray = bytes.copyOf()
 
@@ -67,14 +67,13 @@ internal class SyncCompactCheckpoint private constructor(val target: SyncRemoteT
             inventory: SyncDeviceInventory): SyncRetirementPreparation? {
             require(target.scope == chain.origin)
             val head = chain.readyHead() ?: return null
-            if (chain.ledgers.any { it.uncoveredOldIds.isNotEmpty() } ||
-                chain.checkpointAncestry(head.id)?.size != chain.activeHistory.size ||
-                chain.staleAcceptances.any { it.target != target }) return null
-            val history = chain.retainedHistories.flatten()
-            if (history.size <= 1 || inventory.devices.size !in 1..MAX_DEVICES) return null
+            val history = chain.activeHistory
+            val graph = SyncGraph.build(history.associateBy { it.id }) ?: return null
+            if (history.any { !graph.isAncestor(it.id, head.id) }) return null
+            if (history.isEmpty() || (history.size == 1 && inventory.devices.values.none { it.status != SyncDeviceStatus.ACTIVE })) return null
             val registryHash = syncRetirementRegistryHash(target, inventory) ?: return null
             val active = inventory.devices.values.filter { it.status == SyncDeviceStatus.ACTIVE }
-            if (active.isEmpty()) return null // no live caller can authorize a transition
+            if (active.size !in 1..MAX_DEVICES) return null // only currently active acknowledgements are bounded
             val acks = linkedMapOf<String, String>()
             for (device in active) {
                 val receipt = device.acknowledgement ?: return null
@@ -84,7 +83,6 @@ internal class SyncCompactCheckpoint private constructor(val target: SyncRemoteT
                 acks[device.replicaId] = event.id
             }
             val link = SyncEpochLink.from(head)
-            if (chain.histories.any { it.first().scope == link.successor }) return null
             val root = SyncCommit.create(link.successor, emptyList(), head.content)
             val source = syncManifestHash(chain)
             val checkpoint = SyncCompactCheckpoint(target, source, registryHash, link, root, acks,
@@ -128,9 +126,16 @@ internal fun syncManifestHash(chain: SyncEpochChain): String =
  * Expiry changes the disposition and therefore the digest. Missing/invalid
  * receipts cannot be interpreted as expired, acknowledged, or disconnected. */
 internal fun syncRetirementRegistryHash(target: SyncRemoteTarget, inventory: SyncDeviceInventory): String? {
-    if (inventory.observedAt <= 0 || inventory.devices.size !in 1..SyncCompactCheckpoint.MAX_DEVICES) return null
-    val output = ByteArrayOutputStream()
-    DataOutputStream(output).use { out ->
+    if (inventory.observedAt <= 0 || inventory.devices.isEmpty()) return null
+    // Hash the complete observed disposition, even if many inactive
+    // identities have accumulated since a prior transition. Only active
+    // acknowledgement evidence is subject to MAX_DEVICES.
+    val digest = java.security.MessageDigest.getInstance("SHA-256")
+    val sink = object : java.io.OutputStream() {
+        override fun write(b: Int) {}
+        override fun write(b: ByteArray, off: Int, len: Int) {}
+    }
+    DataOutputStream(java.security.DigestOutputStream(sink, digest)).use { out ->
         out.writeUTF("RLS-RETIREMENT-REGISTRY-1")
         out.writeUTF(target.accountId); out.writeUTF(target.namespace); out.writeUTF(target.scope.profileId)
         for ((id, device) in inventory.devices.toSortedMap()) {
@@ -160,5 +165,5 @@ internal fun syncRetirementRegistryHash(target: SyncRemoteTarget, inventory: Syn
             }
         }
     }
-    return syncBytesHash(output.toByteArray())
+    return digest.digest().joinToString("") { "%02x".format(it.toInt() and 255) }
 }

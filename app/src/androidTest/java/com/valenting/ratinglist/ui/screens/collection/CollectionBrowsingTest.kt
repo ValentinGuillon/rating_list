@@ -84,7 +84,7 @@ class CollectionBrowsingTest {
                             savedSort = Triple(field, reverse, null)
                             savedStrategy = strategy
                             data = data.copy(collection = data.collection.copy(sortFieldId = field, descending = reverse,
-                                sortStrategy = strategy, searchCriteria = criteria, sortChoiceId = null, sortTagKeys = null))
+                                sortStrategy = strategy, searchCriteria = criteria))
                         }, onSorted = {}, onDeleteCards = { ids ->
                             deletedIds = ids
                             data = data.copy(cards = data.cards.filterNot { it.id in ids }, values = data.values.filterNot { it.cardId in ids })
@@ -886,7 +886,7 @@ class CollectionBrowsingTest {
         val promoted = fields.single { it.id == id }
         val ordered = listOf(promoted) + fields.filterNot { it.id == id }
         return copy(collection = collection.copy(sortFieldId = id,
-            descending = FieldType.valueOf(promoted.type).defaultSortDescending(), secondaryFieldId = collection.secondaryFieldId.takeUnless { it == id }, sortChoiceId = null),
+            descending = FieldType.valueOf(promoted.type).defaultSortDescending(), secondaryFieldId = collection.secondaryFieldId.takeUnless { it == id }),
             fields = ordered.mapIndexed { index, f -> f.copy(position = index, isPrimary = index == 0, sortable = index == 0 || f.sortable) })
     }
 

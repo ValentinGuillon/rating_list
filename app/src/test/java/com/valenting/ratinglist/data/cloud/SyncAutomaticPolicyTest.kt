@@ -22,11 +22,11 @@ import java.util.UUID
 class SyncAutomaticPolicyTest {
     private val account = DriveAccount("test@example.invalid", "account-a")
     private val head = ProfileHead.fresh().next()
-    private val link = CloudLink(account).sharedMode()
+    private val link = CloudLink(account)
     private fun id() = UUID.randomUUID().toString()
     private val binding = SyncEnrollmentRow(accountId = account.permissionId, namespace = "debug",
         profileId = head.profileId, epochId = id(), replicaId = id(), appliedCommitId = "a".repeat(64),
-        appliedStateId = head.stateId, journalRevision = 0, protocolVersion = 2)
+        appliedStateId = head.stateId, journalRevision = 0, protocolVersion = 1)
 
     @Test fun noAutomaticEnrollmentAndBothVariantsRemainIsolated() {
         assertNull(syncAutoTarget(link, null, "debug"))
@@ -39,14 +39,6 @@ class SyncAutomaticPolicyTest {
         assertNull(syncAutoTarget(link.copy(account = account.copy(permissionId = "other")), release, "release"))
         assertNull(syncAutoTarget(link, binding.copy(namespace = "release"), "debug"))
         assertNull(syncAutoTarget(link.copy(account = account.copy(permissionId = "other")), binding, "debug"))
-    }
-
-    @Test fun durableBindingOverridesOldModeButCannotAuthorizeLegacyBackup() {
-        val old = CloudLink(account, generation = link.generation, automatic = true, choiceRequired = true)
-        val target = SyncAutoTarget(link.generation, binding.replicaId)
-        assertEquals(target, syncAutoTarget(old, binding, "debug"))
-        assertEquals(target, syncAutoTarget(link, binding, "debug"))
-        assertFalse(old.allowsUpload(head.asState(), true, true))
     }
 
     @Test fun staleWorkerIdentityChangesOnReconnectAndDetachRejoin() {
@@ -63,7 +55,7 @@ class SyncAutomaticPolicyTest {
     @Test fun onlySharedContentIdentityNotReceiptsOrJournalObservationsTriggersWork() {
         val state = head.asState()
         val change = syncAutoChange(link, binding, state, "debug", false)!!
-        assertEquals(change, syncAutoChange(link.copy(receipt = CloudReceipt(head.profileId, head.stateId, id(), 123)),
+        assertEquals(change, syncAutoChange(link,
             binding.copy(journalRevision = 2), head.asState(head.stateId, id(), 123), "debug", false))
         val newHead = head.next()
         val edited = syncAutoChange(link, binding.copy(appliedStateId = newHead.stateId, journalRevision = 3), newHead.asState(), "debug", false)!!

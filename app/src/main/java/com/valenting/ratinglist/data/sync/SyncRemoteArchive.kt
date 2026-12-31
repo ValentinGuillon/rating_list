@@ -29,15 +29,6 @@ internal data class SyncRemoteTarget(val accountId: String, val namespace: Strin
     val commitPrefix get() = "${prefix}${scope.profileId}-${scope.epochId}-commit-"
     fun commitName(id: String) = "$commitPrefix$id.bin"
     fun imageName(hash: String) = "${prefix}image-$hash"
-    // Proposals are not causal records. Keep them outside the reserved
-    // profile commit/link/proof prefix used by the durable read fence.
-    val staleProposalPrefix get() = "${prefix}stale-proposal-${scope.profileId}-${scope.epochId}-"
-    fun staleProposalName(id: String) = "$staleProposalPrefix$id.bin"
-    // Archival copies are not causal records or proof of a new generation.
-    val historyArchivePrefix get() = "${prefix}history-archive-${scope.profileId}-${scope.epochId}-"
-    fun historyArchiveName(id: String) = "$historyArchivePrefix$id.bin"
-    val staleAcceptancePrefix get() = "${prefix}${scope.profileId}-${scope.epochId}-stale-acceptance-"
-    fun staleAcceptanceName(id: String) = "$staleAcceptancePrefix$id.bin"
 }
 
 /** A verified observation, not an instruction to apply or acknowledge it.
@@ -79,7 +70,7 @@ internal class SyncRemoteArchive private constructor(private val files: CloudFil
     }
 
     private data class Inventory(val commits: List<SyncCommit>, val byName: Map<String, List<CloudFile>>, val wireBytes: Long,
-        val fileCount: Int = byName.values.sumOf { it.size })
+        val fileCount: Int = byName.values.sumOf { it.size }, val retiredImages: Set<String> = emptySet())
     private class LogicalBudget {
         private val hashes = mutableSetOf<String>()
         private var bytes = 0L
@@ -177,15 +168,9 @@ internal class SyncRemoteArchive private constructor(private val files: CloudFil
         }
         if (parsed.isNotEmpty()) throw SyncRemoteHistoryBlocked(SyncBlock.INVALID_GRAPH)
         validateHistory(known.values, required)
-        return Inventory(frozen(known.values), byName, wireBytes, listed.size)
+        return Inventory(frozen(known.values), byName, wireBytes, listed.size, files.retiredImageHashes.toSet())
     }
 
-    private fun imageHashes(commits: Collection<SyncCommit>): Set<String> = buildSet {
-        for (commit in commits) {
-            addAll(commit.content.imageHashes)
-            BackupLimits.checkImageCount(size)
-        }
-    }
     private fun imageFiles(inventory: Inventory, hash: String): List<CloudFile> {
         require(digest.matches(hash))
         val name = target.imageName(hash)
@@ -225,10 +210,17 @@ internal class SyncRemoteArchive private constructor(private val files: CloudFil
         observed.commits
     }
 
-    private suspend fun verifyImages(inventory: Inventory, extraBytes: Long = 0) {
+    private fun permittedMissing(inventory: Inventory): Set<String> =
+        inventory.retiredImages.filterTo(mutableSetOf()) { target.imageName(it) !in inventory.byName }
+
+    private fun requiredImages(inventory: Inventory, commits: Collection<SyncCommit> = inventory.commits): Set<String> =
+        syncRequiredOriginals(target.scope, commits, permittedMissing(inventory)).also { BackupLimits.checkImageCount(it.size) }
+
+    private suspend fun verifyImages(inventory: Inventory,
+        hashes: Set<String> = requiredImages(inventory)) {
+        BackupLimits.checkImageCount(hashes.size)
         val budget = BackupLimits.contentBudget()
-        budget.add(extraBytes)
-        for (hash in imageHashes(inventory.commits)) {
+        for (hash in hashes) {
             currentCoroutineContext().ensureActive()
             val candidates = imageFiles(inventory, hash)
             require(candidates.isNotEmpty()) { "Missing remote original" }
@@ -246,13 +238,17 @@ internal class SyncRemoteArchive private constructor(private val files: CloudFil
         require(chain.origin == target.scope)
         val listed = files.list()
         require(listed.size <= MAX_FILES && listed.map { it.id }.distinct().size == listed.size)
-        return Inventory(chain.retainedHistories.flatten(), listed.filter { it.name.startsWith(target.prefix) }.groupBy { it.name }, 0, listed.size)
+        return Inventory(chain.activeHistory, listed.filter { it.name.startsWith(target.prefix) }.groupBy { it.name }, 0,
+            listed.size, files.retiredImageHashes.toSet())
     }
 
     /** Check the UNION of required originals, not a separate image budget
      * for each epoch. Only an already verified complete chain is accepted. */
-    internal suspend fun verifyChainImages(chain: SyncEpochChain) = withContext(Dispatchers.IO) {
-        verifyImages(chainInventory(chain), chain.staleAcceptances.sumOf { it.packet.byteSize.toLong() })
+    internal suspend fun verifyChainImages(chain: SyncEpochChain): Set<String> = withContext(Dispatchers.IO) {
+        val inventory = chainInventory(chain)
+        val omitted = chain.omittedOriginals(permittedMissing(inventory))
+        verifyImages(inventory, hashes = chain.requiredImageHashes - omitted)
+        omitted
     }
 
     /** Preflight the union of ALL historical and proposed images before any
@@ -262,10 +258,11 @@ internal class SyncRemoteArchive private constructor(private val files: CloudFil
         original: (String) -> File) = withContext(Dispatchers.IO) {
         proposed.requireExtends(before)
         val inventory = chainInventory(proposed)
-        val existing = before.requiredImageHashes
+        val existing = before.requiredImageHashes - before.omittedOriginals(permittedMissing(inventory))
         val budget = BackupLimits.contentBudget()
-        budget.add(proposed.staleAcceptances.sumOf { it.packet.byteSize.toLong() })
-        for (hash in imageHashes(inventory.commits).sorted()) {
+        val needed = proposed.requiredImageHashes - proposed.omittedOriginals(permittedMissing(inventory))
+        BackupLimits.checkImageCount(needed.size)
+        for (hash in needed.sorted()) {
             currentCoroutineContext().ensureActive()
             val candidates = imageFiles(inventory, hash)
             if (candidates.isEmpty()) {
@@ -278,78 +275,21 @@ internal class SyncRemoteArchive private constructor(private val files: CloudFil
         }
     }
 
-    /** Before a marker-first recovery, prove the exact missing result fits
-     * the captured physical history as well as the logical graph. The later
-     * actual upload repeats these checks; a racing writer can still consume
-     * the remaining capacity, so this is not a reservation. */
-    internal suspend fun preflightRecoveryResult(result: SyncCommit, history: List<SyncCommit>) = withContext(Dispatchers.IO) {
-        require(result.scope == target.scope && result.kind == SyncCommitKind.RECOVERY && history.none { it.id == result.id })
-        val observed = inventory(history.map { it.id }.toSet())
-        require(observed.commits.toSet() == history.toSet()) { "Recovery result history changed" }
-        val all = history + result
-        validateHistory(all)
-        val budget = LogicalBudget()
-        all.forEach { budget.add(it.content) }
-        val physical = observed.byName.filterKeys { it.startsWith(target.commitPrefix) }.values.sumOf { it.size.toLong() }
-        require(physical < SyncGraph.MAX_OBSERVATIONS) { "Remote sync observation limit" }
-        val bytes = SyncWireCommit.encode(result, all.associateBy { it.id })
-        require(bytes.size <= MAX_WIRE_HISTORY - observed.wireBytes) { "Remote sync wire limit" }
-    }
-
-    internal suspend fun stageChainImages(chain: SyncEpochChain, store: ImageBlobStore, draft: String): Set<String> =
-        withContext(Dispatchers.IO) { stageImages(chainInventory(chain), store, draft, extraBytes = chain.staleAcceptances.sumOf { it.packet.byteSize.toLong() }) }
-
-    /** Exact packet image union, including originals no longer in the
-     * proposed result. A packet is not an edit or a retention receipt.
-     * Validate the entire union and capacity before uploading any originals. */
-    internal suspend fun prepareStaleImages(chain: SyncEpochChain, packet: SyncStaleRecoveryPackage,
-        reserveFiles: Int, original: (String) -> File, upload: Boolean) = withContext(Dispatchers.IO) {
-        require(reserveFiles in 0..1 && packet.requiredImageHashes.containsAll(chain.requiredImageHashes))
-        val observed = chainInventory(chain)
-        val existing = chain.requiredImageHashes
-        val budget = BackupLimits.contentBudget()
-        budget.add(chain.staleAcceptances.sumOf { it.packet.byteSize.toLong() } + packet.byteSize.toLong())
-        BackupLimits.checkImageCount(packet.requiredImageHashes.size)
-        val missing = linkedMapOf<String, Pair<File, Long>>()
-        for (hash in packet.requiredImageHashes.sorted()) {
-            currentCoroutineContext().ensureActive()
-            val candidates = imageFiles(observed, hash)
-            if (candidates.isEmpty()) {
-                require(hash !in existing) { "Missing original of a committed remote state" }
-                val file = original(hash)
-                val size = localImage(file, hash)
-                budget.add(size)
-                missing[hash] = file to size
-            } else {
-                budget.add(candidates.first().size)
-                candidates.forEach { verifyRemoteImage(it, hash) }
-            }
+    internal data class StagedChainImages(val staged: Set<String>, val omitted: Set<String>)
+    internal suspend fun stageChainImages(chain: SyncEpochChain, store: ImageBlobStore, draft: String): StagedChainImages =
+        withContext(Dispatchers.IO) {
+            val inventory = chainInventory(chain)
+            val omitted = chain.omittedOriginals(permittedMissing(inventory))
+            StagedChainImages(stageImages(inventory, store, draft, chain.requiredImageHashes - omitted), omitted)
         }
-        require(observed.fileCount.toLong() + missing.size + reserveFiles <= MAX_FILES) { "Remote proposal file limit" }
-        if (upload) for ((hash, pair) in missing) {
-            currentCoroutineContext().ensureActive()
-            val (file, size) = pair
-            require(localImage(file, hash) == size)
-            val name = target.imageName(hash)
-            val saved = files.create(name, file, properties(hash))
-            require(checkedFile(saved, name, ImageBlobStore.MAX_IMAGE_BYTES) == hash && saved.size == size)
-            verifyRemoteImage(saved, hash)
-        }
-    }
-
-    internal suspend fun stageStaleImages(chain: SyncEpochChain, packet: SyncStaleRecoveryPackage,
-        store: ImageBlobStore, draft: String): Set<String> = withContext(Dispatchers.IO) {
-        stageImages(chainInventory(chain), store, draft, packet.requiredImageHashes, chain.staleAcceptances.sumOf { it.packet.byteSize.toLong() } + packet.byteSize.toLong())
-    }
 
     private suspend fun stageImages(observed: Inventory, store: ImageBlobStore, draft: String,
-        hashes: Set<String> = imageHashes(observed.commits), extraBytes: Long = 0): Set<String> {
+        hashes: Set<String> = requiredImages(observed)): Set<String> {
         BackupLimits.checkImageCount(hashes.size)
         val images = hashes.sorted().associateWith { hash ->
             imageFiles(observed, hash).also { require(it.isNotEmpty()) { "Missing remote original" } }
         }
         val budget = BackupLimits.contentBudget()
-        budget.add(extraBytes)
         images.values.forEach { budget.add(it.first().size) }
         val staged = linkedSetOf<String>()
         for ((hash, candidates) in images) {
@@ -419,8 +359,8 @@ internal class SyncRemoteArchive private constructor(private val files: CloudFil
                 totalWire += it.size
             }
         }
-        val existing = imageHashes(observed.commits)
-        val images = imageHashes(all.values).sorted()
+        val existing = requiredImages(observed)
+        val images = requiredImages(observed, all.values).sorted()
         val missing = linkedMapOf<String, File>()
         val sizes = linkedMapOf<String, Long>()
         val budget = BackupLimits.contentBudget()

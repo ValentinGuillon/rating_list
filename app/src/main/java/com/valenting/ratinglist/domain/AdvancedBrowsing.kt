@@ -15,7 +15,7 @@ data class SortOptions(val entry: EntryOrder, val axis: PeriodAxis = PeriodAxis.
     fun encode(): String = "${axis.name}:${entry.name}"
     companion object {
         fun initial(type: FieldType) = SortOptions(when (type) {
-            FieldType.DATE, FieldType.PERIOD, FieldType.DATES, FieldType.PERIODS -> EntryOrder.MINIMUM
+            FieldType.DATE, FieldType.PERIOD -> EntryOrder.MINIMUM
             FieldType.TAGS -> EntryOrder.ALPHABETICAL
             else -> EntryOrder.FIRST
         })

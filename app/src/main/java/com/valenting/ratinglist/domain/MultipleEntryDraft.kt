@@ -4,7 +4,7 @@ package com.valenting.ratinglist.domain
  * Identical values remain separate entries, and all mutations are by row index. */
 object MultipleEntryDraft {
     fun supports(type: FieldType): Boolean = type in listOf(FieldType.NUMBER,
-        FieldType.DATE, FieldType.DATES, FieldType.PERIOD, FieldType.PERIODS, FieldType.DURATION)
+        FieldType.DATE, FieldType.PERIOD, FieldType.DURATION)
 
     private fun separator(type: FieldType): Char {
         require(supports(type))

@@ -73,7 +73,8 @@ private object Routes {
     const val HOME = "home"
     const val REMINDERS = "reminders/{batch}"
     fun reminders(batch: String = "home") = "reminders/$batch"
-    const val CREATE = "create-collection"
+    const val CREATE = "create-collection?hidden={hidden}"
+    fun createCollection(hidden: Boolean = false) = "create-collection?hidden=$hidden"
     const val ARCHIVES = "archived-collections"
     const val COLLECTION = "collection/{id}"
     const val EDIT = "edit-template/{id}"
@@ -95,7 +96,7 @@ fun RatingListNavigation(repository: CollectionRepository, collections: List<Col
     onImport: (() -> Unit)? = null, onExport: (() -> Unit)? = null, onToggleTimeFormat: (() -> Unit)? = null,
     notificationBatchId: String? = null, onNotificationOpened: () -> Unit = {},
     backupState: ProfileStateEntity? = null,
-    cloudSection: (@Composable (onClose: () -> Unit) -> Unit)? = null, sharedProfile: Boolean = false,
+    cloudSection: (@Composable () -> Unit)? = null, sharedProfile: Boolean = false,
     syncConflict: Boolean = false, syncProblem: Boolean = false, homeMenuRequired: Boolean = false,
     onAcknowledgeHomeMenu: suspend () -> Unit = {}) {
     val nav = rememberNavController()
@@ -111,6 +112,8 @@ fun RatingListNavigation(repository: CollectionRepository, collections: List<Col
         }
     }
     var refreshVersion by remember { mutableIntStateOf(0) }
+    // Session-local presentation mode, never part of preferences, exports or Drive.
+    var hiddenMode by rememberSaveable { mutableStateOf(false) }
     // Every actual shared-content mutation, including a remote application,
     // advances the durable local head. Ignore mere backup receipts; local
     // browsing preference writes still use the existing explicit refresh.
@@ -185,17 +188,26 @@ fun RatingListNavigation(repository: CollectionRepository, collections: List<Col
     ) {
         composable(Routes.HOME) {
             val reminderChange by reminderRuntime.changes.collectAsState()
-            val hasActiveReminders by produceState(false, reminderRuntime, reminderChange) {
-                value = try { reminderRuntime.view(null).entries.any { it.reason == null } }
+            val reminderStatus by produceState(false to false, reminderRuntime, reminderChange) {
+                value = try {
+                    val active = reminderRuntime.view(null).entries.filter { it.reason == null }
+                    active.any { !it.row.snapshot.collection.hidden } to active.isNotEmpty()
+                }
                 catch (e: CancellationException) { throw e }
-                catch (_: Exception) { false }
+                catch (_: Exception) { false to false }
             }
+            val hasActiveReminders = if (hiddenMode) reminderStatus.second else reminderStatus.first
             NavigationPage { HomeScreen(darkTheme = currentDarkTheme, onToggleTheme = { toggleTheme() }, onToggleLanguage = { toggleLanguage() },
                 preferencesAvailable = currentPreferencesAvailable,
-                collections = currentCollections.filterNot { it.archived }.map { HomeCollection(it.id, it.name, it.cardCount) },
-                hasArchives = currentCollections.any { it.archived },
-                onOpenCollection = { id -> if (nav.currentDestination?.route == Routes.HOME) openCollection(id) },
-                onAddCollection = { if (nav.currentDestination?.route == Routes.HOME) nav.navigate(Routes.CREATE) },
+                collections = currentCollections.filterNot { it.archived }.map { HomeCollection(it.id, it.name, it.cardCount, it.hidden) },
+                hasArchives = currentCollections.any { it.archived && (hiddenMode || !it.hidden) },
+                onOpenCollection = { id -> if (nav.currentDestination?.route == Routes.HOME &&
+                    currentCollections.any { it.id == id && !it.archived && (hiddenMode || !it.hidden) }) openCollection(id) },
+                onAddCollection = { if (nav.currentDestination?.route == Routes.HOME) nav.navigate(Routes.createCollection()) },
+                hiddenMode = hiddenMode,
+                onEnableHiddenMode = { if (nav.currentDestination?.route == Routes.HOME) hiddenMode = true },
+                onDisableHiddenMode = { hiddenMode = false },
+                onAddHiddenCollection = { if (hiddenMode && nav.currentDestination?.route == Routes.HOME) nav.navigate(Routes.createCollection(true)) },
                 onArchives = { if (nav.currentDestination?.route == Routes.HOME) nav.navigate(Routes.ARCHIVES) },
                 onImport = importProfile, onExport = exportProfile, onToggleTimeFormat = toggleTimeFormat,
                 onReminders = { if (nav.currentDestination?.route == Routes.HOME) nav.navigate(Routes.reminders()) },
@@ -203,7 +215,8 @@ fun RatingListNavigation(repository: CollectionRepository, collections: List<Col
                 sharedProfile = currentSharedProfile, syncConflict = currentSyncConflict, syncProblem = currentSyncProblem,
                 homeMenuRequired = currentHomeMenuRequired,
                 onAcknowledgeHomeMenu = { acknowledgeHomeMenu() },
-                onReorderCollections = { original, ordered -> repository.reorderCollections(original, ordered) }) }
+                onReorderCollections = { original, ordered -> repository.reorderCollections(original, ordered, includeHidden = hiddenMode) },
+                onSetCollectionHidden = { id, hidden -> repository.setCollectionHidden(id, hidden) }) }
         }
         composable(Routes.REMINDERS, arguments = listOf(navArgument("batch") { type = NavType.StringType })) { entry ->
             val batch = entry.arguments?.getString("batch")?.takeUnless { it == "home" }
@@ -212,20 +225,21 @@ fun RatingListNavigation(repository: CollectionRepository, collections: List<Col
                     nav.navigate(Routes.card(collectionId, cardId))
                     rememberSession(order.keys.toList(), order, reminderFields)
                 }
-            }) }
+            }, includeHidden = hiddenMode) }
         }
-        composable(Routes.CREATE) { entry ->
-            NavigationPage { CreateCollectionDestination(repository, entry, onBack = { if (nav.currentBackStackEntry == entry) nav.popBackStack() },
+        composable(Routes.CREATE, arguments = listOf(navArgument("hidden") { type = NavType.BoolType; defaultValue = false })) { entry ->
+            val hidden = entry.arguments?.getBoolean("hidden") == true
+            NavigationPage { CreateCollectionDestination(repository, entry, hidden, hiddenMode, onBack = { if (nav.currentBackStackEntry == entry) nav.popBackStack() },
                 onSaved = { id -> if (nav.currentBackStackEntry == entry) openCollection(id, Routes.CREATE) }) }
         }
         composable(Routes.ARCHIVES) { entry ->
-            NavigationPage { ArchiveDestination(repository, contentHead, refreshVersion,
+            NavigationPage { ArchiveDestination(repository, contentHead, refreshVersion, hiddenMode,
                 onBack = { if (nav.currentBackStackEntry == entry) nav.popBackStack() },
                 onRestored = { id -> if (nav.currentBackStackEntry == entry) openCollection(id, Routes.ARCHIVES) }) }
         }
         composable(Routes.COLLECTION, arguments = listOf(navArgument("id") { type = NavType.StringType })) { entry ->
             val id = requireNotNull(entry.arguments?.getString("id"))
-            NavigationPage { CollectionDestination(repository, id, currentCollections, refreshVersion, contentHead, currentEntry == entry,
+            NavigationPage { CollectionDestination(repository, id, currentCollections.filter { hiddenMode || !it.hidden }, refreshVersion, contentHead, currentEntry == entry,
                 onBack = { if (nav.currentBackStackEntry == entry) nav.popBackStack() }, onEdit = { if (nav.currentBackStackEntry == entry) nav.navigate(Routes.edit(id)) },
                 onChanged = { refreshVersion++ },
                 onAddCard = { if (nav.currentBackStackEntry == entry) nav.navigate(Routes.createCard(id)) },
@@ -279,7 +293,7 @@ fun RatingListNavigation(repository: CollectionRepository, collections: List<Col
         }
         composable(Routes.EDIT, arguments = listOf(navArgument("id") { type = NavType.StringType })) { entry ->
             val id = requireNotNull(entry.arguments?.getString("id"))
-            NavigationPage { TemplateEditDestination(repository, entry, editorLeases, id, currentCollections,
+            NavigationPage { TemplateEditDestination(repository, entry, editorLeases, id, currentCollections.filter { hiddenMode || !it.hidden },
                 onBack = { nav.popBackStack() }, onSaved = { refreshVersion++; nav.popBackStack() }) }
         }
     }
@@ -422,7 +436,7 @@ private fun CollectionReadUnavailable(loading: Boolean, failed: Boolean, onBack:
 }
 
 @Composable
-private fun CreateCollectionDestination(repository: CollectionRepository, entry: NavBackStackEntry,
+private fun CreateCollectionDestination(repository: CollectionRepository, entry: NavBackStackEntry, hidden: Boolean, includeHidden: Boolean,
     onBack: () -> Unit, onSaved: (String) -> Unit) {
     if (RecoverCommittedEditor(entry, { onSaved(requireNotNull(it)) }, onBack)) return
     // The creation route already holds an editor lease. Do not rebind a
@@ -435,20 +449,22 @@ private fun CreateCollectionDestination(repository: CollectionRepository, entry:
     val read = result?.getOrNull()
     if (read == null) CollectionReadUnavailable(result == null, result?.isFailure == true, onBack)
     else if (!rememberSyncDraftBase(read.stamp)) StaleRestoredEditor(onBack)
-    else TemplateCreationScreen(read.data, onBack = onBack,
+    else TemplateCreationScreen(read.data.filter { includeHidden || !it.hidden }, onBack = onBack,
+        creationHidden = hidden,
         onCreate = { draft ->
             val id = repository.createCollection(draft.name, draft.fields.map { it.toFieldDraft() }, draft.secondaryIndex(),
-                expectedBrowseStamp = read.stamp)
+                expectedBrowseStamp = read.stamp, hidden = hidden)
             entry.savedStateHandle[EDITOR_COMMIT_RESULT] = id
             id
         }, onRestore = { id ->
+            require(read.data.any { it.id == id && it.archived && it.hidden == hidden })
             repository.restoreArchivedCollection(id, expectedBrowseStamp = read.stamp)
             entry.savedStateHandle[EDITOR_COMMIT_RESULT] = id
         }, onSaved = onSaved)
 }
 
 @Composable
-private fun ArchiveDestination(repository: CollectionRepository, contentHead: String?, refreshVersion: Int,
+private fun ArchiveDestination(repository: CollectionRepository, contentHead: String?, refreshVersion: Int, includeHidden: Boolean,
     onBack: () -> Unit, onRestored: (String) -> Unit) {
     val result by produceState<Result<BrowseRead<List<CollectionSummary>>>?>(null, repository, contentHead, refreshVersion) {
         value = try { Result.success(repository.readBrowseCollections()) }
@@ -457,7 +473,7 @@ private fun ArchiveDestination(repository: CollectionRepository, contentHead: St
     }
     val read = result?.getOrNull()
     if (read == null) CollectionReadUnavailable(result == null, result?.isFailure == true, onBack)
-    else ArchivedCollectionsScreen(read.data, onBack,
+    else ArchivedCollectionsScreen(read.data.filter { includeHidden || !it.hidden }, onBack,
         onRestore = { repository.restoreArchivedCollection(it, expectedBrowseStamp = read.stamp) },
         onDelete = { repository.deleteArchivedCollection(it, expectedBrowseStamp = read.stamp) },
         onRestored = onRestored, confirmationStamp = read.stamp)

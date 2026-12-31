@@ -21,8 +21,7 @@ import java.io.File
 @RunWith(AndroidJUnit4::class)
 class SyncJournalTest {
     private val context get() = InstrumentationRegistry.getInstrumentation().targetContext
-    private fun open(name: String) = Room.databaseBuilder(context, RatingListDatabase::class.java, name)
-        .addMigrations(MIGRATION_15_16, MIGRATION_16_17, MIGRATION_17_18, MIGRATION_18_19, MIGRATION_19_20, MIGRATION_20_21).build()
+    private fun open(name: String) = Room.databaseBuilder(context, RatingListDatabase::class.java, name).build()
     private suspend fun seed(repo: CollectionRepository): String = repo.createCollection("Films",
         listOf(FieldDraft("Title", FieldType.TEXT, isPrimary = true), FieldDraft("Notes", FieldType.LONG_TEXT)))
     private suspend fun enroll(db: RatingListDatabase, repo: CollectionRepository): SyncJournalSnapshot =
@@ -72,7 +71,7 @@ class SyncJournalTest {
                 assertEquals(3, saved.pendingIds.size)
                 assertEquals(initial.enrollment.replicaId, saved.enrollment.replicaId)
                 assertEquals(repo.initializeProfileState().stateId, saved.enrollment.appliedStateId)
-                repo.updateSorting(id, primary.id, true)
+                repo.updateAdvancedSorting(id, primary.id, true, "DEFAULT", "")
                 repo.renameCollection(id, "New name")
                 val backup = requireNotNull(repo.exportProfile(AppPreferences()).metadata)
                 assertTrue(repo.recordSuccessfulBackup(backup).coversCurrent)

@@ -38,17 +38,19 @@ class PartialDateTest {
         assertFalse(CardValueDraft.valid(FieldType.DATE, "2024-02-30"))
         assertNull(CardValueDraft.parse(FieldType.DATE, ""))
         assertEquals(9, FieldType.selectable.size)
-        assertTrue(FieldType.PERIOD in FieldType.selectable && FieldType.DATE in FieldType.selectable)
-        assertFalse(FieldType.PERIODS in FieldType.selectable || FieldType.DATES in FieldType.selectable)
-        assertFalse(FieldType.YEAR_PERIOD in FieldType.selectable)
-        assertTrue(FieldType.YEAR !in FieldType.selectable && FieldType.MONTH_YEAR !in FieldType.selectable && FieldType.YEARS !in FieldType.selectable)
+        assertEquals(FieldType.entries.toList(), FieldType.selectable)
+        assertEquals(listOf("TEXT", "LONG_TEXT", "NUMBER", "DATE", "PERIOD", "DURATION", "CHOICE", "TAGS", "IMAGES"),
+            FieldType.entries.map { it.name })
+        listOf("YEAR", "MONTH_YEAR", "YEARS", "YEAR_PERIOD", "DATES", "PERIODS").forEach {
+            assertThrows(IllegalArgumentException::class.java) { FieldType.valueOf(it) }
+        }
     }
     @Test fun sortingUsesPrecisionAndEarliestDateThenPrimary() {
         fun card(name: String, raw: String) = BrowsableCard(name, name, CardValueDraft.parse(FieldType.DATE, raw))
         val cards = listOf(card("Zulu", "2000,2024"), card("Alpha", "2000,2025"), card("Month", "2000-04"), card("Full", "2000-04-05"), card("Missing", ""))
-        assertEquals(listOf("Alpha", "Zulu", "Month", "Full", "Missing"), CardBrowsing.ordered(cards, "", false).map { it.primary })
-        assertEquals(listOf("Full", "Month", "Alpha", "Zulu", "Missing"), CardBrowsing.ordered(cards, "", true).map { it.primary })
-        val single = listOf(BrowsableCard("a", "A", FieldValue.Date(PartialDate(2024, 4))), BrowsableCard("b", "B", FieldValue.Date(PartialDate(2024, 3, 30))))
-        assertEquals(listOf("B", "A"), CardBrowsing.ordered(single, "", false).map { it.primary })
+        assertEquals(listOf("Alpha", "Zulu", "Month", "Full", "Missing"), CardBrowsing.ordered(cards, false).map { it.primary })
+        assertEquals(listOf("Full", "Month", "Alpha", "Zulu", "Missing"), CardBrowsing.ordered(cards, true).map { it.primary })
+        val single = listOf(BrowsableCard("a", "A", FieldValue.Dates(listOf(PartialDate(2024, 4)))), BrowsableCard("b", "B", FieldValue.Dates(listOf(PartialDate(2024, 3, 30)))))
+        assertEquals(listOf("B", "A"), CardBrowsing.ordered(single, false).map { it.primary })
     }
 }

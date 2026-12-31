@@ -44,8 +44,8 @@ class SyncDeltaCodecTest {
             assertEquals(bytes.size, SyncContentCodec.encodedSize(content))
             assertEquals(content, SyncContentCodec.decode(bytes))
         }
-        // Produced by the actual R5 codec before this storage revision.
-        assertEquals("d5069493e76de1aea08e66dcdb3ef3fd9ae4028f9db38fd132481f199e898757",
+        // Golden encoding of the initial public full-content format.
+        assertEquals("fd8e2ea101fe07e24d5d94ff9348d2a7f663b2954b6a08836d5e196fc8253316",
             syncBytesHash(SyncContentCodec.encode(shared(sample))))
         val patch = roundTrip(shared(sample), shared(sample.rename("Other")))
         assertTrue(runCatching { SyncContentCodec.decode(patch) }.isFailure)
