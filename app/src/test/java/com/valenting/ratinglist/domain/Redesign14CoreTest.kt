@@ -27,8 +27,8 @@ class Redesign14CoreTest {
             BrowsableCard("other", "Other", FieldValue.Text("B"), addedAt = 1),
             BrowsableCard("empty", "Empty", null, addedAt = 100))
         val tied = listOf("different", "id-a", "id-z", "unknown", "id-b")
-        assertEquals(tied + listOf("other", "empty"), CardBrowsing.ordered(rows, "", false, secondaryType = FieldType.TEXT).map { it.id })
-        assertEquals(listOf("other") + tied + "empty", CardBrowsing.ordered(rows, "", true, secondaryType = FieldType.TEXT).map { it.id })
+        assertEquals(tied + listOf("other", "empty"), CardBrowsing.ordered(rows, false, secondaryType = FieldType.TEXT).map { it.id })
+        assertEquals(listOf("other") + tied + "empty", CardBrowsing.ordered(rows, true, secondaryType = FieldType.TEXT).map { it.id })
     }
 
     @Test fun frozenCardOrderSkipsDeletedAndPrefersPreviousAfterDeletion() {

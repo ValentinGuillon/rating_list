@@ -5,12 +5,12 @@ import java.nio.ByteBuffer
 import java.util.zip.Deflater
 import java.util.zip.Inflater
 
-/** Optional local-only, lossless wrapper for existing RLSC/RLSD payloads.
+/** Optional local-only, lossless wrapper for RPSC/RPSD payloads.
  * It never changes a canonical content fingerprint, delta dependency, causal
- * commit, portable backup, or Drive wire bytes. Old raw payloads remain valid.
+ * commit, portable backup, or Drive wire bytes. Raw public payloads remain valid.
  * Do not use compressed length as a bound on decoded or reconstructed work. */
 internal object SyncJournalPayload {
-    private const val MAGIC = 0x524C535A // RLSZ
+    internal const val MAGIC = 0x5250535A // RPSZ
     private const val VERSION = 1
     private const val HEADER = 12
     private const val MIN_SAVING = 64
@@ -18,7 +18,7 @@ internal object SyncJournalPayload {
     private const val MIN_COMPRESS = 1024
 
     private fun canonicalHeader(bytes: ByteArray): Boolean = bytes.size >= 12 &&
-        ByteBuffer.wrap(bytes).int in setOf(0x524C5343, 0x524C5344)
+        ByteBuffer.wrap(bytes).int in setOf(SyncContentCodec.MAGIC, SyncContentCodec.DELTA_MAGIC)
 
     /** The caller supplies verified canonical raw bytes. If compression does
      * not make a meaningful saving, keep the exact existing representation. */

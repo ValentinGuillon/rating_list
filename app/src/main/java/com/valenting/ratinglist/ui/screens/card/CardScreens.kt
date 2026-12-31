@@ -56,10 +56,7 @@ import com.valenting.ratinglist.ui.screens.template.labelResource
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import java.time.Year
-import java.time.Month
 import java.time.LocalDateTime
-import java.time.format.TextStyle
 
 private val CheckedFieldsSaver = listSaver<List<String>, String>(save = { it }, restore = { it.toList() })
 
@@ -86,23 +83,12 @@ internal fun formatCardValue(field: FieldEntity, raw: String, options: List<Choi
         FieldType.TAGS -> TagValues.decode(raw).joinToString(if (multiline) "\n" else ", ")
         FieldType.IMAGES -> resources.getString(R.string.image_value_count, ImageValues.decode(raw).size)
         FieldType.NUMBER -> MultipleEntryDraft.filledRows(FieldType.NUMBER, raw).joinToString(if (multiline) "\n" else "; ")
-        FieldType.MONTH_YEAR -> (CardValueDraft.parse(FieldType.MONTH_YEAR, raw) as FieldValue.MonthYear).let {
-            "${monthLabel(it.month, locale)} ${it.year}"
-        }
-        FieldType.YEARS -> CollectionRules.decodeYears(raw).joinToString(if (multiline) "\n" else ", ")
-        FieldType.DATE, FieldType.DATES -> MultipleEntryDraft.filledRows(FieldType.DATE, raw).map { DateDisplay.format(PartialDate.decode(it), locale, use24HourClock, dayLabel) }.joinToString(if (multiline) "\n" else "; ")
-        FieldType.PERIOD, FieldType.PERIODS -> MultipleEntryDraft.filledRows(FieldType.PERIOD, raw).map { periodLabel(PartialPeriod.decode(it), locale, use24HourClock, dayLabel, presentLabel) }.joinToString(if (multiline) "\n" else "; ")
+        FieldType.DATE -> MultipleEntryDraft.filledRows(FieldType.DATE, raw).map { DateDisplay.format(PartialDate.decode(it), locale, use24HourClock, dayLabel) }.joinToString(if (multiline) "\n" else "; ")
+        FieldType.PERIOD -> MultipleEntryDraft.filledRows(FieldType.PERIOD, raw).map { periodLabel(PartialPeriod.decode(it), locale, use24HourClock, dayLabel, presentLabel) }.joinToString(if (multiline) "\n" else "; ")
         FieldType.DURATION -> MultipleEntryDraft.filledRows(FieldType.DURATION, raw).map { standaloneDurationLabel(StandaloneDuration.decode(it), resources) }.joinToString(if (multiline) "\n" else "; ")
-        FieldType.YEAR_PERIOD -> raw.replace(":", "–")
         else -> raw
     }
 }
-
-@Composable
-private fun monthLabel(month: Int): String = monthLabel(month, LocalResources.current.configuration.locales[0])
-
-private fun monthLabel(month: Int, locale: java.util.Locale): String =
-    Month.of(month).getDisplayName(TextStyle.FULL, locale).replaceFirstChar { it.titlecase(locale) }
 
 private data class DetailPage(val snapshot: CollectionSnapshot, val card: CardEntity, val reminderFields: Set<String>?)
 
@@ -255,7 +241,7 @@ private fun CardDetailFields(snapshot: CollectionSnapshot, cardId: String, clock
             val quickEdit = rememberUpdatedState(onQuickEdit)
             val quickLabel = stringResource(R.string.action_quick_edit_field)
             val imageHashes = if (field.type == FieldType.IMAGES.name) ImageValues.decode(values[field.id].orEmpty()) else emptyList()
-            val hasDateRows = field.type in listOf(FieldType.DATE.name, FieldType.DATES.name) && display.isNotBlank()
+            val hasDateRows = field.type == FieldType.DATE.name && display.isNotBlank()
             val quickTap = if (onQuickEdit != null) Modifier.pointerInput(field.id) {
                 // A hold is deliberately a no-op, not the first tap of a double-tap.
                 detectTapGestures(onLongPress = {}, onDoubleTap = { quickEdit.value?.invoke(field.id) })
@@ -279,7 +265,7 @@ private fun CardDetailFields(snapshot: CollectionSnapshot, cardId: String, clock
                         },
                             onQuickEdit = onQuickEdit?.let { edit -> { edit(field.id) } },
                             playAnimation = galleryEnabled && galleryField == null)
-                    } else if (type in listOf(FieldType.DATE, FieldType.DATES) && display.isNotBlank()) {
+                    } else if (type in listOf(FieldType.DATE) && display.isNotBlank()) {
                         val dates = PartialDate.decodeList(values[field.id].orEmpty())
                         val entries = snapshot.values.firstOrNull { it.cardId == cardId && it.fieldId == field.id }
                             ?.dateEntryMetadata?.let { DateEntryMetadataCodec.forDates(dates, it) }
@@ -305,7 +291,7 @@ private fun CardDetailFields(snapshot: CollectionSnapshot, cardId: String, clock
                                 }
                             }
                         }
-                    } else if (type in listOf(FieldType.PERIOD, FieldType.PERIODS) && display.isNotBlank()) {
+                    } else if (type in listOf(FieldType.PERIOD) && display.isNotBlank()) {
                         val periods = remember(values[field.id]) { PartialPeriod.decodeList(values[field.id].orEmpty()) }
                         val locale = LocalResources.current.configuration.locales[0]
                         val use24HourClock = LocalUse24HourClock.current
@@ -363,7 +349,7 @@ fun CardEditorScreen(snapshot: CollectionSnapshot, cardId: String?, onBack: () -
     val initial = remember(snapshot, cardId) { snapshot.cardDraft(cardId) }
     var draft by rememberSaveable(stateSaver = CardDraftSaver) { mutableStateOf(initial) }
     val initialMetadata = remember(snapshot, cardId) {
-        allFields.filter { it.type == FieldType.DATE.name || it.type == FieldType.DATES.name }.associate { field ->
+        allFields.filter { it.type == FieldType.DATE.name }.associate { field ->
             val dates = PartialDate.decodeList(initial[field.id].orEmpty())
             val stored = snapshot.values.firstOrNull { it.cardId == cardId && it.fieldId == field.id }?.dateEntryMetadata
             field.id to (stored ?: DateEntryMetadataCodec.encode(dates.mapIndexed { index, _ -> DateEntryMetadata(java.util.UUID.nameUUIDFromBytes("$cardId/${field.id}/$index".toByteArray()).toString()) }))
@@ -388,7 +374,6 @@ fun CardEditorScreen(snapshot: CollectionSnapshot, cardId: String?, onBack: () -
     var emptyCardDialog by rememberSaveable { mutableStateOf(false) }
     var selectorId by rememberSaveable { mutableStateOf<String?>(null) }
     var selectorMode by rememberSaveable { mutableStateOf("") }
-    var pendingMonthYear by rememberSaveable { mutableStateOf<Int?>(null) }
     var pendingEntryIndex by rememberSaveable { mutableStateOf<Int?>(null) }
     var busy by remember { mutableStateOf(false) }
     // A null result can be a successful card deletion. Track the commit
@@ -522,7 +507,7 @@ fun CardEditorScreen(snapshot: CollectionSnapshot, cardId: String?, onBack: () -
         }
     }
     fun select(id: String, mode: String) {
-        dismissInput(); pendingMonthYear = null
+        dismissInput()
         pendingEntryIndex = if (mode.startsWith("periodEntry:") || mode.startsWith("dateEntry:") || mode.startsWith("durationEntry:"))
             mode.substringAfter(':').substringBefore(':').toIntOrNull() else null
         selectorMode = mode
@@ -607,30 +592,19 @@ fun CardEditorScreen(snapshot: CollectionSnapshot, cardId: String?, onBack: () -
                         FieldType.TAGS -> TagFieldEditor(field.id, TagValues.decode(raw), !busy && !leaving,
                             onSelect = { select(field.id, it) }, onChange = { change(field.id, TagValues.encode(it)) },
                             onReorderScroll = { editorListState.followFieldEntry(field.id, it) })
-                        FieldType.YEAR, FieldType.MONTH_YEAR, FieldType.CHOICE -> {
+                        FieldType.CHOICE -> {
                             val display = cardValueDisplay(field, raw, choices[field.id].orEmpty())
-                            SelectorValue(if (type == FieldType.CHOICE) display.ifBlank { "-" } else display,
-                                enabled = !busy && !leaving, onChoose = { select(field.id, "single") },
-                                onClear = if (type != FieldType.CHOICE && raw.isNotEmpty()) ({ change(field.id, "") }) else null)
-                        }
-                        FieldType.YEARS -> {
-                            val years = CollectionRules.decodeYears(raw)
-                            years.forEach { year ->
-                                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    Text(year.toString(), Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
-                                    RatingListDialogButton(onClick = { change(field.id, CollectionRules.encodeYears(years - year)) }, enabled = !busy) {
-                                        Text(stringResource(R.string.action_remove_year))
-                                    }
-                                }
+                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                RatingListButton(display.ifBlank { "-" }, { select(field.id, "single") },
+                                    Modifier.weight(1f), enabled = !busy && !leaving)
                             }
-                            RatingListButton(stringResource(R.string.action_add_year), { select(field.id, "add") }, Modifier.fillMaxWidth(), enabled = !busy)
                         }
-                        FieldType.DATE, FieldType.DATES, FieldType.PERIOD, FieldType.PERIODS, FieldType.DURATION -> {
+                        FieldType.DATE, FieldType.PERIOD, FieldType.DURATION -> {
                             val rows = MultipleEntryDraft.filledRows(type, raw)
                             val mode = when (type) {
-                                FieldType.DATE, FieldType.DATES -> "dateEntry"
-                                FieldType.PERIOD, FieldType.PERIODS -> "periodEntry"
+                                FieldType.DATE -> "dateEntry"
+                                FieldType.PERIOD -> "periodEntry"
                                 else -> "durationEntry"
                             }
                             MultipleEntryListEditor(field.id, rows, type, enabled = !busy && !leaving,
@@ -639,7 +613,7 @@ fun CardEditorScreen(snapshot: CollectionSnapshot, cardId: String?, onBack: () -
                                 onRemove = { select(field.id, "entryRemove:$it") },
                                 onReorderScroll = { editorListState.followFieldEntry(field.id, it) },
                                 onMove = { index, direction ->
-                                    if (type == FieldType.DATE || type == FieldType.DATES) {
+                                    if (type == FieldType.DATE) {
                                         val next = metadata(field.id).toMutableList()
                                         java.util.Collections.swap(next, index, index + direction)
                                         changeMetadata(field.id, next)
@@ -686,22 +660,12 @@ fun CardEditorScreen(snapshot: CollectionSnapshot, cardId: String?, onBack: () -
                                 }
                             }
                         }
-                        FieldType.YEAR_PERIOD -> {
-                            val (first, latest) = CardValueDraft.periodParts(raw)
-                            Text(stringResource(R.string.first_year), style = MaterialTheme.typography.bodySmall)
-                            SelectorValue(first?.toString().orEmpty(), !busy, { select(field.id, "first") }, null)
-                            Text(stringResource(R.string.latest_year), style = MaterialTheme.typography.bodySmall)
-                            SelectorValue(latest?.toString().orEmpty(), !busy, { select(field.id, "latest") }, null)
-                            if (raw.isNotEmpty()) RatingListDialogButton(onClick = { change(field.id, "") }, enabled = !busy) { Text(stringResource(R.string.action_clear_value)) }
-                            if (raw.isNotEmpty() && field.id in invalidFields && showFeedback) Text(stringResource(R.string.year_period_invalid), color = colors.duplicate)
-                        }
                     }
                     if (showFeedback && field.isPrimary && newDuplicate) Text(stringResource(R.string.card_name_duplicate),
                         color = colors.duplicateWarning, style = MaterialTheme.typography.bodySmall)
                     if (fieldError) Text(stringResource(when {
                         type == FieldType.NUMBER -> R.string.number_invalid
-                        type == FieldType.PERIOD || type == FieldType.PERIODS -> R.string.period_invalid
-                        type == FieldType.YEAR_PERIOD -> R.string.year_period_invalid
+                        type == FieldType.PERIOD -> R.string.period_invalid
                         else -> R.string.card_value_invalid
                     }), color = colors.duplicate, style = MaterialTheme.typography.bodySmall)
                 }
@@ -722,7 +686,7 @@ fun CardEditorScreen(snapshot: CollectionSnapshot, cardId: String?, onBack: () -
     if (selecting != null && !busy && !leaving) {
         val raw = draft[selecting.id].orEmpty()
         val type = FieldType.valueOf(selecting.type)
-        val close = { selectorId = null; pendingMonthYear = null; pendingEntryIndex = null }
+        val close = { selectorId = null; pendingEntryIndex = null }
         if (selectorMode.startsWith("entryRemove:") && MultipleEntryDraft.supports(type)) {
             val rows = if (type == FieldType.NUMBER) numberRows(selecting.id) else MultipleEntryDraft.filledRows(type, raw)
             val index = selectorMode.substringAfter(':').toIntOrNull()?.takeIf { it in rows.indices }
@@ -733,7 +697,7 @@ fun CardEditorScreen(snapshot: CollectionSnapshot, cardId: String?, onBack: () -
                     val next = MultipleEntryDraft.remove(rows, index)
                     if (type == FieldType.NUMBER) changeNumberRows(selecting.id, next)
                     else {
-                        if (type == FieldType.DATE || type == FieldType.DATES) {
+                        if (type == FieldType.DATE) {
                             val entries = metadata(selecting.id)
                             changeMetadata(selecting.id, entries.filterIndexed { i, _ -> i != index })
                         }
@@ -743,7 +707,7 @@ fun CardEditorScreen(snapshot: CollectionSnapshot, cardId: String?, onBack: () -
                 }, modifier = Modifier.testTag("confirmRemoveEntry")) { Text(stringResource(R.string.entry_remove), color = colors.duplicate) } },
                 dismissButton = { RatingListDialogButton(onClick = close, modifier = Modifier.testTag("cancelRemoveEntry")) { Text(stringResource(R.string.action_cancel)) } })
         } else when (type) {
-            FieldType.DATE, FieldType.DATES -> {
+            FieldType.DATE -> {
                 val rows = MultipleEntryDraft.filledRows(type, raw)
                 val index = pendingEntryIndex?.takeIf { it in 0..rows.size }
                 if (index != null) {
@@ -764,7 +728,7 @@ fun CardEditorScreen(snapshot: CollectionSnapshot, cardId: String?, onBack: () -
                     })
                 }
             }
-            FieldType.PERIOD, FieldType.PERIODS -> {
+            FieldType.PERIOD -> {
                 val rows = MultipleEntryDraft.filledRows(type, raw)
                 val index = pendingEntryIndex?.takeIf { it in 0..rows.size }
                 if (index != null) {
@@ -789,38 +753,6 @@ fun CardEditorScreen(snapshot: CollectionSnapshot, cardId: String?, onBack: () -
                         close()
                     })
                 }
-            }
-            FieldType.MONTH_YEAR -> {
-                val existing = CardValueDraft.parse(type, raw) as? FieldValue.MonthYear
-                val pending = pendingMonthYear
-                if (selectorMode == "month" && pending != null) {
-                    val months = (1..12).map { it.toString() to monthLabel(it) }
-                    ChoiceDialog(stringResource(R.string.select_month_year, pending), months,
-                        existing?.takeIf { it.year == pending }?.month?.toString().orEmpty(), onClose = close,
-                        onSelect = { month -> change(selecting.id, CollectionRules.encodeMonthYear(pending, month.toInt())); close() })
-                } else {
-                    YearSelectorDialog(title = selecting.name, selected = existing?.year, minYear = 1, maxYear = 9999,
-                        excluded = emptySet(), onClose = close, onSelect = { year ->
-                            pendingMonthYear = year; selectorMode = "month"
-                        })
-                }
-            }
-            FieldType.YEAR, FieldType.YEARS, FieldType.YEAR_PERIOD -> {
-                val (first, latest) = CardValueDraft.periodParts(raw)
-                val used = if (type == FieldType.YEARS) CollectionRules.decodeYears(raw) else emptyList()
-                val selected = when (selectorMode) { "first" -> first; "latest" -> latest; "add" -> used.lastOrNull(); else -> raw.toIntOrNull() }
-                YearSelectorDialog(title = selecting.name, selected = selected,
-                    minYear = if (selectorMode == "latest") first ?: 1 else 1,
-                    maxYear = if (selectorMode == "first") latest ?: 9999 else 9999,
-                    excluded = used.toSet(), onClose = close, onSelect = { year ->
-                        change(selecting.id, when (type) {
-                            FieldType.YEARS -> CollectionRules.encodeYears(used + year)
-                            FieldType.YEAR_PERIOD -> if (selectorMode == "first") CardValueDraft.period(year, latest) else CardValueDraft.period(first, year)
-                            else -> year.toString()
-                        })
-                        if (selecting.id !in checkedFields) checkedFields = checkedFields + selecting.id
-                        close()
-                    })
             }
             FieldType.TAGS -> {
                 val labels = TagValues.decode(raw)
@@ -906,14 +838,6 @@ fun CardEditorScreen(snapshot: CollectionSnapshot, cardId: String?, onBack: () -
 }
 
 @Composable
-private fun SelectorValue(display: String, enabled: Boolean, onChoose: () -> Unit, onClear: (() -> Unit)?) {
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        RatingListButton(if (display.isBlank()) stringResource(R.string.action_select_value) else display, onChoose, Modifier.weight(1f), enabled = enabled)
-        if (onClear != null) RatingListDialogButton(onClick = onClear, enabled = enabled) { Text(stringResource(R.string.action_clear_value)) }
-    }
-}
-
-@Composable
 internal fun ChoiceDialog(title: String, entries: List<Pair<String, String>>, selected: String?,
     onClose: () -> Unit, onSelect: (String) -> Unit, disabled: Set<String> = emptySet(),
     initialVisibleKey: String? = null, confirmSelected: Boolean = false) {
@@ -956,23 +880,6 @@ internal fun ChoiceRow(label: String, selected: Boolean, enabled: Boolean, modif
             colors = RadioButtonDefaults.colors(selectedColor = colors.dialogAction, unselectedColor = colors.muted))
         Text(label, Modifier.padding(start = 12.dp).weight(1f), color = if (enabled) colors.text else colors.muted)
     }
-}
-
-@Composable
-internal fun YearSelectorDialog(title: String, selected: Int?, minYear: Int, maxYear: Int, excluded: Set<Int>,
-    onClose: () -> Unit, onSelect: (Int) -> Unit) {
-    val initialYear = (selected ?: Year.now().value).coerceIn(minYear, maxYear)
-    val list = rememberLazyListState(initialFirstVisibleItemIndex = maxYear - initialYear)
-    AlertDialog(onDismissRequest = onClose, title = { Text(title) }, text = {
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            RatingListLazyColumn(Modifier.fillMaxWidth().heightIn(max = 300.dp), state = list) {
-                items(maxYear - minYear + 1, key = { maxYear - it }) { index ->
-                    val year = maxYear - index
-                    ChoiceRow(year.toString(), selected == year && year !in excluded, year !in excluded, Modifier.testTag("yearChoice-$year")) { onSelect(year) }
-                }
-            }
-        }
-    }, confirmButton = { RatingListDialogButton(onClick = onClose, modifier = Modifier.testTag("cancelYearSelector")) { Text(stringResource(R.string.action_cancel)) } })
 }
 
 @Composable

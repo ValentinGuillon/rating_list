@@ -8,7 +8,7 @@ internal fun collectionOrderUpdates(active: List<CollectionEntity>, originalIds:
     require(active.none { it.archived })
     require(active.map { it.id } == originalIds) { "Collection order changed during editing" }
     require(orderedIds.size == originalIds.size && orderedIds.toSet() == originalIds.toSet()) {
-        "Collection order must contain every active collection exactly once"
+        "Collection order must contain every visible active collection exactly once"
     }
     val byId = active.associateBy { it.id }
     return orderedIds.mapIndexedNotNull { index, id ->

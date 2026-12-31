@@ -49,14 +49,8 @@ class ProfileBackupTest {
             FieldType.TEXT -> FieldValue.Text("L’été")
             FieldType.LONG_TEXT -> FieldValue.Text("A\nB \"quoted\"")
             FieldType.NUMBER -> FieldValue.Numbers(BigDecimal("1234567890.0000000000000001"))
-            FieldType.YEAR -> FieldValue.Year(2020)
-            FieldType.MONTH_YEAR -> FieldValue.MonthYear(2024, 4)
-            FieldType.YEARS -> FieldValue.Years(listOf(1998, 2012, 2024))
             FieldType.DATE -> FieldValue.Dates(listOf(PartialDate(1998), PartialDate(2024, 2, 29), PartialDate(month = 2, day = 29), PartialDate(hour = 0, minute = 0), PartialDate(second = 0), PartialDate(0, 2, 29), PartialDate("100000000000000000000".toBigInteger())))
-            FieldType.DATES -> FieldValue.Dates(listOf(PartialDate(1998), PartialDate(2012, 4), PartialDate(2024, 2, 29)))
-            FieldType.YEAR_PERIOD -> FieldValue.YearPeriod(2001, 2025)
             FieldType.PERIOD -> FieldValue.Periods(PartialPeriod.decodeList("2001:2004,2024-02-29:2025-03"))
-            FieldType.PERIODS -> FieldValue.Periods(PartialPeriod.decodeList("2001:2004,2024-02-29:2025-03"))
             FieldType.DURATION -> FieldValue.Durations(StandaloneDuration.decodeList("::::135:,:::::0,::::135:"))
             FieldType.CHOICE -> FieldValue.Choice(options.first().id)
             FieldType.TAGS -> FieldValue.Tags(listOf("Drama", "Café, Paris"))
@@ -65,7 +59,7 @@ class ProfileBackupTest {
         repo.createCard(collection, values + (s.primaryField().id to FieldValue.Text("Épisode")), draft)
         images.discard(draft)
         repo.setFieldArchived(collection, s.fields.single { it.type == "LONG_TEXT" }.id, true)
-        repo.updateSorting(collection, options.first().fieldId, true, options.first().id)
+        repo.updateAdvancedSorting(collection, options.first().fieldId, true, "DEFAULT", SearchCodec.encode(mapOf(options.first().fieldId to SearchCriterion.Choices(setOf(options.first().id)))))
         val archived = repo.createCollection("Archives", listOf(primary))
         repo.createNamedCard(archived, "Ancien")
         repo.setCollectionArchived(archived, true)
@@ -86,15 +80,20 @@ class ProfileBackupTest {
         assertEquals(listOf("Cinéma", "Archives"), repo.collections.first().map { it.name })
     }
 
-    @Test fun previousDevelopmentBackupVersionsAreRejectedWithoutChangingData() = runBlocking<Unit> {
+    @Test fun initialPublicFormatRejectsOtherFormatsAndVersionsWithoutChangingData() = runBlocking<Unit> {
         val id = repo.createCollection("Keep", listOf(primary))
         repo.createNamedCard(id, "Keep me")
         val original = repo.exportProfile(preferences)
         val encoded = ProfileBackupCodec.encode(original).toString(Charsets.UTF_8)
-        for (version in 1 until ProfileBackupCodec.VERSION) {
+        val current = org.json.JSONObject(encoded)
+        assertEquals("rating-list-portable-profile", current.getString("format"))
+        assertEquals(1, current.getInt("version"))
+        for (version in listOf(0, 2, 19, 99)) {
             val json = org.json.JSONObject(encoded).put("version", version)
             assertTrue(runCatching { ProfileBackupCodec.decode(json.toString().toByteArray()) }.exceptionOrNull() is UnsupportedProfileVersion)
         }
+        val development = org.json.JSONObject(encoded).put("format", "rating-list-profile").put("version", 1)
+        assertTrue(runCatching { ProfileBackupCodec.decode(development.toString().toByteArray()) }.isFailure)
         assertSameProfileContent(original, repo.exportProfile(preferences))
     }
 
@@ -161,7 +160,6 @@ class ProfileBackupTest {
                 FieldType.CHOICE -> snapshot.choiceOptions.first().id
                 FieldType.TAGS -> "Drama\nCafé, Paris"
                 FieldType.IMAGES -> stageSyntheticImage(images, draft)
-                else -> error("Unexpected type")
             }
             val value = CardValueDraft.parse(type, raw)
             repo.createCard(id, mapOf(field.id to value), draft)
@@ -201,6 +199,10 @@ class ProfileBackupTest {
         rejects { it.getJSONArray("values").getJSONObject(0).put("status", "ONGOING") }
         rejects { it.getJSONArray("choiceOptions").getJSONObject(0).put("label", "-") }
         rejects { it.put("sortChoiceId", before.choiceOptions.first().id) }
+        rejects { it.getJSONArray("values").getJSONObject(0).put("firstYear", org.json.JSONObject.NULL) }
+        rejects { it.remove("searchCriteria") }
+        val unknown = org.json.JSONObject(encoded).put("unknown", true)
+        assertTrue(runCatching { ProfileBackupCodec.decode(unknown.toString().toByteArray()) }.isFailure)
         assertSameProfileContent(profile, repo.exportProfile(preferences))
     }
 
@@ -231,7 +233,7 @@ class ProfileBackupTest {
         assertEquals(restored, ProfileBackupCodec.decode(ProfileBackupCodec.encode(restored)))
         restored.collections.filter { it.cards.isNotEmpty() }.forEach { snapshot ->
             val primaryField = snapshot.primaryField()
-            val filled = snapshot.sortValueCount(primaryField)
+            val filled = snapshot.browseWithInitialOptions(primaryField).filledIds.size
             assertTrue(filled in 1 until snapshot.cards.size)
             assertTrue(snapshot.cards.all { card -> snapshot.values.any { it.cardId == card.id } })
             val primaryType = FieldType.valueOf(primaryField.type)
@@ -239,7 +241,7 @@ class ProfileBackupTest {
                 snapshot.primaryDuplicateCount(card.id, CardValueDraft.parse(primaryType, snapshot.primaryRaw(card.id))) > 0
             })
             for (descending in listOf(false, true)) {
-                val ordered = snapshot.browseCards("", primaryField, descending, null)
+                val ordered = snapshot.browseWithInitialOptions(primaryField, descending, emptyMap()).cards
                 assertEquals(snapshot.cards.size, ordered.size)
                 assertTrue(ordered.take(filled).all { snapshot.primaryRaw(it.id).isNotBlank() })
                 assertTrue(ordered.drop(filled).all { snapshot.primaryRaw(it.id).isBlank() })
@@ -262,11 +264,10 @@ class ProfileBackupTest {
         val selected = setOf("Com", "com")
         val field = tags.primaryField()
         for (requireAll in listOf(false, true)) {
-            repo.updateSorting(tags.collection.id, field.id, false, TagValues.filterToken(selected, requireAll))
+            repo.updateAdvancedSorting(tags.collection.id, field.id, false, "DEFAULT", SearchCodec.encode(mapOf(field.id to SearchCriterion.Tags(selected, requireAll))))
             val filtered = repo.snapshot(tags.collection.id)!!
-            assertEquals(selected, filtered.tagFilter())
-            assertEquals(requireAll, filtered.tagFilterRequiresAll())
-            assertEquals(if (requireAll) 1 else 3, filtered.browseCards("").size)
+            assertEquals(mapOf(field.id to SearchCriterion.Tags(selected, requireAll)), filtered.savedSearch())
+            assertEquals(if (requireAll) 1 else 3, filtered.browseWithInitialOptions().cards.size)
             val exported = repo.exportProfile(profile.preferences)
             assertEquals(exported, ProfileBackupCodec.decode(ProfileBackupCodec.encode(exported)))
         }
@@ -321,6 +322,31 @@ class ProfileBackupTest {
                 restored.advancedBrowse(field.id, true, strategy, emptyMap(), clock).randomCandidates.map { it.id })
             assertEquals("2030,2031,2030", restored.values.single { it.cardId == future && it.fieldId == field.id }.textValue)
         }
+    }
+
+    @Test fun hiddenCollectionFlagSurvivesPortableRestoreAndRequiresBoolean() = runBlocking<Unit> {
+        val normal = repo.createCollection("Normal", listOf(primary))
+        val hidden = repo.createCollection("Hidden", listOf(primary), hidden = true)
+        repo.createNamedCard(hidden, "Secret card")
+        repo.setCollectionArchived(hidden, true)
+        val original = repo.exportProfile(preferences)
+        val bytes = ProfileBackupCodec.encode(original)
+        val decoded = ProfileBackupCodec.decode(bytes)
+        assertEquals(original, decoded)
+        assertFalse(decoded.collections.single { it.collection.id == normal }.collection.hidden)
+        assertTrue(decoded.collections.single { it.collection.id == hidden }.collection.hidden)
+        assertTrue(decoded.collections.single { it.collection.id == hidden }.collection.archived)
+        for (invalid in listOf(null, "true", 1)) {
+            val json = org.json.JSONObject(bytes.toString(Charsets.UTF_8))
+            val collection = json.getJSONArray("collections").getJSONObject(0)
+            if (invalid == null) collection.remove("hidden") else collection.put("hidden", invalid)
+            assertTrue(runCatching { ProfileBackupCodec.decode(json.toString().toByteArray()) }.isFailure)
+        }
+        repo.replaceProfileWithTestBackup(decoded)
+        assertTrue(repo.snapshot(hidden)!!.collection.hidden)
+        assertFalse(repo.snapshot(normal)!!.collection.hidden)
+        assertTrue(repo.snapshot(hidden)!!.collection.archived)
+        assertEquals("Secret card", repo.snapshot(hidden)!!.values.single().textValue)
     }
 
 }

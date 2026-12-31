@@ -68,7 +68,7 @@ class InterchangeablePrimaryTest {
         assertNotEquals(primaryEqualityKey(FieldValue.Text("été")), primaryEqualityKey(FieldValue.Text("ete")))
         assertEquals(primaryEqualityKey(FieldValue.Text("Line 1\nLine 2")), primaryEqualityKey(FieldValue.Text("LINE 1\nLINE 2")))
         assertEquals(primaryEqualityKey(FieldValue.Numbers(BigDecimal("12.00"))), primaryEqualityKey(FieldValue.Numbers(BigDecimal("12"))))
-        assertEquals(primaryEqualityKey(FieldValue.Date(PartialDate(2026))), primaryEqualityKey(FieldValue.Dates(listOf(PartialDate(2026)))))
+        assertEquals(primaryEqualityKey(CardValueDraft.parse(FieldType.DATE, "2026")), primaryEqualityKey(FieldValue.Dates(listOf(PartialDate(2026)))))
         assertNotEquals(primaryEqualityKey(FieldValue.Choice("id-a")), primaryEqualityKey(FieldValue.Choice("id-b")))
         assertNotEquals(primaryEqualityKey(FieldValue.Choice("canceled")), primaryEqualityKey(FieldValue.Choice("completed")))
         assertNull(primaryEqualityKey(null))
@@ -146,7 +146,7 @@ class InterchangeablePrimaryTest {
         val rows = labels.map { (id, raw) -> BrowsableCard(id, raw, null, value(raw)) }
         for (descending in listOf(false, true)) {
             assertEquals(listOf("decimal", "half", "editing", "same"),
-                CardBrowsing.ordered(rows, "", descending, primaryType = FieldType.NUMBER).map { it.id })
+                CardBrowsing.ordered(rows, descending, primaryType = FieldType.NUMBER).map { it.id })
         }
     }
 
@@ -159,15 +159,15 @@ class InterchangeablePrimaryTest {
             BrowsableCard("empty", "", null, null))
         for (descending in listOf(false, true)) {
             assertEquals(listOf("ten", "two", "hundred", "three", "empty"),
-                CardBrowsing.ordered(rows, "", descending, primaryType = FieldType.NUMBER).map { it.id })
+                CardBrowsing.ordered(rows, descending, primaryType = FieldType.NUMBER).map { it.id })
         }
         val rated = listOf(BrowsableCard("a", "S", null, FieldValue.Choice("s")),
             BrowsableCard("b", "A", null, FieldValue.Choice("a")), BrowsableCard("c", "", null, null))
-        assertEquals(listOf("a", "b", "c"), CardBrowsing.ordered(rated, "", true,
+        assertEquals(listOf("a", "b", "c"), CardBrowsing.ordered(rated, true,
             mapOf("s" to 0, "a" to 1), primaryType = FieldType.CHOICE).map { it.id })
     }
 
-    @Test fun snapshotUsesTypedValuesAndSearchesChoiceLabelsInsteadOfIds() {
+    @Test fun snapshotUsesTypedValuesAndSearchesSelectedChoiceIds() {
         val snapshot = CollectionSnapshot(CollectionEntity("c", "Films", "films", sortFieldId = "r"),
             listOf(FieldEntity("r", "c", "Rating", "rating", "CHOICE", 0, true, true),
                 FieldEntity("n", "c", "Number", "number", "NUMBER", 1, true)),
@@ -181,8 +181,10 @@ class InterchangeablePrimaryTest {
         assertEquals(2, snapshot.primaryDuplicateCount(null, FieldValue.Choice("uuid-1")))
         assertEquals(1, snapshot.primaryDuplicateCount("filled", FieldValue.Choice("uuid-1")))
         assertEquals(0, snapshot.primaryDuplicateCount(null, null))
-        assertEquals(listOf("filled", "other"), snapshot.browseCards("excellent").map { it.id })
-        assertTrue(snapshot.browseCards("uuid-1").isEmpty())
-        assertEquals(listOf("filled", "other", "empty"), snapshot.browseCards("").map { it.id })
+        fun browse(criteria: Map<String, SearchCriterion>) = snapshot.advancedBrowse("r", false,
+            SortOptions.initial(FieldType.CHOICE), criteria, java.time.LocalDateTime.of(2026, 1, 1, 0, 0)).cards.map { it.id }
+        assertEquals(listOf("filled", "other"), browse(mapOf("r" to SearchCriterion.Choices(setOf("uuid-1")))))
+        assertTrue(snapshot.sanitizedSearch(mapOf("r" to SearchCriterion.Choices(setOf("Excellent")))).isEmpty())
+        assertEquals(listOf("filled", "other", "empty"), browse(emptyMap()))
     }
 }

@@ -167,6 +167,9 @@ internal object SyncMerge {
             val name = property(SyncTarget.NAME) { it.collection.name }
             val nameKey = com.valenting.ratinglist.domain.CollectionRules.nameKey(name)
             val archived = property(SyncTarget.ARCHIVE) { it.collection.archived }
+            // A Boolean has at most one value different from its common base.
+            // This can merge independently of content, archive and ordering.
+            val hidden = property(SyncTarget.COLLECTION) { it.collection.hidden }
             val template = template(id, base.template(), present.map { it.template() })
             val position = choose(c.creationOrder, present.map { it.collection.creationOrder },
                 SyncConflict(SyncConflictKind.COLLECTION_ORDER, SyncTarget.ORDER, id))
@@ -177,7 +180,7 @@ internal object SyncMerge {
             val cards = keys(beforeCards, branchCards).mapNotNull { key ->
                 card(id, key, beforeCards[key], branchCards.map { it[key] }, fieldTypes)
             }
-            return CollectionSnapshot(c.copy(name = name, nameKey = nameKey, archived = archived,
+            return CollectionSnapshot(c.copy(name = name, nameKey = nameKey, archived = archived, hidden = hidden,
                 creationOrder = position, secondaryFieldId = template.secondary), template.fields,
                 cards.map { it.row }, cards.flatMap { it.values }, template.options)
         }

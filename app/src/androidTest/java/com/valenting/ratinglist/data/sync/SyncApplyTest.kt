@@ -20,7 +20,7 @@ class SyncApplyTest {
     private val context get() = InstrumentationRegistry.getInstrumentation().targetContext
     private suspend fun withDb(block: suspend (RatingListDatabase) -> Unit) {
         val name = "sync-apply-${CollectionRules.newId()}.db"
-        val db = Room.databaseBuilder(context, RatingListDatabase::class.java, name).addMigrations(MIGRATION_15_16, MIGRATION_16_17, MIGRATION_17_18, MIGRATION_18_19, MIGRATION_19_20, MIGRATION_20_21).build()
+        val db = Room.databaseBuilder(context, RatingListDatabase::class.java, name).build()
         try { block(db) } finally { db.close(); context.deleteDatabase(name) }
     }
     private suspend fun seed(repo: CollectionRepository): String = repo.createCollection("Films",
@@ -188,7 +188,7 @@ class SyncApplyTest {
         val card = repo.createCard(id, mapOf(primary.id to FieldValue.Text("Before")))
         val root = enroll(db, repo)
         val draft = requireNotNull(repo.snapshot(id))
-        repo.updateSorting(id, primary.id, true)
+        repo.updateAdvancedSorting(id, primary.id, true, "DEFAULT", "")
         repo.updateCard(card, mapOf(primary.id to FieldValue.Text("Before")), expectedSnapshot = draft)
         val remote = child(root.applied) { it.copy(values = it.values.map { v -> v.copy(textValue = "Remote") }) }
         val journal = SyncJournal(db)

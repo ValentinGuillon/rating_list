@@ -66,37 +66,40 @@ internal sealed interface SyncSlotAction {
     data class Compact(override val payload: SyncSlotPayload, override val historyHash: String,
         override val registryHash: String, val link: SyncEpochLink) : SyncSlotAction
 
-    /** Metadata-only replay checkpoint; no change of shared content or registry. */
+    /** Explicit removal of unused original references. Causal content and
+     * device registrations are unchanged. The accepted slot fences every
+     * writer that could have used the old physical references. */
+    data class RemoveImages(override val payload: SyncSlotPayload, override val historyHash: String,
+        override val registryHash: String) : SyncSlotAction
+
+    /** Metadata-only replay checkpoint; no change of shared content or registration semantics. */
     data class Catalog(override val payload: SyncSlotPayload, override val historyHash: String,
         override val registryHash: String) : SyncSlotAction
 
-    data class Retire(override val payload: SyncSlotPayload, override val historyHash: String,
-        override val registryHash: String, val originEpochId: String, val link: SyncEpochLink) : SyncSlotAction
 }
 
 /** One immutable arbitration record. The previous and next slots are not
  * mutable Drive properties, and a 409 can NEVER mean this proposal won. */
-internal data class SyncSlotRecord(val cursor: SyncSlotCursor, val nextSlotId: String, val action: SyncSlotAction) {
+internal data class SyncSlotRecord(val cursor: SyncSlotCursor, val nextSlotId: String, val action: SyncSlotAction,
+    // The first accepted record is a permanent directory anchor. All later
+    // seal IDs come from that anchor or an accepted seal, never from a listing.
+    val firstSealId: String? = null) {
     init {
         require(nextSlotId.matches(slotFileId) && nextSlotId != cursor.slotId && cursor.sequence < Long.MAX_VALUE - 1)
         require(action.payload.fileId != cursor.slotId && action.payload.fileId != nextSlotId)
+        require(firstSealId == null || (cursor.sequence == 0L && firstSealId.matches(slotFileId) &&
+            firstSealId !in setOf(cursor.slotId, nextSlotId, action.payload.fileId)))
         require(action.historyHash.matches(slotDigest) && action.registryHash.matches(slotDigest))
         when (action) {
             is SyncSlotAction.Publish -> require(action.historyHash != cursor.historyHash || action.registryHash != cursor.registryHash)
-            is SyncSlotAction.Catalog -> require(action.historyHash == cursor.historyHash && action.registryHash == cursor.registryHash)
-            is SyncSlotAction.Compact -> require(action.link.source == cursor.target.scope &&
-                action.registryHash == cursor.registryHash && action.historyHash != cursor.historyHash)
-            is SyncSlotAction.Retire -> {
-                require(action.link.source == cursor.target.scope && action.registryHash == cursor.registryHash &&
-                    action.historyHash != cursor.historyHash)
-                SyncScope(cursor.target.scope.profileId, action.originEpochId)
-            }
+            is SyncSlotAction.Catalog -> require(action.historyHash == cursor.historyHash)
+            is SyncSlotAction.RemoveImages -> require(action.historyHash == cursor.historyHash && action.registryHash == cursor.registryHash)
+            is SyncSlotAction.Compact -> require(action.link.source == cursor.target.scope && action.historyHash != cursor.historyHash)
         }
     }
     val id: String get() = syncBytesHash(encode())
     val next: SyncSlotCursor get() = SyncSlotCursor(cursor.target.copy(scope = when (action) {
-        is SyncSlotAction.Publish, is SyncSlotAction.Catalog -> cursor.target.scope
-        is SyncSlotAction.Retire -> action.link.successor
+        is SyncSlotAction.Publish, is SyncSlotAction.Catalog, is SyncSlotAction.RemoveImages -> cursor.target.scope
         is SyncSlotAction.Compact -> action.link.successor
     }), nextSlotId, cursor.sequence + 1, id, action.historyHash, action.registryHash)
     fun encode(): ByteArray = listOf("RLS-SLOT-1", targetHash(cursor.target), cursor.target.namespace,
@@ -104,12 +107,11 @@ internal data class SyncSlotRecord(val cursor: SyncSlotCursor, val nextSlotId: S
         cursor.historyHash, cursor.registryHash, nextSlotId, action.payload.fileId, action.payload.hash, action.payload.size.toString(),
         action.historyHash, action.registryHash, when (action) {
             is SyncSlotAction.Publish -> "PUBLISH"
-            is SyncSlotAction.Retire -> "RETIRE"
             is SyncSlotAction.Compact -> "COMPACT"
             is SyncSlotAction.Catalog -> "CATALOG"
-        }, (action as? SyncSlotAction.Retire)?.originEpochId.orEmpty(),
+            is SyncSlotAction.RemoveImages -> "REMOVE_IMAGES"
+        }, firstSealId.orEmpty(),
         when (action) {
-            is SyncSlotAction.Retire -> action.link
             is SyncSlotAction.Compact -> action.link
             else -> null
         }?.let { Base64.getUrlEncoder().withoutPadding().encodeToString(it.encode()) }.orEmpty())
@@ -126,6 +128,16 @@ internal data class SyncSlotRecord(val cursor: SyncSlotCursor, val nextSlotId: S
             }
             return syncBytesHash(output.toByteArray())
         }
+        /** A seal preserves the exact canonical Catalog (and latest Compact)
+         * record, including the cursor against which it was accepted. */
+        fun decode(account: String, namespace: String, bytes: ByteArray): SyncSlotRecord {
+            require(bytes.size in 1..MAX_BYTES)
+            val p = bytes.toString(Charsets.US_ASCII).split('\n')
+            require(p.size == 20 && p[0] == "RLS-SLOT-1" && p[2] == namespace)
+            val cursor = SyncSlotCursor(SyncRemoteTarget(account, namespace, SyncScope(p[3], p[4])),
+                p[5], p[6].toLong(), p[7], p[8], p[9])
+            return decode(cursor, bytes)
+        }
         fun decode(cursor: SyncSlotCursor, bytes: ByteArray): SyncSlotRecord {
             require(bytes.size in 1..MAX_BYTES)
             val p = bytes.toString(Charsets.US_ASCII).split('\n')
@@ -133,12 +145,14 @@ internal data class SyncSlotRecord(val cursor: SyncSlotCursor, val nextSlotId: S
             val ref = SyncSlotPayload(p[11], p[12], p[13].toInt())
             val action = when (p[16]) {
                 "PUBLISH" -> SyncSlotAction.Publish(ref, p[14], p[15])
-                "RETIRE" -> SyncSlotAction.Retire(ref, p[14], p[15], p[17], SyncEpochLink.decode(Base64.getUrlDecoder().decode(p[18])))
                 "CATALOG" -> SyncSlotAction.Catalog(ref, p[14], p[15])
+                "REMOVE_IMAGES" -> SyncSlotAction.RemoveImages(ref, p[14], p[15])
                 "COMPACT" -> SyncSlotAction.Compact(ref, p[14], p[15], SyncEpochLink.decode(Base64.getUrlDecoder().decode(p[18])))
                 else -> error("Unknown slot action")
             }
-            return SyncSlotRecord(cursor, p[10], action).also { require(it.encode().contentEquals(bytes)) }
+            // Every accepted first slot reserves the authority directory.
+            require((cursor.sequence == 0L) == p[17].isNotEmpty())
+            return SyncSlotRecord(cursor, p[10], action, p[17].takeIf(String::isNotEmpty)).also { require(it.encode().contentEquals(bytes)) }
         }
     }
 }
@@ -164,8 +178,10 @@ internal class SyncPublicationSlot(private val files: CloudReservedFiles, privat
     private val prefix = syncSlotPrefix(namespace)
     private suspend fun checkAccount() { require(authorizedAccountId() == accountId) }
     private fun checkTarget(target: SyncRemoteTarget) { require(target.accountId == accountId && target.namespace == namespace) }
-    private fun slotName(cursor: SyncSlotCursor) = "$prefix${cursor.target.scope.profileId}-slot-${cursor.slotId}.bin"
-    private fun payloadName(profileId: String, hash: String) = "$prefix$profileId-payload-$hash.bin"
+    fun slotName(profileId: String, slotId: String) = "$prefix$profileId-slot-$slotId.bin"
+    private fun slotName(cursor: SyncSlotCursor) = slotName(cursor.target.scope.profileId, cursor.slotId)
+    private fun payloadName(cursor: SyncSlotCursor, hash: String) =
+        syncPreparedName(namespace, "payload", cursor.previousHash, hash)
     private fun properties(kind: String, hash: String) = mapOf("syncSlot$kind" to "1", "hash" to hash)
     private fun requireMetadata(file: CloudFile, id: String, name: String, size: Long, kind: String, hash: String) {
         require(file.id == id && file.name == name && file.size == size && file.properties == properties(kind, hash) &&
@@ -174,35 +190,26 @@ internal class SyncPublicationSlot(private val files: CloudReservedFiles, privat
 
     /** Staging is not publication. No caller may acknowledge the uploaded
      * objects merely because this transfer returned successfully. */
-    suspend fun stage(target: SyncRemoteTarget, bytes: ByteArray, scratch: File, cursor: SyncSlotCursor? = null): SyncSlotPayload = withContext(Dispatchers.IO) {
-        checkTarget(target); checkAccount(); require(scratch.isDirectory && bytes.size in 1..SyncCompactCheckpoint.MAX_BYTES)
-        require(cursor == null || cursor.target == target)
+    suspend fun stage(cursor: SyncSlotCursor, bytes: ByteArray, scratch: File): SyncSlotPayload = withContext(Dispatchers.IO) {
+        checkTarget(cursor.target); checkAccount(); require(scratch.isDirectory && bytes.size in 1..SyncCompactCheckpoint.MAX_BYTES)
         val canonical = bytes.copyOf()
         val hash = syncBytesHash(canonical)
         val temp = File.createTempFile("sync-slot-payload-", ".bin", scratch)
         try {
             temp.writeBytes(canonical)
-            val name = cursor?.let { syncPreparedName(namespace, "payload", it.previousHash, hash) }
-                ?: payloadName(target.scope.profileId, hash)
+            val name = payloadName(cursor, hash)
             val saved = files.create(name, temp, properties("Payload", hash))
             val ref = SyncSlotPayload(saved.id, hash, canonical.size)
             requireMetadata(saved, ref.fileId, name, ref.size.toLong(), "Payload", hash)
-            verifyPayload(target, ref, cursor = cursor)
+            verifyPayload(cursor, ref)
             ref
         } finally { temp.delete() }
     }
 
-    private fun payloadFileName(target: SyncRemoteTarget, ref: SyncSlotPayload, actual: CloudFile, cursor: SyncSlotCursor?): String {
-        val legacy = payloadName(target.scope.profileId, ref.hash)
-        val bound = cursor?.let { syncPreparedName(namespace, "payload", it.previousHash, ref.hash) }
-        require(actual.name == legacy || actual.name == bound)
-        return actual.name
-    }
-    private suspend fun verifyPayload(target: SyncRemoteTarget, ref: SyncSlotPayload, materialize: Boolean = false,
-        cursor: SyncSlotCursor? = null): ByteArray? {
-        checkTarget(target); checkAccount()
+    private suspend fun verifyPayload(cursor: SyncSlotCursor, ref: SyncSlotPayload, materialize: Boolean = false): ByteArray? {
+        checkTarget(cursor.target); checkAccount()
         val file = files.findReserved(ref.fileId) ?: throw SyncSlotUnconfirmed()
-        requireMetadata(file, ref.fileId, payloadFileName(target, ref, file, cursor), ref.size.toLong(), "Payload", ref.hash)
+        requireMetadata(file, ref.fileId, payloadName(cursor, ref.hash), ref.size.toLong(), "Payload", ref.hash)
         val bytes = files.read(ref.fileId) { input ->
             if (materialize) input.readBounded(ref.size.toLong()).also {
                 require(it.size == ref.size && syncBytesHash(it) == ref.hash)
@@ -212,17 +219,7 @@ internal class SyncPublicationSlot(private val files: CloudReservedFiles, privat
     }
 
     private suspend fun verifyAction(cursor: SyncSlotCursor, action: SyncSlotAction) {
-        when (action) {
-            is SyncSlotAction.Publish, is SyncSlotAction.Compact, is SyncSlotAction.Catalog -> verifyPayload(cursor.target, action.payload, cursor = cursor)
-            is SyncSlotAction.Retire -> {
-                val bytes = requireNotNull(verifyPayload(cursor.target, action.payload, true, cursor))
-                val origin = cursor.target.copy(scope = SyncScope(cursor.target.scope.profileId, action.originEpochId))
-                val checkpoint = SyncCompactCheckpoint.decode(origin, bytes)
-                require(checkpoint.link == action.link && checkpoint.sourceManifestHash == cursor.historyHash &&
-                    checkpoint.registryHash == cursor.registryHash && checkpoint.successorManifestHash == action.historyHash &&
-                    action.registryHash == cursor.registryHash)
-            }
-        }
+        verifyPayload(cursor, action.payload)
     }
 
     /** Direct lookup by the reserved ID. Only a genuine not-found response
@@ -252,12 +249,17 @@ internal class SyncPublicationSlot(private val files: CloudReservedFiles, privat
             if (file.checksum == null && files.read(id) { sha256(it, size) } != hash) throw SyncAuthorityBlocked()
         }
         verify(record.cursor.slotId, slotName(record.cursor), record.encode().size.toLong(), "Record", record.id)
-        if (requirePayload) {
-            val payload = record.action.payload
-            val file = inventory[payload.fileId] ?: files.findReserved(payload.fileId) ?: throw SyncAuthorityBlocked()
-            val name = payloadFileName(record.cursor.target, payload, file, record.cursor)
-            verify(payload.fileId, name, payload.size.toLong(), "Payload", payload.hash)
-        }
+        if (requirePayload) requireRetainedPayload(record, inventory)
+    }
+
+    /** The latest seal keeps the catalog payload, not the old slot object. */
+    suspend fun requireRetainedPayload(record: SyncSlotRecord, inventory: Map<String, CloudFile>) {
+        checkTarget(record.cursor.target)
+        val payload = record.action.payload
+        val file = inventory[payload.fileId] ?: files.findReserved(payload.fileId) ?: throw SyncAuthorityBlocked()
+        requireMetadata(file, payload.fileId, payloadName(record.cursor, payload.hash),
+            payload.size.toLong(), "Payload", payload.hash)
+        if (file.checksum == null && files.read(file.id) { sha256(it, file.size) } != payload.hash) throw SyncAuthorityBlocked()
     }
 
     /** Only the authority may call this for a verified checkpoint-covered
@@ -266,15 +268,14 @@ internal class SyncPublicationSlot(private val files: CloudReservedFiles, privat
         checkTarget(record.cursor.target); checkAccount()
         val ref = record.action.payload
         val file = files.findReserved(ref.fileId) ?: return false
-        requireMetadata(file, ref.fileId, payloadFileName(record.cursor.target, ref, file, record.cursor), ref.size.toLong(), "Payload", ref.hash)
+        requireMetadata(file, ref.fileId, payloadName(record.cursor, ref.hash), ref.size.toLong(), "Payload", ref.hash)
         if (file.checksum == null) require(files.read(file.id) { sha256(it, file.size) } == ref.hash)
         checkAccount(); files.delete(file.id); return true
     }
 
     /** Materialize the exact payload of an already verified publication. */
     suspend fun publicationBytes(record: SyncSlotRecord): ByteArray {
-        require(record.action is SyncSlotAction.Publish || record.action is SyncSlotAction.Compact || record.action is SyncSlotAction.Catalog)
-        return requireNotNull(verifyPayload(record.cursor.target, record.action.payload, true, record.cursor))
+        return requireNotNull(verifyPayload(record.cursor, record.action.payload, true))
     }
 
     private fun outcome(actual: SyncSlotRecord, requested: SyncSlotAction): SyncSlotOutcome =
@@ -287,7 +288,8 @@ internal class SyncPublicationSlot(private val files: CloudReservedFiles, privat
         read(cursor)?.let { return@withContext outcome(it, action) }
         verifyAction(cursor, action)
         val nextId = files.reserveId()
-        val proposed = SyncSlotRecord(cursor, nextId, action)
+        val firstSeal = if (cursor.sequence == 0L) files.reserveId() else null
+        val proposed = SyncSlotRecord(cursor, nextId, action, firstSeal)
         val temp = File.createTempFile("sync-slot-", ".bin", scratch)
         try {
             temp.writeBytes(proposed.encode())
@@ -312,15 +314,9 @@ internal class SyncPublicationSlot(private val files: CloudReservedFiles, privat
 
     suspend fun claimCatalog(cursor: SyncSlotCursor, action: SyncSlotAction.Catalog, scratch: File): SyncSlotOutcome = claim(cursor, action, scratch)
 
-    suspend fun claimCompaction(cursor: SyncSlotCursor, action: SyncSlotAction.Compact, scratch: File): SyncSlotOutcome =
+    suspend fun claimImageRemoval(cursor: SyncSlotCursor, action: SyncSlotAction.RemoveImages, scratch: File): SyncSlotOutcome =
         claim(cursor, action, scratch)
 
-    suspend fun claimRetirement(cursor: SyncSlotCursor, checkpoint: SyncCompactCheckpoint,
-        payload: SyncSlotPayload, scratch: File): SyncSlotOutcome {
-        require(cursor.target == checkpoint.target.copy(scope = checkpoint.link.source) &&
-            cursor.historyHash == checkpoint.sourceManifestHash && cursor.registryHash == checkpoint.registryHash &&
-            payload.hash == checkpoint.id)
-        return claim(cursor, SyncSlotAction.Retire(payload, checkpoint.successorManifestHash,
-            checkpoint.registryHash, checkpoint.target.scope.epochId, checkpoint.link), scratch)
-    }
+    suspend fun claimCompaction(cursor: SyncSlotCursor, action: SyncSlotAction.Compact, scratch: File): SyncSlotOutcome =
+        claim(cursor, action, scratch)
 }

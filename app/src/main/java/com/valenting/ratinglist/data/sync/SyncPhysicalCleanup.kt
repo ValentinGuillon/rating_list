@@ -41,8 +41,8 @@ internal class SyncPhysicalCleanup(private val files: CloudFiles, private val ta
      * proposed garbage. Only its actual commit names and required image names
      * can be considered. Proof/proposal/archive files are not candidates. */
     suspend fun removeRedundantCopies(chain: SyncEpochChain): Int {
-        require(chain.origin == target.scope && chain.readyHead() != null && chain.ledgers.all { it.uncoveredOldIds.isEmpty() })
-        val commits = chain.histories.flatten().associateBy { it.id }
+        require(chain.origin == target.scope && chain.readyHead() != null)
+        val commits = chain.activeHistory.associateBy { it.id }
         val names = commits.values.associateBy { target.copy(scope = it.scope).commitName(it.id) }
         val images = chain.requiredImageHashes.associateBy(target::imageName)
         val initial = inventory()

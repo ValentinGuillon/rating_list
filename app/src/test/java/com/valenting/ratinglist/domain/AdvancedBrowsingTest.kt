@@ -115,12 +115,12 @@ class AdvancedBrowsingTest {
             EntryOrder.MINIMUM to listOf("c","a","b"), EntryOrder.MAXIMUM to listOf("b","a","c"))
         for ((strategy, order) in expected) for (descending in listOf(false,true)) {
             assertEquals((if (descending) order else order.reversed()) + "empty",
-                CardBrowsing.ordered(rows,"",descending,options=SortOptions(strategy)).map { it.id })
+                CardBrowsing.ordered(rows, descending,options=SortOptions(strategy)).map { it.id })
         }
-        assertEquals(listOf("b","a","c","empty"),CardBrowsing.ordered(rows,"",false,added=true).map { it.id })
-        assertEquals(listOf("empty","c","a","b"),CardBrowsing.ordered(rows,"",true,added=true).map { it.id })
+        assertEquals(listOf("b","a","c","empty"),CardBrowsing.ordered(rows, false,added=true).map { it.id })
+        assertEquals(listOf("empty","c","a","b"),CardBrowsing.ordered(rows, true,added=true).map { it.id })
         val periodRows = listOf(BrowsableCard("a","A",periods("@1/2/1:@1/3")),BrowsableCard("b","B",periods("@2/1:@2/29")),BrowsableCard("c","C",periods("@2/1:@2/31")))
-        assertEquals(listOf("c","a","b"),CardBrowsing.ordered(periodRows,"",true,options=SortOptions(EntryOrder.FIRST,PeriodAxis.DURATION),now=now).map { it.id })
+        assertEquals(listOf("c","a","b"),CardBrowsing.ordered(periodRows, true,options=SortOptions(EntryOrder.FIRST,PeriodAxis.DURATION),now=now).map { it.id })
     }
 
     @Test fun multiFieldCriteriaAndRandomEligibilityAreSeparateFromSorting() {

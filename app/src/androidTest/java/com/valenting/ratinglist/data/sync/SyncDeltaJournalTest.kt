@@ -17,8 +17,7 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class SyncDeltaJournalTest {
     private val context get() = InstrumentationRegistry.getInstrumentation().targetContext
-    private fun open(name: String) = Room.databaseBuilder(context, RatingListDatabase::class.java, name)
-        .addMigrations(MIGRATION_15_16, MIGRATION_16_17, MIGRATION_17_18, MIGRATION_18_19, MIGRATION_19_20, MIGRATION_20_21).build()
+    private fun open(name: String) = Room.databaseBuilder(context, RatingListDatabase::class.java, name).build()
     private suspend fun <T> withOpen(name: String, block: suspend (RatingListDatabase) -> T): T {
         val db = open(name)
         return try { block(db) } finally { db.close() }

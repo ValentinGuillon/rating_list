@@ -233,4 +233,75 @@ class NormalNavigationTest {
         assertTrue(runBlocking { repository.snapshot(collection)!!.collection.archived })
     }
 
+    @Test fun hiddenCreationUsesNormalTemplateAndReturnsToCombinedHomeUntilDisabled() {
+        val database = Room.inMemoryDatabaseBuilder(InstrumentationRegistry.getInstrumentation().targetContext,
+            RatingListDatabase::class.java).build().also { db = it }
+        val repository = CollectionRepository(database)
+        compose.setContent {
+            RatingListTheme(darkTheme = false) { RatingListLanguage(AppLanguage.ENGLISH) {
+                editorView = LocalView.current
+                val collections by repository.collections.collectAsState(initial = emptyList<CollectionSummary>())
+                RatingListNavigation(repository, collections, false, true, {}, {})
+            } }
+        }
+        compose.onNodeWithContentDescription("Home menu").performClick()
+        compose.onNodeWithText("Contact").performClick()
+        compose.onNodeWithTag("contactHiddenMode").performTouchInput { click() }
+        compose.onNodeWithText("+ Collection").performClick()
+        compose.onNodeWithText("Hidden").performClick()
+        awaitStage("hidden template opening", repository, hasTestTag("collectionName") and isFocused())
+        compose.onNodeWithTag("collectionName").performTextInput("My hidden collection")
+        compose.onNodeWithTag("templateConfirm").clickWhenStable()
+        awaitStage("hidden collection creation", repository, hasText("+ Add Card"))
+        val id = runBlocking { repository.collections.first().single().id }
+        assertTrue(runBlocking { repository.snapshot(id)!!.collection.hidden })
+        compose.onNodeWithContentDescription("Back").performClick()
+        awaitStage("hidden collection on Home", repository, hasTestTag("homeCollectionTile-$id"))
+        compose.onNodeWithContentDescription("Disable Hidden mode").performClick()
+        compose.onNodeWithTag("homeCollectionTile-$id").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Home menu").performClick()
+        compose.onNodeWithText("Contact").performClick()
+        compose.onNodeWithTag("contactHiddenMode").performTouchInput { click() }
+        awaitStage("hidden collection visible again", repository, hasTestTag("homeCollectionTile-$id"))
+    }
+
+    @Test fun hiddenReorderVisibilityWritesReachRepositoryBeforeOrderConfirmation() {
+        val database = Room.inMemoryDatabaseBuilder(InstrumentationRegistry.getInstrumentation().targetContext,
+            RatingListDatabase::class.java).build().also { db = it }
+        val repository = CollectionRepository(database)
+        val primary = com.valenting.ratinglist.domain.FieldDraft("Name", com.valenting.ratinglist.domain.FieldType.TEXT, isPrimary = true)
+        val (normal, hidden) = runBlocking {
+            repository.createCollection("Normal item", listOf(primary)) to
+                repository.createCollection("Hidden item", listOf(primary), hidden = true)
+        }
+        compose.setContent {
+            RatingListTheme(darkTheme = false) { RatingListLanguage(AppLanguage.ENGLISH) {
+                val collections by repository.collections.collectAsState(initial = emptyList<CollectionSummary>())
+                RatingListNavigation(repository, collections, false, true, {}, {})
+            } }
+        }
+        awaitStage("normal item visible", repository, hasTestTag("homeCollectionTile-$normal"))
+        compose.onNodeWithTag("homeCollectionTile-$hidden").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Home menu").performClick()
+        compose.onNodeWithText("Contact").performClick()
+        compose.onNodeWithTag("contactHiddenMode").performTouchInput { click() }
+        awaitStage("combined home", repository, hasTestTag("homeCollectionTile-$hidden"))
+        compose.onNodeWithText("Normal item").performTouchInput { longClick() }
+        compose.onNode(hasTestTag("homeVisibility-$normal") and hasContentDescription("Hide collection")).performClick()
+        awaitStage("normal item now hidden", repository, hasTestTag("homeVisibility-$normal") and hasContentDescription("Show collection") and isEnabled())
+        assertTrue(runBlocking { repository.snapshot(normal)!!.collection.hidden })
+        compose.onNode(hasTestTag("homeVisibility-$hidden") and hasContentDescription("Show collection")).performClick()
+        awaitStage("hidden item now normal", repository, hasTestTag("homeVisibility-$hidden") and hasContentDescription("Hide collection") and isEnabled())
+        assertFalse(runBlocking { repository.snapshot(hidden)!!.collection.hidden })
+        compose.onNodeWithTag("homeMoveUp-$hidden").performClick()
+        compose.onNodeWithContentDescription("Return").performClick()
+        compose.onNodeWithText("Discard").performClick()
+        compose.onNodeWithContentDescription("Disable Hidden mode").performClick()
+        compose.onNodeWithTag("homeCollectionTile-$normal").assertDoesNotExist()
+        compose.onNodeWithTag("homeCollectionTile-$hidden").assertIsDisplayed()
+        val saved = runBlocking { repository.collections.first() }
+        assertEquals(listOf(normal, hidden), saved.map { it.id })
+        assertEquals(listOf(true, false), saved.map { it.hidden })
+    }
+
 }

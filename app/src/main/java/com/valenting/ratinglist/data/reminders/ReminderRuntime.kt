@@ -202,7 +202,9 @@ internal class ReminderRuntime private constructor(private val context: Context)
         if (!canNotify()) return false
         val cards = rows.distinctBy { it.card.id }
         val labels = cards.map { row ->
-            val s = row.snapshot; val primary = s.primaryField(); val raw = s.cardDraft(row.card.id)[primary.id].orEmpty()
+            val s = row.snapshot
+            if (s.collection.hidden) return@map resources.getString(R.string.reminders_title)
+            val primary = s.primaryField(); val raw = s.cardDraft(row.card.id)[primary.id].orEmpty()
             val name = formatCardValue(primary, raw, s.choiceOptions, resources, locale, use24HourClock = prefs.use24HourClock,
                 dayLabel = resources.getString(R.string.date_component_day), presentLabel = resources.getString(R.string.period_present))
                 .ifBlank { resources.getString(R.string.reminder_unnamed_card) }.replace('\n', ' ').take(120)

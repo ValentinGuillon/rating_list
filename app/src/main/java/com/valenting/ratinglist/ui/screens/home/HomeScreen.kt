@@ -11,6 +11,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.semantics
@@ -75,7 +76,7 @@ import com.valenting.ratinglist.ui.localization.LocalUse24HourClock
 import com.valenting.ratinglist.ui.screens.onboarding.WelcomeMessageScreen
 
 /** Home projection of the repository's active collection summaries. */
-data class HomeCollection(val id: String, val name: String, val cardCount: Int)
+data class HomeCollection(val id: String, val name: String, val cardCount: Int, val hidden: Boolean = false)
 
 private data class HomeReorderAnchor(val id: String, val offset: Int)
 
@@ -97,12 +98,17 @@ fun HomeScreen(
     hasActiveReminders: Boolean = false,
     onReorderCollections: (suspend (originalIds: List<String>, orderedIds: List<String>) -> Unit)? = null,
     backupState: ProfileStateEntity? = null,
-    cloudSection: (@Composable (onClose: () -> Unit) -> Unit)? = null,
+    cloudSection: (@Composable () -> Unit)? = null,
     sharedProfile: Boolean = false,
     syncConflict: Boolean = false,
     syncProblem: Boolean = false,
     homeMenuRequired: Boolean = false,
     onAcknowledgeHomeMenu: suspend () -> Unit = {},
+    hiddenMode: Boolean = false,
+    onEnableHiddenMode: (() -> Unit)? = null,
+    onDisableHiddenMode: (() -> Unit)? = null,
+    onAddHiddenCollection: (() -> Unit)? = null,
+    onSetCollectionHidden: (suspend (id: String, hidden: Boolean) -> Unit)? = null,
 ) {
     val colors = RatingListTokens.colors
     var menuOpen by rememberSaveable { mutableStateOf(false) }
@@ -110,11 +116,14 @@ fun HomeScreen(
     var menuSaveError by rememberSaveable { mutableStateOf(false) }
     var backupOpen by rememberSaveable { mutableStateOf(false) }
     var contactOpen by rememberSaveable { mutableStateOf(false) }
+    var updateOpen by rememberSaveable { mutableStateOf(false) }
     var introductionOpen by rememberSaveable { mutableStateOf(false) }
     var pendingCollection by rememberSaveable { mutableStateOf(false) }
+    var collectionVisibilityOpen by rememberSaveable { mutableStateOf(false) }
 
     val listState = rememberLazyListState()
     val scope = rememberCoroutineScope()
+    val enableHiddenMode by rememberUpdatedState(onEnableHiddenMode)
     // ArrayList<String> is directly saveable. An empty original means normal Home.
     var originalOrder by rememberSaveable { mutableStateOf(arrayListOf<String>()) }
     var draftOrder by rememberSaveable { mutableStateOf(arrayListOf<String>()) }
@@ -124,9 +133,10 @@ fun HomeScreen(
     var orderError by rememberSaveable { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     var pendingAnchor by remember { mutableStateOf<HomeReorderAnchor?>(null) }
-    val savedOrder = collections.map { it.id }
+    val availableCollections = collections.filter { hiddenMode || !it.hidden }
+    val savedOrder = availableCollections.map { it.id }
     val reordering = originalOrder.isNotEmpty() && !homeMenuRequired
-    val collectionById = collections.associateBy { it.id }
+    val collectionById = availableCollections.associateBy { it.id }
     // Avoid a brief jump back to the old order while Room's Flow publishes the
     // committed result. Never keep an optimistic order over a different snapshot.
     LaunchedEffect(savedOrder, committedOrder) {
@@ -176,8 +186,10 @@ fun HomeScreen(
             menuOpen = false
             backupOpen = false
             contactOpen = false
+            updateOpen = false
             introductionOpen = false
             pendingCollection = false
+            collectionVisibilityOpen = false
         }
     }
     fun requestBack() {
@@ -189,7 +201,9 @@ fun HomeScreen(
         menuOpen = false
         backupOpen = false
         contactOpen = false
+        updateOpen = false
         pendingCollection = false
+        collectionVisibilityOpen = false
         originalOrder = ArrayList(savedOrder)
         draftOrder = ArrayList(savedOrder)
     }
@@ -202,6 +216,19 @@ fun HomeScreen(
         // row's position. Apply the index request after the new order is committed.
         pendingAnchor = offset?.let { HomeReorderAnchor(id, it) }
         draftOrder = ArrayList(next)
+    }
+    fun changeVisibility(collection: HomeCollection) {
+        val save = onSetCollectionHidden ?: return
+        if (!hiddenMode || !reordering || busy || savedOrder != originalOrder) return
+        // The visibility write is immediate; Back/Discard affects only draftOrder.
+        busy = true
+        scope.launch {
+            try {
+                save(collection.id, !collection.hidden)
+            } catch (e: CancellationException) { throw e }
+            catch (_: Exception) { orderError = true }
+            finally { busy = false }
+        }
     }
     fun confirmOrder() {
         if (busy) return
@@ -245,6 +272,19 @@ fun HomeScreen(
                             MenuIcon(if (hasActiveReminders) R.drawable.ic_reminder_filled else R.drawable.ic_reminder,
                                 stringResource(R.string.reminders_title))
                         }
+                    }
+                    val hiddenTargetPosition = Modifier.align(Alignment.CenterStart)
+                        .padding(start = if (onReminders != null) 64.dp else 16.dp).size(48.dp)
+                    if (hiddenMode && onDisableHiddenMode != null) {
+                        IconButton(onClick = onDisableHiddenMode, enabled = !homeMenuRequired,
+                            modifier = hiddenTargetPosition) {
+                            MenuIcon(R.drawable.ic_hidden, stringResource(R.string.hidden_mode_disable))
+                        }
+                    } else if (!hiddenMode && onEnableHiddenMode != null && !homeMenuRequired &&
+                        !menuOpen && !menuSaving && !menuSaveError && !backupOpen && !contactOpen && !updateOpen &&
+                        !pendingCollection && !collectionVisibilityOpen && !discardDialog && !orderError && !busy) {
+                        Box(hiddenTargetPosition.testTag("homeHiddenModeTarget")
+                            .hiddenModeHoldShortcut { enableHiddenMode?.invoke() })
                     }
                     // These flags are projected from the connected cloud runtime.
                     // A dirty local-only library is not a synchronization problem.
@@ -311,6 +351,11 @@ fun HomeScreen(
                                 onClick = { menuOpen = false; introductionOpen = true },
                             )
                             DropdownMenuItem(
+                                text = { Text(stringResource(R.string.update_title)) },
+                                leadingIcon = { MenuIcon(R.drawable.ic_update) },
+                                onClick = { menuOpen = false; updateOpen = true },
+                            )
+                            DropdownMenuItem(
                                 text = { Text(stringResource(R.string.contact_title)) },
                                 leadingIcon = { MenuIcon(R.drawable.ic_contact) },
                                 onClick = { menuOpen = false; contactOpen = true },
@@ -352,6 +397,14 @@ fun HomeScreen(
                 itemsIndexed(visibleCollections, key = { _, collection -> collection.id }) { index, collection ->
                     Row(Modifier.fillMaxWidth().testTag("homeCollection-${collection.id}"),
                         horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        if (reordering && hiddenMode && onSetCollectionHidden != null) {
+                            RatingListSquareButton({ changeVisibility(collection) },
+                                Modifier.testTag("homeVisibility-${collection.id}"),
+                                enabled = !busy && savedOrder == originalOrder) {
+                                MenuIcon(if (collection.hidden) R.drawable.ic_hidden else R.drawable.ic_visible,
+                                    stringResource(if (collection.hidden) R.string.collection_show else R.string.collection_hide))
+                            }
+                        }
                         RatingListCard(
                             modifier = Modifier.weight(1f).heightIn(min = if (reordering) 100.dp else 94.dp)
                                 .testTag("homeCollectionTile-${collection.id}")
@@ -368,7 +421,16 @@ fun HomeScreen(
                                 horizontalAlignment = Alignment.CenterHorizontally,
                                 verticalArrangement = Arrangement.spacedBy(4.dp),
                             ) {
-                                Text(collection.name, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
+                                if (collection.hidden && !(reordering && hiddenMode && onSetCollectionHidden != null)) {
+                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center,
+                                        verticalAlignment = Alignment.CenterVertically) {
+                                        Icon(painterResource(R.drawable.ic_hidden), stringResource(R.string.hidden_collection_label),
+                                            Modifier.padding(end = 6.dp).size(20.dp))
+                                        Text(collection.name, Modifier.weight(1f, fill = false),
+                                            style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold,
+                                            textAlign = TextAlign.Center)
+                                    }
+                                } else Text(collection.name, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
                                 Text(pluralStringResource(R.plurals.card_count, collection.cardCount, collection.cardCount), style = MaterialTheme.typography.bodySmall)
                             }
                         }
@@ -403,7 +465,10 @@ fun HomeScreen(
                 }
                 RatingListButton(
                     label = stringResource(R.string.action_add_collection),
-                    onClick = { if (onAddCollection != null) onAddCollection() else pendingCollection = true },
+                    onClick = {
+                        if (hiddenMode && onAddCollection != null && onAddHiddenCollection != null) collectionVisibilityOpen = true
+                        else if (onAddCollection != null) onAddCollection() else pendingCollection = true
+                    },
                     enabled = !homeMenuRequired,
                     modifier = Modifier.weight(1f),
                 )
@@ -434,7 +499,26 @@ fun HomeScreen(
             confirmButton = { RatingListDialogButton(onClick = { pendingCollection = false }) { Text(stringResource(R.string.action_close)) } },
         )
     }
-    if (!homeMenuRequired && contactOpen) ContactDialog(onDismiss = { contactOpen = false })
+    if (!homeMenuRequired && hiddenMode && collectionVisibilityOpen) AlertDialog(
+        onDismissRequest = { collectionVisibilityOpen = false },
+        title = { Text(stringResource(R.string.action_add_collection)) },
+        text = { Text(stringResource(R.string.hidden_collection_question)) },
+        dismissButton = {
+            RatingListDialogButton(onClick = { collectionVisibilityOpen = false; onAddCollection?.invoke() }) {
+                Text(stringResource(R.string.normal_collection_choice))
+            }
+        },
+        confirmButton = {
+            RatingListDialogButton(onClick = { collectionVisibilityOpen = false; onAddHiddenCollection?.invoke() }) {
+                Text(stringResource(R.string.hidden_collection_choice))
+            }
+        },
+    )
+    if (!homeMenuRequired && contactOpen) ContactDialog(onDismiss = { contactOpen = false },
+        onEnableHiddenMode = onEnableHiddenMode?.takeUnless { hiddenMode }?.let { enable ->
+            { contactOpen = false; enable() }
+        })
+    if (!homeMenuRequired && !reordering && updateOpen) UpdateDialog(onDismiss = { updateOpen = false })
     if (!homeMenuRequired && backupOpen) {
         AlertDialog(
             onDismissRequest = { backupOpen = false },
@@ -464,7 +548,7 @@ fun HomeScreen(
                         onClick = { backupOpen = false; onExport?.invoke() },
                         modifier = Modifier.fillMaxWidth(),
                     )
-                    cloudSection?.invoke { backupOpen = false }
+                    cloudSection?.invoke()
                 }
             },
             confirmButton = { RatingListDialogButton(onClick = { backupOpen = false }) { Text(stringResource(R.string.action_close)) } },

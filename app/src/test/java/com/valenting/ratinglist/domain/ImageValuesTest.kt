@@ -21,19 +21,19 @@ class ImageValuesTest {
     @Test fun imageSortUsesPrimaryDirectionAndKeepsMissingLast() {
         val rows = listOf(BrowsableCard("z", "Zebra", FieldValue.Images(listOf(a))),
             BrowsableCard("a", "Alpha", FieldValue.Images(listOf(b))), BrowsableCard("m", "Missing", null))
-        fun order(reverse: Boolean) = CardBrowsing.ordered(rows, "", reverse, imageSort = true).map { it.id }
+        fun order(reverse: Boolean) = CardBrowsing.ordered(rows, reverse, imageSort = true).map { it.id }
         assertEquals(listOf("a", "z", "m"), order(false))
         assertEquals(listOf("z", "a", "m"), order(true))
-        assertEquals(2, CardBrowsing.filledCount(rows))
+
     }
     @Test fun imagePrimaryUsesSecondaryThenAddedWithoutComparingHashes() {
         val rows = listOf(BrowsableCard("a", "", FieldValue.Images(listOf(b)), FieldValue.Images(listOf(b)), 1, FieldValue.Text("Zebra")),
             BrowsableCard("z", "", FieldValue.Images(listOf(a)), FieldValue.Images(listOf(a)), 2, FieldValue.Text("Alpha")),
             BrowsableCard("m", "", null, null, 3, FieldValue.Text("Aardvark")))
-        fun order(reverse: Boolean) = CardBrowsing.ordered(rows, "", reverse, primaryType = FieldType.IMAGES,
+        fun order(reverse: Boolean) = CardBrowsing.ordered(rows, reverse, primaryType = FieldType.IMAGES,
             secondaryType = FieldType.TEXT, imageSort = true).map { it.id }
         assertEquals(listOf("z", "a", "m"), order(false)); assertEquals(listOf("a", "z", "m"), order(true))
-        fun added(reverse: Boolean) = CardBrowsing.ordered(rows, "", reverse, primaryType = FieldType.IMAGES, imageSort = true).map { it.id }
+        fun added(reverse: Boolean) = CardBrowsing.ordered(rows, reverse, primaryType = FieldType.IMAGES, imageSort = true).map { it.id }
         assertEquals(listOf("z", "a", "m"), added(false)); assertEquals(listOf("a", "z", "m"), added(true))
     }
     @Test fun presenceSearchIncludesAbsenceAndRoundTrips() {

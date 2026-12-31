@@ -82,6 +82,7 @@ fun TemplateCreationScreen(
     onRestore: suspend (String) -> Unit,
     onSaved: (String) -> Unit,
     editing: CollectionSnapshot? = null,
+    creationHidden: Boolean = false,
 ) {
     val defaultName = stringResource(R.string.field_default_name)
     val defaultRating = stringResource(R.string.field_default_rating)
@@ -142,10 +143,12 @@ fun TemplateCreationScreen(
         return nameKeyOrNull(name)?.let { "$id\u0000$it" }
     }
     fun ignored(id: String) = archiveKey(id)?.let { it in ignoredArchives } == true
-    val duplicateCollections = matchingCollections.filter { !it.archived || editing != null || ignored(COLLECTION_NAME_ID) }
+    val duplicateCollections = matchingCollections.filter { !it.archived || editing != null ||
+        it.hidden != creationHidden || ignored(COLLECTION_NAME_ID) }
     val hasCollectionDuplicate = duplicateCollections.isNotEmpty()
     val hasArchivedNameDuplicate = duplicateCollections.any { it.archived }
-    val collectionArchives = matchingCollections.filter { it.archived && editing == null && !ignored(COLLECTION_NAME_ID) }
+    val collectionArchives = matchingCollections.filter { it.archived && it.hidden == creationHidden &&
+        editing == null && !ignored(COLLECTION_NAME_ID) }
     val archivedDuplicate = collectionArchives.isNotEmpty()
     val resolvedFields = editRules?.resolve(draft).orEmpty().associateBy { it.draftId }
     val availableArchives = editRules?.archiveCandidates(draft).orEmpty()
@@ -752,14 +755,8 @@ fun FieldType.labelResource(): Int = when (this) {
     FieldType.TEXT -> R.string.type_text
     FieldType.LONG_TEXT -> R.string.type_long_text
     FieldType.NUMBER -> R.string.type_number
-    FieldType.YEAR -> R.string.type_year
-    FieldType.MONTH_YEAR -> R.string.type_month_year
-    FieldType.YEARS -> R.string.type_years
     FieldType.DATE -> R.string.type_date
-    FieldType.DATES -> R.string.type_dates
-    FieldType.YEAR_PERIOD -> R.string.type_year_period
     FieldType.PERIOD -> R.string.type_period
-    FieldType.PERIODS -> R.string.type_periods
     FieldType.DURATION -> R.string.type_duration
     FieldType.CHOICE -> R.string.type_choice
     FieldType.TAGS -> R.string.type_tags

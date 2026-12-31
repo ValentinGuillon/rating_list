@@ -61,11 +61,29 @@ internal data class SyncDeviceRegistration(val replicaId: String, val status: Sy
     val lastContact: SyncDeviceReceipt?, val acknowledgement: SyncDeviceReceipt?, val disconnection: SyncDeviceReceipt?)
 internal data class SyncDeviceInventory(val observedAt: Long, val devices: Map<String, SyncDeviceRegistration>)
 
+/** A complete accepted authority catalog, not a raw Drive listing. The same
+ * durable authority high-water mark protects the registry and content. */
+internal class SyncRegistryAuthorityProof(private val accepted: SyncAuthorityState) {
+    val scope get() = accepted.cursor.target.scope
+    val registryHash get() = accepted.cursor.registryHash
+    val compactedReceipts get() = accepted.catalogSequence >= 0 || accepted.retirements.isNotEmpty()
+    val witness get() = accepted.witness()
+    fun covers(previous: SyncAuthorityWitness): Boolean = accepted.covers(previous)
+    fun sameRegistry(other: SyncRegistryAuthorityProof?) = other != null && scope == other.scope &&
+        registryHash == other.registryHash && compactedReceipts == other.compactedReceipts
+}
+internal interface SyncAuthorityRegistryFiles : CloudFiles {
+    val registryProof: SyncRegistryAuthorityProof?
+}
+
 /** Persist the latest verified record for this local replica. A stale/partial
  * listing cannot make a previously registered local device look unregistered.
  * The local installation ID is not included in portable backup or OS backup. */
-internal data class SyncDeviceFence(val replicaId: String, val recordId: String) {
-    init { require(registryUuid(replicaId) && recordId.matches(Regex("[0-9a-f]{64}"))) }
+internal data class SyncDeviceFence(val replicaId: String, val recordId: String,
+    val authorityWitness: SyncAuthorityWitness? = null) {
+    init {
+        require(registryUuid(replicaId) && recordId.matches(Regex("[0-9a-f]{64}")) && authorityWitness?.pending != true)
+    }
 }
 internal interface SyncDeviceMemory {
     val installationId: String
@@ -131,11 +149,38 @@ internal class SyncDeviceRegistry(private val files: CloudFiles, private val acc
     // Cache only hash-verified immutable records with exactly equal metadata.
     // The runtime reuses this instance within one exchange; bounded by listing.
     private val verified = mutableMapOf<CloudFile, SyncDeviceReceipt>()
-    private suspend fun observe(profileId: String): Pair<SyncDeviceInventory, List<SyncDeviceReceipt>> {
+    private data class Observation(val inventory: SyncDeviceInventory, val records: List<SyncDeviceReceipt>,
+        val authority: SyncRegistryAuthorityProof?)
+
+    private fun proof() = (files as? SyncAuthorityRegistryFiles)?.registryProof
+
+    /** An accepted checkpoint may supersede our old contact/ACK after a lost
+     * response. The authority has already checked its persistent high-water
+     * mark before exposing any of these records. Raw lists never qualify.
+     * A terminal fence cannot be superseded by a live registration. */
+    private fun requireFence(profileId: String, registration: SyncDeviceRegistration?, records: List<SyncDeviceReceipt>,
+        authority: SyncRegistryAuthorityProof?, required: SyncDeviceFence) {
+        if (records.any { it.event.id == required.recordId }) return
+        val witness = registration?.disconnection ?: registration?.lastContact
+        val terminalId = SyncDeviceEvent(profileId, namespace, required.replicaId, memory.installationId,
+            required.replicaId, "0".repeat(64), required.replicaId, 0,
+            SyncDeviceEventKind.DISCONNECTED, required.replicaId).id
+        if (authority?.compactedReceipts != true || authority.scope.profileId != profileId ||
+            required.authorityWitness?.let(authority::covers) != true ||
+            witness?.event?.installationId != memory.installationId ||
+            (required.recordId == terminalId && registration?.disconnection == null)) throw SyncDeviceRegistryBlocked()
+    }
+
+    private suspend fun observe(profileId: String): Observation {
         require(registryUuid(profileId))
         val before = listing()
+        val authority = proof()
         val records = before.map { file -> verified[file] ?: read(file).also { verified[file] = it } }
         if (before != listing()) throw SyncDeviceRegistryBlocked()
+        val checked = proof()
+        if ((authority == null) != (checked == null) || (authority != null && !authority.sameRegistry(checked)))
+            throw SyncDeviceRegistryBlocked()
+        if (checked != null && checked.scope.profileId != profileId) throw SyncDeviceRegistryBlocked()
         val now = serverTime()
         checkAccount()
         require(now > 0 && records.all { it.createdAt <= now + CLOCK_TOLERANCE_MS })
@@ -143,43 +188,58 @@ internal class SyncDeviceRegistry(private val files: CloudFiles, private val acc
         val required = memory.fence()
         // Retired local replicas' fences do not carry into a different replica.
         val inventory = syncRegistryInventory(profileId, now, records)
-        if (required != null && required.replicaId in inventory.devices && records.none { it.event.id == required.recordId })
-            throw SyncDeviceRegistryBlocked()
+        if (required != null && required.replicaId in inventory.devices)
+            requireFence(profileId, inventory.devices[required.replicaId], records, checked, required)
         verified.keys.retainAll(before.toSet())
-        return inventory to records
+        return Observation(inventory, records, checked)
     }
-    suspend fun inventory(profileId: String): SyncDeviceInventory = observe(profileId).first
+    suspend fun inventory(profileId: String): SyncDeviceInventory = observe(profileId).inventory
 
     private suspend fun own(binding: SyncEnrollmentRow): Pair<SyncDeviceInventory, SyncDeviceRegistration> {
         checkBinding(binding)
-        val (inventory, records) = observe(binding.profileId)
-        return ownObserved(binding, inventory, records)
+        val (inventory, records, authority) = observe(binding.profileId)
+        return ownObserved(binding, inventory, records, authority)
     }
 
-    private fun ownObserved(binding: SyncEnrollmentRow, inventory: SyncDeviceInventory, records: List<SyncDeviceReceipt>): Pair<SyncDeviceInventory, SyncDeviceRegistration> {
+    private fun ownObserved(binding: SyncEnrollmentRow, inventory: SyncDeviceInventory, records: List<SyncDeviceReceipt>,
+        authority: SyncRegistryAuthorityProof?): Pair<SyncDeviceInventory, SyncDeviceRegistration> {
+        if (authority != null && authority.scope.profileId != binding.profileId) throw SyncDeviceRegistryBlocked()
+        val known = inventory.devices[binding.replicaId]
+        // A forgotten replica from a retired content epoch is never a new
+        // enrolment. Even a lost first-contact response or missing local
+        // registry fence cannot revive it. Online unlink may still record a
+        // terminal event, without publishing any old content.
+        if (known == null && authority != null && authority.scope.epochId != binding.epochId)
+            return inventory to SyncDeviceRegistration(binding.replicaId, SyncDeviceStatus.EXPIRED, null, null, null)
         val required = memory.fence()
-        if (required?.replicaId == binding.replicaId && records.none { it.event.id == required.recordId })
-            throw SyncDeviceRegistryBlocked()
-        val registration = inventory.devices[binding.replicaId] ?: SyncDeviceRegistration(binding.replicaId,
+        if (required?.replicaId == binding.replicaId) requireFence(binding.profileId, known, records, authority, required)
+        val registration = known ?: SyncDeviceRegistration(binding.replicaId,
             SyncDeviceStatus.UNREGISTERED, null, null, null)
         val witness = registration.disconnection ?: registration.lastContact
         if (witness != null) {
             if (witness.event.installationId != memory.installationId) throw SyncDeviceRegistryBlocked()
-            memory.remember(SyncDeviceFence(binding.replicaId, witness.event.id))
+            remember(witness.event, authority)
         }
         return inventory to registration
+    }
+    private fun remember(event: SyncDeviceEvent, authority: SyncRegistryAuthorityProof?) {
+        val previous = memory.fence()
+        val prior = previous?.authorityWitness?.takeIf { previous.replicaId == event.replicaId && previous.recordId == event.id &&
+            authority?.covers(it) == true }
+        memory.remember(SyncDeviceFence(event.replicaId, event.id, prior ?: authority?.witness))
     }
     suspend fun registration(binding: SyncEnrollmentRow): SyncDeviceRegistration = own(binding).second
 
     /** Receipts from the just-verified accepted authority catalog. This only
      * skips a redundant read/renewal; it never creates coverage or registers
      * a replica. The server clock, durable fence and installation still apply. */
-    suspend fun alreadyAcknowledged(binding: SyncEnrollmentRow, records: List<SyncDeviceReceipt>): Boolean {
+    suspend fun alreadyAcknowledged(binding: SyncEnrollmentRow, records: List<SyncDeviceReceipt>,
+        authority: SyncRegistryAuthorityProof): Boolean {
         checkBinding(binding)
         if (disconnectionPending(binding)) throw SyncDeviceInactive()
         val now = serverTime()
         checkAccount()
-        val (inventory, registration) = ownObserved(binding, syncRegistryInventory(binding.profileId, now, records), records)
+        val (inventory, registration) = ownObserved(binding, syncRegistryInventory(binding.profileId, now, records), records, authority)
         if (registration.status in setOf(SyncDeviceStatus.EXPIRED, SyncDeviceStatus.DISCONNECTED)) throw SyncDeviceInactive()
         val contact = registration.lastContact ?: return false
         val ack = registration.acknowledgement ?: return false
@@ -213,7 +273,7 @@ internal class SyncDeviceRegistry(private val files: CloudFiles, private val acc
             checkAccount()
             // Remember a verified successful create before requiring a fresh
             // list. A lost list/response must not authorize implicit rejoin.
-            memory.remember(SyncDeviceFence(binding.replicaId, event.id))
+            remember(event, proof())
             return own(binding).second
         } finally { temp.delete() }
     }

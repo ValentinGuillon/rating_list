@@ -78,116 +78,11 @@ class SyncFixtureTest {
         }
     }
 
-    @Test fun allFixturesRetainCompleteContentDuringInitialEpochRecovery() {
+    @Test fun allFixturesRetainExactContentThroughCurrentGenerationReplay() {
         for (name in listOf("rating-list-test-profile.json", "rating-list-test-profile-images.zip", "rating-list-test-profile-reminders.zip")) {
-            verifyEpochFixture(readSyncFixture(name).collections)
+            verifyCurrentGenerationFixture(readSyncFixture(name).collections)
         }
     }
-
-    @Test fun allFixturesRetainExactContentThroughRepeatedVerifiedRecovery() {
-        for (name in listOf("rating-list-test-profile.json", "rating-list-test-profile-images.zip", "rating-list-test-profile-reminders.zip")) {
-            verifyRepeatedRecoveryFixture(readSyncFixture(name).collections)
-        }
-    }
-
-    @Test fun allFixturesRetainExactContentAcrossMultipleEpochs() {
-        for (name in listOf("rating-list-test-profile.json", "rating-list-test-profile-images.zip", "rating-list-test-profile-reminders.zip")) {
-            verifyChainedRecoveryFixture(readSyncFixture(name).collections)
-        }
-    }
-
-}
-
-internal fun verifyRepeatedRecoveryFixture(rows: List<com.valenting.ratinglist.data.local.CollectionSnapshot>) {
-    val base = SyncContent.capture(rows)
-    val selected = base.collections.take(3).map { it.collection }
-    require(selected.size == 3)
-    fun rename(content: SyncContent, index: Int, name: String) = SyncContent.capture(content.collections.map { row ->
-        if (row.collection.id != selected[index].id) row else row.copy(collection = row.collection.copy(name = name,
-            nameKey = com.valenting.ratinglist.domain.CollectionRules.nameKey(name)))
-    })
-    val scope = SyncScope(java.util.UUID(0, 1).toString(), java.util.UUID(0, 2).toString())
-    val oldRoot = SyncCommit.create(scope, emptyList(), base)
-    val link = SyncEpochLink.from(oldRoot)
-    val nextRoot = SyncCommit.create(link.successor, emptyList(), base)
-    val late = SyncCommit.create(scope, listOf(oldRoot.id), rename(base, 0, selected[0].name + " offline"))
-    val online = SyncCommit.create(link.successor, listOf(nextRoot.id), rename(base, 1, selected[1].name + " online"))
-    fun ledger(old: List<SyncCommit>, next: List<SyncCommit>, proofs: List<SyncRecoveryProof>) =
-        (SyncRecoveryLedger.verify(SyncEpochTransition.verify(link, old, next), proofs) as SyncRecoveryStatus.Complete).ledger
-    val first = ledger(listOf(oldRoot, late), listOf(nextRoot, online), emptyList()).prepare() as SyncRecoveryPreparation.Candidate
-    assertEquals(rename(online.content, 0, selected[0].name + " offline"), first.commit.content)
-    val revert = SyncCommit.create(link.successor, listOf(first.commit.id), online.content)
-    val later = SyncCommit.create(scope, listOf(late.id), rename(late.content, 2, selected[2].name + " later"))
-    val before = listOf(oldRoot, late, later)
-    val after = listOf(nextRoot, online, first.commit, revert)
-    val second = ledger(before, after, listOf(SyncRecoveryProof.decode(first.proof.encode()))).prepare() as SyncRecoveryPreparation.Candidate
-    val expected = rename(online.content, 2, selected[2].name + " later")
-    assertEquals(expected, second.commit.content)
-    assertEquals(base.imageHashes, second.commit.content.imageHashes)
-    assertEquals(base.collections.map { it.copy(collection = it.collection.copy(name = "", nameKey = "")) },
-        second.commit.content.collections.map { it.copy(collection = it.collection.copy(name = "", nameKey = "")) })
-    val verified = ledger(before.reversed(), after + second.commit, listOf(second.proof, first.proof))
-    assertEquals(before.map { it.id }.toSet(), verified.coveredOldIds)
-    assertEquals(SyncRecoveryPreparation.NothingToRecover, verified.prepare())
-}
-
-internal fun verifyEpochFixture(rows: List<com.valenting.ratinglist.data.local.CollectionSnapshot>) {
-    val base = SyncContent.capture(rows)
-    val ids = base.collections.take(3).map { it.collection.id }
-    require(ids.size == 3)
-    fun rename(content: SyncContent, id: String, suffix: String) = SyncContent.capture(content.collections.map { row ->
-        if (row.collection.id != id) row else {
-            val name = row.collection.name + suffix
-            row.copy(collection = row.collection.copy(name = name,
-                nameKey = com.valenting.ratinglist.domain.CollectionRules.nameKey(name)))
-        }
-    })
-    val scope = SyncScope(java.util.UUID(0, 1).toString(), java.util.UUID(0, 2).toString())
-    val root = SyncCommit.create(scope, emptyList(), base)
-    val head = SyncCommit.create(scope, listOf(root.id), rename(base, ids[0], " checkpoint"))
-    val offline = SyncCommit.create(scope, listOf(root.id), rename(base, ids[1], " offline"))
-    val link = SyncEpochLink.from(head)
-    val successorRoot = SyncCommit.create(link.successor, emptyList(), head.content)
-    val successorEdit = SyncCommit.create(link.successor, listOf(successorRoot.id),
-        rename(head.content, ids[2], " successor"))
-    val transition = SyncEpochTransition.verify(SyncEpochLink.decode(link.encode()), listOf(head, root),
-        listOf(successorEdit, successorRoot))
-    val covered = transition.preview(listOf(root), root.id) as SyncEpochRecovery.Candidate
-    assertTrue(covered.replicaWasCovered)
-    assertEquals(successorEdit.content, covered.content)
-    // Bind the durable handoff proof to the actual fixture content and
-    // exact predecessor graph; do not treat a content hash as coverage.
-    val stateId = java.util.UUID(0, 3).toString()
-    val nextStateId = java.util.UUID(0, 4).toString()
-    val enrollment = SyncEnrollmentRow(accountId = "fixture-account", namespace = "debug", profileId = scope.profileId,
-        epochId = scope.epochId, replicaId = java.util.UUID(0, 5).toString(), appliedCommitId = root.id,
-        appliedStateId = stateId, journalRevision = 0, protocolVersion = SyncCommit.VERSION)
-    val local = SyncJournalSnapshot(enrollment, listOf(root), setOf(root.id), SyncPlan.Ready(root, false))
-    val target = SyncRemoteTarget(enrollment.accountId, enrollment.namespace, scope)
-    val handoff = SyncCoveredHandoff.prepare(local, SyncEpochObservation.Linked(target, transition))
-    assertEquals(successorEdit, handoff.applied)
-    assertEquals(base.imageHashes, handoff.imageHashes)
-    val receiptRow = SyncEpochReceiptRow(accountId = enrollment.accountId, namespace = enrollment.namespace,
-        replicaId = enrollment.replicaId, link = link.encode().toString(Charsets.US_ASCII),
-        coveredIds = listOf(root.id, head.id).sorted().joinToString(","), sourceAppliedId = root.id,
-        sourceStateId = stateId, successorAppliedId = successorEdit.id, successorStateId = nextStateId, handoffRevision = 1)
-    val updated = enrollment.copy(epochId = link.successor.epochId, appliedCommitId = successorEdit.id,
-        appliedStateId = nextStateId, journalRevision = 1)
-    val receipt = SyncEpochReceipt.verify(receiptRow, updated, handoff.oldHistory, handoff.successorHistory)
-    assertEquals(setOf(root, head), receipt.oldHistory.toSet())
-    val joined = SyncJournalSnapshot(updated, handoff.successorHistory, emptySet(), SyncPlan.Ready(successorEdit, false), epochReceipt = receipt)
-    joined.requireCoveredObservation(SyncEpochObservation.Linked(target, transition))
-    val lateProof = SyncEpochObservation.Linked(target, SyncEpochTransition.verify(link, listOf(root, head, offline), handoff.successorHistory))
-    assertTrue(runCatching { joined.requireCoveredObservation(lateProof) }.exceptionOrNull() is SyncEpochRecoveryRequired)
-    assertTrue(runCatching { SyncCoveredHandoff.prepare(local.copy(commits = listOf(root, offline)), SyncEpochObservation.Linked(target, transition)) }.isFailure)
-    val recovered = transition.preview(listOf(offline, root), offline.id) as SyncEpochRecovery.Candidate
-    assertFalse(recovered.replicaWasCovered)
-    assertEquals(setOf(offline.id), recovered.evidence.lateOldIds)
-    assertEquals(rename(successorEdit.content, ids[1], " offline"), recovered.content)
-    assertEquals(base.imageHashes, recovered.evidence.requiredImageHashes)
-    assertEquals(base.imageHashes, recovered.content.imageHashes)
-    assertEquals(base.collections.map { it.copy(collection = it.collection.copy(name = "", nameKey = "")) },
-        recovered.content.collections.map { it.copy(collection = it.collection.copy(name = "", nameKey = "")) })
 }
 
 internal fun verifyDeltaFixture(rows: List<com.valenting.ratinglist.data.local.CollectionSnapshot>) {
@@ -230,7 +125,7 @@ internal fun verifyWireFixture(rows: List<com.valenting.ratinglist.data.local.Co
     assertEquals(edit, (SyncHistory.plan(scope, listOf(decoded, decodedRoot)) as SyncPlan.Ready).commit)
 }
 
-internal fun verifyChainedRecoveryFixture(rows: List<com.valenting.ratinglist.data.local.CollectionSnapshot>) {
+internal fun verifyCurrentGenerationFixture(rows: List<com.valenting.ratinglist.data.local.CollectionSnapshot>) {
     val base = SyncContent.capture(rows)
     val selected = base.collections.take(3).map { it.collection }
     require(selected.size == 3)
@@ -242,39 +137,19 @@ internal fun verifyChainedRecoveryFixture(rows: List<com.valenting.ratinglist.da
         }
     })
     val scope = SyncScope(java.util.UUID(0, 1).toString(), java.util.UUID(0, 2).toString())
-    val oldRoot = SyncCommit.create(scope, emptyList(), base)
-    val offline = SyncCommit.create(scope, listOf(oldRoot.id), rename(base, 0, " offline"))
-    val firstLink = SyncEpochLink.from(oldRoot)
-    val middleRoot = SyncCommit.create(firstLink.successor, emptyList(), base)
-    val old = listOf(oldRoot, offline)
-    val firstStep = SyncEpochChainStep(listOf(firstLink), listOf(middleRoot))
-    val initial = SyncEpochChain.verify(scope, old, listOf(firstStep))
-    val first = initial.ledgers.last().prepare() as SyncRecoveryPreparation.Candidate
-    val reverted = SyncCommit.create(firstLink.successor, listOf(first.commit.id), base)
-    val late = SyncCommit.create(firstLink.successor, listOf(reverted.id), rename(base, 1, " later offline"))
-    val middle = firstStep.copy(successorHistory = listOf(middleRoot, first.commit, reverted, late), proofs = listOf(first.proof))
-    val secondLink = SyncEpochLink.from(reverted)
-    val latestRoot = SyncCommit.create(secondLink.successor, emptyList(), base)
-    val online = SyncCommit.create(secondLink.successor, listOf(latestRoot.id), rename(base, 2, " latest"))
-    val secondStep = SyncEpochChainStep(listOf(secondLink), listOf(latestRoot, online))
-    val before = SyncEpochChain.verify(scope, old, listOf(middle, secondStep), known = initial)
-    assertNull(before.readyHead())
-    val second = before.ledgers.last().prepare() as SyncRecoveryPreparation.Candidate
-    val expected = rename(online.content, 1, " later offline")
-    val complete = SyncEpochChain.verify(scope, old.reversed(), listOf(middle,
-        secondStep.copy(successorHistory = listOf(second.commit, online, latestRoot), proofs = listOf(second.proof))), known = before)
+    val root = SyncCommit.create(scope, emptyList(), base)
+    val offline = SyncCommit.create(scope, listOf(root.id), rename(base, 0, " offline"))
+    val online = SyncCommit.create(scope, listOf(root.id), rename(base, 1, " online"))
+    val first = SyncHistory.plan(scope, listOf(root, offline, online)) as SyncPlan.Ready
+    val latest = SyncCommit.create(scope, listOf(first.commit.id), rename(first.commit.content, 2, " latest"))
+    val complete = SyncEpochChain.verify(scope, listOf(root, offline, online, first.commit, latest))
+    val expected = rename(rename(online.content, 0, " offline"), 2, " latest")
     assertEquals(expected, complete.readyHead()?.content)
     val manifest = SyncChainManifest.decode(SyncChainManifest.from(complete).encode())
-    val replay = manifest.replay(complete.histories)
-    assertEquals(complete.histories, replay.histories)
+    val replay = manifest.replay(complete.activeHistory.reversed())
+    assertEquals(complete.activeHistory, replay.activeHistory)
     assertEquals(expected, replay.readyHead()?.content)
     assertEquals(base.imageHashes, replay.requiredImageHashes)
-    assertEquals(base.imageHashes, complete.requiredImageHashes)
-    assertEquals(base.imageHashes, expected.imageHashes)
     assertEquals(base.collections.map { it.copy(collection = it.collection.copy(name = "", nameKey = "")) },
         expected.collections.map { it.copy(collection = it.collection.copy(name = "", nameKey = "")) })
-    assertTrue(complete.ledgers.all { it.uncoveredOldIds.isEmpty() })
-    assertNotNull(complete.checkpoint(second.commit.id, complete.activeHistory.map { it.id }.toSet(), false))
-    assertTrue(runCatching { SyncEpochChain.verify(scope, old, listOf(middle.copy(proofs = emptyList()),
-        secondStep.copy(successorHistory = listOf(latestRoot, online, second.commit), proofs = listOf(second.proof)))) }.isFailure)
 }

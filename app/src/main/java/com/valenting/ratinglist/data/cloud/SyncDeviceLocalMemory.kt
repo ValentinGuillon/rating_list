@@ -1,6 +1,7 @@
 package com.valenting.ratinglist.data.cloud
 
 import android.util.AtomicFile
+import com.valenting.ratinglist.data.sync.SyncAuthorityWitness
 import com.valenting.ratinglist.data.sync.SyncDeviceFence
 import com.valenting.ratinglist.data.sync.SyncDeviceMemory
 import java.io.File
@@ -14,9 +15,14 @@ internal class SyncDeviceLocalMemory(file: File) : SyncDeviceMemory {
     private data class State(val installation: String, val fence: SyncDeviceFence?, val pendingDisconnection: String?)
     private var state: State = try {
         val p = disk.readFully().toString(Charsets.UTF_8).split('\n')
-        require(p.size == 6 && p[0] == "1" && p[5].isEmpty() && UUID.fromString(p[1]).toString() == p[1])
+        require(p.size == 11 && p[0] == "2" &&
+            p.last().isEmpty() && UUID.fromString(p[1]).toString() == p[1])
         val pending = p[4].takeIf { it != "-" }?.also { require(UUID.fromString(it).toString() == it) }
-        State(p[1], if (p[2] == "-" && p[3] == "-") null else SyncDeviceFence(p[2], p[3]), pending)
+        val authority = if (p.subList(5, 10).all { it == "-" }) null
+            else SyncAuthorityWitness(p[5], p[6], p[7].toLong(), p[8], p[9])
+        val fence = if (p[2] == "-" && p[3] == "-") { require(authority == null); null }
+            else SyncDeviceFence(p[2], p[3], authority)
+        State(p[1], fence, pending)
     } catch (e: FileNotFoundException) {
         if (file.exists() || File(file.path + ".bak").exists()) throw e
         State(UUID.randomUUID().toString(), null, null).also(::write)
@@ -32,7 +38,10 @@ internal class SyncDeviceLocalMemory(file: File) : SyncDeviceMemory {
         if (state.pendingDisconnection != replicaId) state.copy(pendingDisconnection = replicaId).also { write(it); state = it }
     }
     private fun write(next: State) {
-        val bytes = listOf("1", next.installation, next.fence?.replicaId ?: "-", next.fence?.recordId ?: "-", next.pendingDisconnection ?: "-")
+        val witness = next.fence?.authorityWitness
+        val bytes = listOf("2", next.installation, next.fence?.replicaId ?: "-", next.fence?.recordId ?: "-", next.pendingDisconnection ?: "-",
+            witness?.rootId ?: "-", witness?.rootHash ?: "-", witness?.sequence?.toString() ?: "-",
+            witness?.nextSlotId ?: "-", witness?.previousHash ?: "-")
             .joinToString("\n", postfix = "\n").toByteArray(Charsets.UTF_8)
         val stream = disk.startWrite()
         try { stream.write(bytes); disk.finishWrite(stream) }

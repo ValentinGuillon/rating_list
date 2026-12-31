@@ -15,10 +15,13 @@ import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.click
+import androidx.compose.ui.test.swipeLeft
+import android.view.ViewConfiguration
 import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.getBoundsInRoot
 import org.junit.Assert.*
@@ -218,7 +221,7 @@ class HomeScreenTest {
                 RatingListLanguage(AppLanguage.ENGLISH) {
                     HomeScreen(false, {}, {}, collections = listOf(HomeCollection("a", "First", 1)),
                         sharedProfile = true, syncProblem = problem, onImport = {}, onExport = {},
-                        cloudSection = { _ -> androidx.compose.material3.Text("Shared status") },
+                        cloudSection = { androidx.compose.material3.Text("Shared status") },
                         onReorderCollections = { _, _ -> })
                 }
             }
@@ -247,7 +250,7 @@ class HomeScreenTest {
             RatingListTheme(darkTheme = false) {
                 RatingListLanguage(AppLanguage.ENGLISH) {
                     HomeScreen(false, {}, {}, onImport = {}, onExport = {}, backupState = dirty,
-                        sharedProfile = true, cloudSection = { _ -> androidx.compose.material3.Text("Shared status") })
+                        sharedProfile = true, cloudSection = { androidx.compose.material3.Text("Shared status") })
                 }
             }
         }
@@ -270,7 +273,7 @@ class HomeScreenTest {
                     HomeScreen(false, {}, {}, collections = listOf(HomeCollection("a", "First", 1)),
                         onImport = {}, onExport = {}, onReminders = {}, backupState = dirty,
                         sharedProfile = shared, syncConflict = conflict,
-                        cloudSection = { _ -> androidx.compose.material3.Text("Shared status") },
+                        cloudSection = { androidx.compose.material3.Text("Shared status") },
                         onReorderCollections = { _, _ -> })
                 }
             }
@@ -451,7 +454,7 @@ class HomeScreenTest {
         compose.onNodeWithText("Archives").assertDoesNotExist()
         compose.onNodeWithText("2 cards").assertExists()
         compose.onNodeWithContentDescription("Home menu").performClick()
-        assertHomeMenuOrder("Dark mode", "EN / FR", "Time: 24h", "Introduction", "Contact", "Import / Export")
+        assertHomeMenuOrder("Dark mode", "EN / FR", "Time: 24h", "Introduction", "Update", "Contact", "Import / Export")
         compose.onNodeWithText("Time: 24h").performClick()
         compose.onNodeWithContentDescription("Home menu").performClick()
         compose.onNodeWithText("Time: 12h").assertExists()
@@ -466,9 +469,195 @@ class HomeScreenTest {
         compose.onNodeWithContentDescription("Menu principal").performClick()
         compose.onNodeWithText("Mode clair").assertExists()
         compose.onNodeWithText("Heure : 12 h").assertExists()
-        assertHomeMenuOrder("Mode clair", "EN / FR", "Heure : 12 h", "Introduction", "Contact", "Importer / Exporter")
+        assertHomeMenuOrder("Mode clair", "EN / FR", "Heure : 12 h", "Introduction", "Mise à jour", "Contact", "Importer / Exporter")
         compose.onNodeWithText("Importer / Exporter").performClick()
         compose.onNodeWithText("Importer le profil").assertIsNotEnabled()
         compose.onNodeWithText("Exporter le profil").assertIsNotEnabled()
     }
+    @Test fun hiddenModeUsesInvisibleContactTargetAndCreationChoiceOnlyWhileEnabled() {
+        var enabled by mutableStateOf(false)
+        val created = mutableListOf<Boolean>()
+        compose.setContent {
+            RatingListTheme(darkTheme = false) { RatingListLanguage(AppLanguage.ENGLISH) {
+                HomeScreen(false, {}, {}, collections = listOf(HomeCollection("a", "First visible", 0),
+                    HomeCollection("h", "Secret collection", 1, hidden = true), HomeCollection("b", "Second visible", 2)),
+                    onReminders = {}, onAddCollection = { created += false }, onAddHiddenCollection = { created += true },
+                    hiddenMode = enabled, onEnableHiddenMode = { enabled = true }, onDisableHiddenMode = { enabled = false })
+            } }
+        }
+        compose.onNodeWithText("Secret collection").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Disable Hidden mode").assertDoesNotExist()
+        compose.onNodeWithText("+ Collection").performClick()
+        compose.onNodeWithText("Create a hidden collection?").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Home menu").performClick()
+        compose.onNodeWithText("Contact").performClick()
+        val target = compose.onNodeWithTag("contactHiddenMode").assertHasNoClickAction()
+        assertTrue(target.getBoundsInRoot().right < compose.onNodeWithText("Close").getBoundsInRoot().left)
+        target.performTouchInput { click() }
+        compose.onNodeWithText("Contact").assertDoesNotExist()
+        compose.onNodeWithText("Secret collection").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Hidden collection").assertExists()
+        val marker = compose.onNodeWithContentDescription("Hidden collection", useUnmergedTree = true)
+        val hiddenName = compose.onNodeWithText("Secret collection", useUnmergedTree = true)
+        assertTrue(marker.getBoundsInRoot().right <= hiddenName.getBoundsInRoot().left)
+        val hiddenButton = compose.onNodeWithContentDescription("Disable Hidden mode")
+        assertTrue(hiddenButton.getBoundsInRoot().left >= compose.onNodeWithContentDescription("Reminders").getBoundsInRoot().right)
+        assertTrue(compose.onNodeWithTag("homeCollection-a").getBoundsInRoot().top < compose.onNodeWithTag("homeCollection-h").getBoundsInRoot().top)
+        assertTrue(compose.onNodeWithTag("homeCollection-h").getBoundsInRoot().top < compose.onNodeWithTag("homeCollection-b").getBoundsInRoot().top)
+        compose.onNodeWithText("+ Collection").performClick()
+        compose.onNodeWithText("Create a hidden collection?").assertIsDisplayed()
+        compose.onNodeWithText("Normal").performClick()
+        compose.onNodeWithText("+ Collection").performClick()
+        compose.onNodeWithText("Hidden").performClick()
+        compose.runOnIdle { assertEquals(listOf(false, false, true), created) }
+        hiddenButton.performClick()
+        compose.onNodeWithText("Secret collection").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Disable Hidden mode").assertDoesNotExist()
+    }
+
+    @Test fun homeHiddenShortcutActivatesWhileHeldAtEyePositionAndReleaseDoesNotExit() {
+        var enabled by mutableStateOf(false)
+        var activations = 0
+        var reminders = 0
+        compose.setContent {
+            RatingListTheme(darkTheme = false) { RatingListLanguage(AppLanguage.ENGLISH) {
+                HomeScreen(false, {}, {}, collections = listOf(HomeCollection("a", "First", 0),
+                    HomeCollection("h", "Secret collection", 0, hidden = true)), onReminders = { reminders++ },
+                    hiddenMode = enabled, onEnableHiddenMode = { activations++; enabled = true },
+                    onDisableHiddenMode = { enabled = false })
+            } }
+        }
+        val target = compose.onNodeWithTag("homeHiddenModeTarget").assertHasNoClickAction()
+        val location = target.getBoundsInRoot()
+        val bell = compose.onNodeWithContentDescription("Reminders")
+        assertTrue(location.left >= bell.getBoundsInRoot().right)
+        val normalHold = ViewConfiguration.getLongPressTimeout().toLong()
+        target.performTouchInput { repeat(12) { click(); advanceEventTime(60) } }
+        target.performTouchInput { longClick(durationMillis = normalHold) }
+        compose.onNodeWithText("Secret collection").assertDoesNotExist()
+        compose.runOnIdle { assertEquals(0, activations) }
+        // Keep the pointer down across injection blocks. Merely advancing the next
+        // event's timestamp is not sufficient to test a stationary, timed hold.
+        val eye = compose.onNodeWithContentDescription("Disable Hidden mode")
+        target.performTouchInput { down(center) }
+        try {
+            compose.waitUntil(timeoutMillis = 2L * normalHold + 5_000L) { enabled }
+            compose.onNodeWithText("Secret collection").assertIsDisplayed()
+            target.assertDoesNotExist()
+            compose.runOnIdle { assertEquals(1, activations) }
+            // A semantic icon can expose a smaller rectangle than its touch target.
+            val eyeBounds = eye.getBoundsInRoot()
+            assertTrue(kotlin.math.abs((location.left.value + location.right.value - eyeBounds.left.value - eyeBounds.right.value) / 2f) <= 1f)
+            assertTrue(kotlin.math.abs((location.top.value + location.bottom.value - eyeBounds.top.value - eyeBounds.bottom.value) / 2f) <= 1f)
+        } finally {
+            // Release through a stable root, not the invisible node that was removed.
+            compose.onRoot().performTouchInput { up() }
+        }
+        eye.assertIsDisplayed()
+        compose.onNodeWithText("Secret collection").assertIsDisplayed()
+        compose.runOnIdle { assertEquals(1, activations) }
+        eye.performTouchInput { click() }
+        compose.onNodeWithText("Secret collection").assertDoesNotExist()
+        target.performTouchInput { click() }
+        compose.runOnIdle { assertEquals(1, activations); assertEquals(0, reminders) }
+        bell.performClick()
+        compose.runOnIdle { assertEquals(1, reminders) }
+    }
+
+    @Test fun homeHiddenShortcutResetsAfterInterruptionAndRespectsHomeGates() {
+        var required by mutableStateOf(true)
+        var enabled by mutableStateOf(false)
+        var activations = 0
+        compose.setContent {
+            RatingListTheme(darkTheme = true) { RatingListLanguage(AppLanguage.ENGLISH) {
+                HomeScreen(true, {}, {}, collections = listOf(HomeCollection("a", "First", 0)),
+                    onReminders = {}, homeMenuRequired = required, onReorderCollections = { _, _ -> },
+                    hiddenMode = enabled, onEnableHiddenMode = { activations++; enabled = true },
+                    onDisableHiddenMode = { enabled = false })
+            } }
+        }
+        val target = compose.onNodeWithTag("homeHiddenModeTarget")
+        target.assertDoesNotExist()
+        compose.runOnIdle { required = false }
+        target.assertExists()
+        val requiredHold = 2L * ViewConfiguration.getLongPressTimeout().toLong()
+        // Cancellation must precede the deadline: after it, activation has already happened.
+        target.performTouchInput { down(center); advanceEventTime(requiredHold / 4L); cancel() }
+        target.performTouchInput { swipeLeft(durationMillis = requiredHold / 4L) }
+        target.performTouchInput {
+            down(0, center)
+            down(1, center)
+            advanceEventTime(requiredHold + 100L)
+            up(1)
+            up(0)
+        }
+        target.performTouchInput { click() }
+        compose.runOnIdle { assertEquals(0, activations) }
+        compose.onNodeWithContentDescription("Home menu").performClick()
+        target.assertDoesNotExist()
+        compose.onNodeWithText("Contact").performClick()
+        target.assertDoesNotExist()
+        compose.onNodeWithText("Close").performClick()
+        target.assertExists()
+        compose.onNodeWithText("First").performTouchInput { longClick() }
+        target.assertDoesNotExist()
+        compose.onNodeWithContentDescription("Return").performClick()
+        target.performTouchInput { down(center) }
+        try {
+            compose.waitUntil(timeoutMillis = requiredHold + 5_000L) { enabled }
+            compose.onNodeWithContentDescription("Disable Hidden mode").assertIsDisplayed()
+        } finally {
+            compose.onRoot().performTouchInput { up() }
+        }
+        compose.onNodeWithContentDescription("Disable Hidden mode").assertIsDisplayed()
+        compose.runOnIdle { assertEquals(1, activations) }
+    }
+
+    @Test fun hiddenModeReorderTogglesVisibilityImmediatelyAndKeepsItAfterDiscard() {
+        var enabled by mutableStateOf(true)
+        var saved by mutableStateOf(listOf(HomeCollection("a", "First", 1), HomeCollection("b", "Second", 2, hidden = true)))
+        var visibilityWrites = 0
+        var orderWrites = 0
+        compose.setContent {
+            RatingListTheme(darkTheme = false) { RatingListLanguage(AppLanguage.ENGLISH) {
+                HomeScreen(false, {}, {}, collections = saved, onOpenCollection = {},
+                    hiddenMode = enabled, onDisableHiddenMode = { enabled = false },
+                    onReorderCollections = { _, _ -> orderWrites++ },
+                    onSetCollectionHidden = { id, hidden ->
+                        saved = saved.map { if (it.id == id) it.copy(hidden = hidden) else it }
+                        visibilityWrites++
+                    })
+            } }
+        }
+        fun visibility(id: String, description: String) = compose.onNodeWithTag("homeVisibility-$id")
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.ContentDescription, listOf(description)))
+        compose.onNodeWithTag("homeVisibility-a").assertDoesNotExist()
+        compose.onNodeWithText("First").performTouchInput { longClick() }
+        val a = visibility("a", "Hide collection").assertIsEnabled()
+        val b = visibility("b", "Show collection").assertIsEnabled()
+        assertTrue(a.getBoundsInRoot().right <= compose.onNodeWithTag("homeCollectionTile-a").getBoundsInRoot().left)
+        assertTrue(b.getBoundsInRoot().right <= compose.onNodeWithTag("homeCollectionTile-b").getBoundsInRoot().left)
+        a.performClick()
+        visibility("a", "Show collection").assertIsEnabled()
+        b.performClick()
+        visibility("b", "Hide collection").assertIsEnabled()
+        compose.runOnIdle {
+            assertEquals(2, visibilityWrites)
+            assertEquals(listOf(true, false), saved.map { it.hidden })
+            assertEquals(0, orderWrites)
+        }
+        compose.onNodeWithTag("homeMoveUp-b").performClick()
+        compose.onNodeWithContentDescription("Return").performClick()
+        compose.onNodeWithText("Discard").performClick()
+        compose.onNodeWithTag("homeVisibility-a").assertDoesNotExist()
+        assertTrue(compose.onNodeWithTag("homeCollection-a").getBoundsInRoot().top < compose.onNodeWithTag("homeCollection-b").getBoundsInRoot().top)
+        compose.onNodeWithContentDescription("Disable Hidden mode").performClick()
+        compose.onNodeWithText("First").assertDoesNotExist()
+        compose.onNodeWithText("Second").assertIsDisplayed()
+        compose.onNodeWithText("Second").performTouchInput { longClick() }
+        compose.onNodeWithTag("homeVisibility-b").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Return").performClick()
+        compose.runOnIdle { assertEquals(2, visibilityWrites); assertEquals(0, orderWrites) }
+    }
+
 }

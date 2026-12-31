@@ -47,10 +47,10 @@ object ProfileContent {
             if (bytes != null) digest.update(bytes)
         }
         fun parts(vararg values: Any?) { values.forEach(::part) }
-        parts("rating-list-content-v1", collections.size)
+        parts("rating-list-public-content-v1", collections.size)
         for (s in collections.sortedBy { it.collection.id }) {
             val c = s.collection
-            parts(c.id, c.name, c.archived, c.creationOrder, c.secondaryFieldId, s.fields.size)
+            parts(c.id, c.name, c.archived, c.hidden, c.creationOrder, c.secondaryFieldId, s.fields.size)
             for (f in s.fields.sortedBy { it.id }) parts(f.id, f.name, f.type, f.position, f.sortable, f.isPrimary, f.archived)
             part(s.cards.size)
             for (k in s.cards.sortedBy { it.id }) parts(k.id, k.addedAt?.let(AddedTimestamp::encode))
@@ -58,7 +58,7 @@ object ProfileContent {
             for (o in s.choiceOptions.sortedBy { it.id }) parts(o.id, o.fieldId, o.label, o.position)
             part(s.values.size)
             for (v in s.values.sortedWith(compareBy({ it.cardId }, { it.fieldId }))) {
-                parts(v.cardId, v.fieldId, v.textValue, v.numberValue, v.firstYear, v.latestYear, v.choiceOptionId)
+                parts(v.cardId, v.fieldId, v.textValue, v.numberValue, v.choiceOptionId)
                 val entries = v.dateEntryMetadata?.let(DateEntryMetadataCodec::decode)
                 part(entries?.size)
                 entries?.forEach { e ->

@@ -21,7 +21,7 @@ class SyncPublicationSlotTest {
     private val head = SyncCommit.create(target.scope, listOf(root.id), shared(syncCollection().let { s ->
         s.copy(collection = s.collection.copy(name = "Updated", nameKey = "updated"))
     }))
-    private val chain = SyncEpochChain.verify(target.scope, listOf(root, head), emptyList())
+    private val chain = SyncEpochChain.verify(target.scope, listOf(root, head))
     private fun checkpoint(): SyncCompactCheckpoint {
         val binding = SyncEnrollmentRow(accountId = target.accountId, namespace = target.namespace, profileId = target.scope.profileId,
             epochId = target.scope.epochId, replicaId = syncId(10), appliedCommitId = head.id, appliedStateId = syncId(11),
@@ -74,7 +74,7 @@ class SyncPublicationSlotTest {
     private suspend fun cursor(drive: Drive, cp: SyncCompactCheckpoint) = SyncSlotCursor(target, drive.reserveId(), 0,
         "0".repeat(64), cp.sourceManifestHash, cp.registryHash)
     private suspend fun publication(transport: SyncPublicationSlot, c: SyncSlotCursor, dir: File, label: String = "new write") =
-        SyncSlotAction.Publish(transport.stage(c.target, label.toByteArray(), dir), syncBytesHash(label.toByteArray()), c.registryHash)
+        SyncSlotAction.Publish(transport.stage(c, label.toByteArray(), dir), syncBytesHash(label.toByteArray()), c.registryHash)
     private fun rendezvous(drive: Drive) {
         val both = CompletableDeferred<Unit>(); val count = AtomicInteger()
         drive.beforeClaim = { if (count.incrementAndGet() == 2) both.complete(Unit); both.await() }
@@ -92,27 +92,29 @@ class SyncPublicationSlotTest {
         assertEquals(target, results[0].record.next.target)
     } }
 
-    @Test fun retirementAndPublicationCompeteForExactlyTheSameSlot() = runBlocking<Unit> { scratch { dir ->
+    @Test fun compactionAndPublicationCompeteForExactlyTheSameSlot() = runBlocking<Unit> { scratch { dir ->
         val drive = Drive(); val slots = drive.transport(); val cp = checkpoint(); val c = cursor(drive, cp)
-        val write = publication(slots, c, dir); val ref = slots.stage(target, cp.encode(), dir)
+        val write = publication(slots, c, dir); val compact = SyncSlotAction.Compact(slots.stage(c, cp.encode(), dir),
+            cp.successorManifestHash, cp.registryHash, cp.link)
         rendezvous(drive)
-        val results = coroutineScope { val first = async { slots.claimPublication(c, target, write, dir) }; val second = async { slots.claimRetirement(c, cp, ref, dir) }; listOf(first.await(), second.await()) }
+        val results = coroutineScope { val first = async { slots.claimPublication(c, target, write, dir) }; val second = async { slots.claimCompaction(c, compact, dir) }; listOf(first.await(), second.await()) }
         assertEquals(1, results.count { it is SyncSlotOutcome.Accepted }); assertEquals(results[0].record, results[1].record)
         val winner = results[0].record
-        if (winner.action is SyncSlotAction.Retire) {
+        if (winner.action is SyncSlotAction.Compact) {
             assertEquals(cp.root.scope, winner.next.target.scope)
             assertTrue(runCatching { slots.claimPublication(winner.next, target, write, dir) }.isFailure)
         } else {
             assertEquals(target.scope, winner.next.target.scope)
-            assertTrue(runCatching { slots.claimRetirement(winner.next, cp, ref, dir) }.isFailure)
+            assertTrue(runCatching { slots.claimCompaction(winner.next, compact.copy(historyHash = winner.next.historyHash), dir) }.isFailure)
         }
         assertEquals(2, drive.claimAttempts.get())
     } }
 
-    @Test fun acceptedRetirementRejectsOldWriterEvenWhenItKnowsNextReservedId() = runBlocking<Unit> { scratch { dir ->
+    @Test fun acceptedCompactionRejectsOldWriterEvenWhenItKnowsNextReservedId() = runBlocking<Unit> { scratch { dir ->
         val drive = Drive(); val slots = drive.transport(); val cp = checkpoint(); val c = cursor(drive, cp)
-        val ref = slots.stage(target, cp.encode(), dir); val write = publication(slots, c, dir)
-        val accepted = slots.claimRetirement(c, cp, ref, dir)
+        val compact = SyncSlotAction.Compact(slots.stage(c, cp.encode(), dir), cp.successorManifestHash, cp.registryHash, cp.link)
+        val write = publication(slots, c, dir)
+        val accepted = slots.claimCompaction(c, compact, dir)
         assertTrue(accepted is SyncSlotOutcome.Accepted)
         assertTrue(slots.claimPublication(c, target, write, dir) is SyncSlotOutcome.Competing)
         assertTrue(runCatching { slots.claimPublication(accepted.record.next, target, write, dir) }.isFailure)
@@ -137,13 +139,51 @@ class SyncPublicationSlotTest {
         assertArrayEquals(bytes, result.record.encode())
     } }
 
-    @Test fun staleRegistryOrHistoryCannotUsePreparedRetirement() = runBlocking<Unit> { scratch { dir ->
+    @Test fun compactionRejectsInvalidSourceAndUnchangedHistoryBeforeClaim() = runBlocking<Unit> { scratch { dir ->
         val drive = Drive(); val slots = drive.transport(); val cp = checkpoint(); val c = cursor(drive, cp)
-        val ref = slots.stage(target, cp.encode(), dir)
-        assertTrue(runCatching { slots.claimRetirement(c.copy(registryHash = "a".repeat(64)), cp, ref, dir) }.isFailure)
-        assertTrue(runCatching { slots.claimRetirement(c.copy(historyHash = "b".repeat(64)), cp, ref, dir) }.isFailure)
-        assertTrue(runCatching { slots.claimRetirement(c, cp, ref.copy(hash = "f".repeat(64)), dir) }.isFailure)
+        val compact = SyncSlotAction.Compact(slots.stage(c, cp.encode(), dir), cp.successorManifestHash, cp.registryHash, cp.link)
+        assertTrue(runCatching { slots.claimCompaction(c, compact.copy(registryHash = "not-a-hash"), dir) }.isFailure)
+        assertTrue(runCatching { slots.claimCompaction(c, compact.copy(historyHash = c.historyHash), dir) }.isFailure)
+        assertTrue(runCatching { slots.claimCompaction(c.copy(target = target.copy(scope = cp.root.scope)), compact, dir) }.isFailure)
         assertNull(slots.read(c)); assertEquals(0, drive.claimAttempts.get())
+    } }
+
+    @Test fun unsupportedRetireActionAndInvalidSealAnchorsAreRejected() = runBlocking<Unit> { scratch { dir ->
+        val drive = Drive(); val slots = drive.transport(); val cp = checkpoint(); val c = cursor(drive, cp)
+        val compact = SyncSlotAction.Compact(slots.stage(c, cp.encode(), dir), cp.successorManifestHash, cp.registryHash, cp.link)
+        val record = SyncSlotRecord(c, drive.reserveId(), compact, drive.reserveId())
+        val encoded = record.encode()
+        assertEquals(record, SyncSlotRecord.decode(c, encoded))
+        val parts = encoded.toString(Charsets.US_ASCII).split('\n').toMutableList()
+        assertEquals("COMPACT", parts[16]); assertEquals(record.firstSealId, parts[17])
+        parts[17] = ""
+        assertTrue(runCatching { SyncSlotRecord.decode(c, parts.joinToString("\n").toByteArray(Charsets.US_ASCII)) }.isFailure)
+        parts[16] = "RETIRE"; parts[17] = target.scope.epochId
+        assertTrue(runCatching { SyncSlotRecord.decode(c, parts.joinToString("\n").toByteArray(Charsets.US_ASCII)) }.isFailure)
+        parts[16] = "COMPACT"; parts[17] = c.slotId
+        assertTrue(runCatching { SyncSlotRecord.decode(c, parts.joinToString("\n").toByteArray(Charsets.US_ASCII)) }.isFailure)
+        assertTrue(runCatching { record.copy(cursor = c.copy(sequence = 1)) }.isFailure)
+        assertEquals(0, drive.claimAttempts.get())
+    } }
+
+    @Test fun payloadMustBeBoundToTheExactPredecessorBeforeClaimOrReadback() = runBlocking<Unit> { scratch { dir ->
+        val drive = Drive(); val slots = drive.transport(); val c = cursor(drive, checkpoint())
+        val write = publication(slots, c, dir)
+        val good = drive.objects.getValue(write.payload.fileId)
+        val oldName = "${syncSlotPrefix(target.namespace)}${target.scope.profileId}-payload-${write.payload.hash}.bin"
+        val wrongName = syncPreparedName(target.namespace, "payload", "a".repeat(64), write.payload.hash)
+        for (name in listOf(oldName, wrongName)) {
+            drive.objects[write.payload.fileId] = good.first.copy(name = name) to good.second
+            assertTrue(runCatching { slots.claimPublication(c, target, write, dir) }.isFailure)
+            assertEquals(0, drive.claimAttempts.get()); assertNull(slots.read(c))
+        }
+        drive.objects[write.payload.fileId] = good
+        assertTrue(slots.claimPublication(c, target, write, dir) is SyncSlotOutcome.Accepted)
+        drive.objects[write.payload.fileId] = good.first.copy(name = oldName) to good.second
+        assertTrue(runCatching { slots.read(c) }.isFailure)
+        assertTrue(runCatching { slots.requireRetainedPayload(slots.readRecord(c)!!, emptyMap()) }.isFailure)
+        drive.objects[write.payload.fileId] = good
+        assertNotNull(slots.read(c))
     } }
 
     @Test fun corruptStagedPayloadCannotBeAcceptedAndMissingPayloadBlocksReadback() = runBlocking<Unit> { scratch { dir ->

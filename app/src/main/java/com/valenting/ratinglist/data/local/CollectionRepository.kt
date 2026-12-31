@@ -11,19 +11,14 @@ import com.valenting.ratinglist.data.sync.SyncEditorGate
 import com.valenting.ratinglist.data.sync.SyncEditorRead
 import com.valenting.ratinglist.data.sync.SyncChainObservation
 import com.valenting.ratinglist.data.sync.prepareChain
-import com.valenting.ratinglist.data.sync.SyncEpochLink
-import com.valenting.ratinglist.data.sync.SyncRecoveredHandoff
-import com.valenting.ratinglist.data.sync.SyncRemoteRecoveryObservation
-import com.valenting.ratinglist.data.sync.prepareRecovery
-import com.valenting.ratinglist.data.sync.SyncCoveredHandoff
-import com.valenting.ratinglist.data.sync.SyncEpochObservation
+import com.valenting.ratinglist.data.sync.omittedOriginals
 import com.valenting.ratinglist.data.sync.SyncContent
 import com.valenting.ratinglist.data.sync.SyncJournalReplacementBlocked
 import com.valenting.ratinglist.data.sync.SyncEnrollmentRow
 import com.valenting.ratinglist.data.sync.SyncJournalSnapshot
 import com.valenting.ratinglist.data.sync.SyncJournalStale
 import com.valenting.ratinglist.data.sync.SyncLocalProjection
-import com.valenting.ratinglist.data.sync.requireCoveredObservation
+import com.valenting.ratinglist.data.sync.requireUntrackedObservation
 import com.valenting.ratinglist.data.sync.requireReady
 import com.valenting.ratinglist.data.sync.requireCurrentSyncDraft
 import com.valenting.ratinglist.data.backup.BackupLimits
@@ -187,7 +182,7 @@ class CollectionRepository(private val db: RatingListDatabase,
         val card = requireNotNull(dao.card(cardId)) { "Unknown card" }
         activeCollection(card.collectionId)
         val field = requireNotNull(dao.fields(card.collectionId).firstOrNull { it.id == fieldId && !it.archived })
-        require(field.type in listOf(FieldType.DATE.name, FieldType.DATES.name))
+        require(field.type == FieldType.DATE.name)
         val row = requireNotNull(dao.value(cardId, fieldId))
         val dates = PartialDate.decodeList(requireNotNull(row.textValue))
         val entries = DateEntryMetadataCodec.forDates(dates, row.dateEntryMetadata)
@@ -270,9 +265,7 @@ class CollectionRepository(private val db: RatingListDatabase,
         val current = state()
         val snapshots = dao.allCollections().map { c ->
             val snapshot = CollectionSnapshot(c, dao.fields(c.id), dao.cards(c.id), portableRows(dao.values(c.id)), dao.options(c.id))
-            // Export only effective filter selections; obsolete keys must not make a profile invalid.
-            if (c.sortTagKeys != null) snapshot.copy(collection = c.copy(sortTagKeys =
-                snapshot.sortFilterToken().takeIf { snapshot.sortField().type == FieldType.TAGS.name })) else snapshot
+            snapshot.copy(collection = c.copy(searchCriteria = c.searchCriteria?.let { SearchCodec.encode(snapshot.savedSearch()) }))
         }
         ProfileBackup(preferences, snapshots, ProfileBackupMetadata(current.head, Rules.newId(), current.lastBackupId,
             System.currentTimeMillis(), ProfileContent.fingerprint(snapshots)))
@@ -302,16 +295,11 @@ class CollectionRepository(private val db: RatingListDatabase,
         return if (images != null) images.exclusive { write() } else withContext(Dispatchers.IO) { write() }
     }
 
-    /** Cloud receipts are recorded only after the remote manifest and its blobs
-     * have been verified. A newer local head must remain dirty. */
-    internal suspend fun recordSuccessfulBackup(metadata: ProfileBackupMetadata,
-        preserveConcurrentReceipt: Boolean = false): BackupWriteResult = db.withTransaction {
+    /** Record a completed portable export only for the exact current head. */
+    internal suspend fun recordSuccessfulBackup(metadata: ProfileBackupMetadata): BackupWriteResult = db.withTransaction {
         val current = state()
         val next = current.withSuccessfulBackup(metadata) ?: return@withTransaction BackupWriteResult(metadata, false)
-        // A manual protective export may have completed while a remote upload
-        // was in flight. Its valid replacement receipt must remain usable.
-        if (!preserveConcurrentReceipt || current.coveredStateId != current.stateId || current.lastBackupId == metadata.previousBackupId)
-            dao.upsertProfileState(next)
+        dao.upsertProfileState(next)
         BackupWriteResult(metadata, true)
     }
 
@@ -348,17 +336,21 @@ class CollectionRepository(private val db: RatingListDatabase,
     /** The caller has freshly checked the remote frontier. Install originals
      * first, then recheck the exact review inside the journal transaction. */
     internal suspend fun importSharedProfile(offer: SyncImportOffer, source: ProfileBackup,
-        imageDraftId: String?): SyncJournalSnapshot {
+        imageDraftId: String?, permittedMissingOriginals: Set<String> = emptySet()): SyncJournalSnapshot {
         ProfileBackupValidation.validate(source)
         return imageMutation(source.imageHashes, imageDraftId) {
             val journal = SyncJournal(db)
             val local = journal.read() ?: throw SyncJournalStale()
             if (SyncImportOffer.of(local.enrollment, source) != offer) throw SyncJournalStale()
-            // Include the still-required history, not merely the imported
-            // profile. Until causal retirement is enabled these originals
-            // must remain transferable as well.
-            val hashes = (local.localChain?.archived.orEmpty().flatten() + local.commits)
-                .flatMap { it.content.imageHashes }.toSet() + source.imageHashes
+            // Preserve the aggregate budget of all still-required history.
+            // Only a freshly checked exclusion fence may omit historical
+            // bytes; neither current nor newly imported originals are exempt.
+            val history = local.commits
+                .flatMap { it.content.imageHashes }.toSet()
+            val omitted = if (permittedMissingOriginals.isEmpty()) emptySet() else
+                (local.localChain?.verifyActive(local.commits) ?: throw SyncJournalStale())
+                    .omittedOriginals(permittedMissingOriginals)
+            val hashes = (history - omitted) + local.applied.content.imageHashes + source.imageHashes
             BackupLimits.checkImageCount(hashes.size)
             val budget = BackupLimits.contentBudget()
             for (hash in hashes) budget.add(requireNotNull(images).requireOriginal(hash).length())
@@ -396,11 +388,11 @@ class CollectionRepository(private val db: RatingListDatabase,
      * Install originals before SQL; recheck enrollment/head/plan inside SQL.
      * No network, UI or backup receipt is involved in applying a sync commit. */
     internal suspend fun applySyncReady(expected: SyncEnrollmentRow, commitId: String,
-        imageDraftId: String? = null, epochObservation: SyncEpochObservation? = null): SyncJournalSnapshot {
+        imageDraftId: String? = null): SyncJournalSnapshot {
         val journal = SyncJournal(db)
         val prepared = journal.read() ?: throw SyncJournalStale()
         if (prepared.enrollment != expected) throw SyncJournalStale()
-        prepared.requireCoveredObservation(epochObservation)
+        prepared.requireUntrackedObservation()
         val target = prepared.requireReady(commitId).commit.content
         return imageMutation(target.imageHashes, imageDraftId) {
             val budget = BackupLimits.contentBudget()
@@ -408,52 +400,7 @@ class CollectionRepository(private val db: RatingListDatabase,
             // aggregate image ceiling; the bounded journal separately limits
             // encoded content. Full portable-JSON preflight is a release gate.
             for (hash in target.imageHashes) budget.add(requireNotNull(images).requireOriginal(hash).length())
-            journal.applyReady(expected, commitId, epochObservation, ::writeSyncContent)
-        }
-    }
-
-    /** Test-only covered epoch handoff. Preserve every historical original;
-     * do not authorize a late-edit recovery or any remote history deletion. */
-    internal suspend fun applySyncCoveredHandoff(expected: SyncEnrollmentRow, observation: SyncEpochObservation.Linked,
-        imageDraftId: String? = null): SyncJournalSnapshot {
-        val journal = SyncJournal(db)
-        val prepared = journal.read() ?: throw SyncJournalStale()
-        if (prepared.enrollment != expected) throw SyncJournalStale()
-        val handoff = SyncCoveredHandoff.prepare(prepared, observation)
-        return imageMutation(handoff.imageHashes, imageDraftId) {
-            val budget = BackupLimits.contentBudget()
-            for (hash in handoff.imageHashes) budget.add(requireNotNull(images).requireOriginal(hash).length())
-            journal.applyCoveredHandoff(expected, observation, ::writeSyncContent)
-        }
-    }
-
-    /** Switch an old replica only after all of its exact local history is
-     * proven covered by a verified successor. Remember evidence before image
-     * preparation; a failed handoff must not permit legacy application. */
-    internal suspend fun applySyncRecoveredHandoff(expected: SyncEnrollmentRow, link: SyncEpochLink,
-        observation: SyncRemoteRecoveryObservation, imageDraftId: String? = null): SyncJournalSnapshot {
-        val journal = SyncJournal(db)
-        val noted = journal.noteHandoffObservation(expected, link, observation)
-        val prepared = SyncRecoveredHandoff.prepare(noted, link, observation)
-        return imageMutation(prepared.handoff.imageHashes, imageDraftId) {
-            val budget = BackupLimits.contentBudget()
-            for (hash in prepared.handoff.imageHashes) budget.add(requireNotNull(images).requireOriginal(hash).length())
-            journal.applyRecoveredHandoff(noted.enrollment, link, observation, ::writeSyncContent)
-        }
-    }
-
-    /** Observe recovery evidence durably before any image staging or content
-     * application. The checked transaction repeats preparation against the
-     * exact updated enrollment, so concurrent local edits cannot be lost. */
-    internal suspend fun applySyncRecovery(expected: SyncEnrollmentRow, observation: SyncRemoteRecoveryObservation,
-        imageDraftId: String? = null): SyncJournalSnapshot {
-        val journal = SyncJournal(db)
-        val noted = journal.noteRecoveryObservation(expected, observation)
-        val prepared = noted.prepareRecovery(observation)
-        return imageMutation(prepared.imageHashes, imageDraftId) {
-            val budget = BackupLimits.contentBudget()
-            for (hash in prepared.imageHashes) budget.add(requireNotNull(images).requireOriginal(hash).length())
-            journal.applyRecovery(noted.enrollment, observation, ::writeSyncContent)
+            journal.applyReady(expected, commitId, ::writeSyncContent)
         }
     }
 
@@ -490,9 +437,9 @@ class CollectionRepository(private val db: RatingListDatabase,
      * an independently populated one after an exact explicit decision.
      * A matching device retains its local settings and backup head. */
     internal suspend fun joinSyncFromDrive(expectedHead: ProfileHead, observation: SyncChainObservation,
-        imageDraftId: String, replacement: SyncJoinOffer? = null): SyncJournalSnapshot = imageMutation(observation.chain.requiredImageHashes, imageDraftId) {
+        imageDraftId: String, replacement: SyncJoinOffer? = null): SyncJournalSnapshot = imageMutation(observation.requiredImages, imageDraftId) {
         val budget = BackupLimits.contentBudget()
-        for (hash in observation.chain.requiredImageHashes) budget.add(requireNotNull(images).requireOriginal(hash).length())
+        for (hash in observation.requiredImages) budget.add(requireNotNull(images).requireOriginal(hash).length())
         SyncJournal(db).enrollFromDrive(expectedHead, observation, replacement, ::writeSyncContent)
     }
 
@@ -558,7 +505,8 @@ class CollectionRepository(private val db: RatingListDatabase,
         }
     }
 
-    suspend fun createCollection(name: String, drafts: List<FieldDraft>, secondaryFieldIndex: Int? = null, expectedBrowseStamp: String? = null): String = db.withTransaction {
+    suspend fun createCollection(name: String, drafts: List<FieldDraft>, secondaryFieldIndex: Int? = null, expectedBrowseStamp: String? = null,
+        hidden: Boolean = false): String = db.withTransaction {
         checkBrowseStamp(expectedBrowseStamp)
         beginContentChange()
         val primary = drafts.singleOrNull { it.isPrimary }
@@ -576,7 +524,7 @@ class CollectionRepository(private val db: RatingListDatabase,
             require(labels.map(Rules::nameKey).distinct().size == labels.size) { "Duplicate choice labels" }
             labels.mapIndexed { index, label -> ChoiceOptionEntity(Rules.newId(), field.id, Rules.name(label), Rules.nameKey(label), index) }
         }
-        dao.insertCollection(CollectionEntity(id, Rules.name(name), Rules.nameKey(name), sortFieldId = fields.single { it.isPrimary }.id, descending = primary.type.defaultSortDescending(), secondaryFieldId = secondaryFieldIndex?.let { fields[it].id }, creationOrder = nextCollectionOrder()))
+        dao.insertCollection(CollectionEntity(id, Rules.name(name), Rules.nameKey(name), sortFieldId = fields.single { it.isPrimary }.id, descending = primary.type.defaultSortDescending(), secondaryFieldId = secondaryFieldIndex?.let { fields[it].id }, creationOrder = nextCollectionOrder(), hidden = hidden))
         dao.insertFields(fields)
         if (options.isNotEmpty()) dao.insertOptions(options)
         contentChanged()
@@ -584,14 +532,26 @@ class CollectionRepository(private val db: RatingListDatabase,
     }
 
     /** Reuse the active collections' existing order slots; archived slots and all
-     * other collection properties remain untouched. Reject a stale editor rather
+     * other collection properties remain untouched. In normal mode hidden slots
+     * are also left untouched. Reject a stale editor rather
      * than silently overwriting a changed collection list. */
-    suspend fun reorderCollections(originalIds: List<String>, orderedIds: List<String>) = db.withTransaction {
-        val active = dao.allCollections().filterNot { it.archived }
+    suspend fun reorderCollections(originalIds: List<String>, orderedIds: List<String>, includeHidden: Boolean = true) = db.withTransaction {
+        val active = dao.allCollections().filter { !it.archived && (includeHidden || !it.hidden) }
         val updates = collectionOrderUpdates(active, originalIds, orderedIds)
         if (updates.isNotEmpty()) {
             beginContentChange()
             updates.forEach { (id, order) -> dao.updateCollectionOrder(id, order) }
+            contentChanged()
+        }
+    }
+
+    /** Visibility is a committed shared-content edit, independent of the staged
+     * Home order. Preserve all other properties and reject archived/missing rows. */
+    suspend fun setCollectionHidden(id: String, hidden: Boolean) = db.withTransaction {
+        val current = activeCollection(id)
+        if (current.hidden != hidden) {
+            beginContentChange()
+            dao.updateCollection(current.copy(hidden = hidden))
             contentChanged()
         }
     }
@@ -660,11 +620,7 @@ class CollectionRepository(private val db: RatingListDatabase,
         dao.updateCollection(current.copy(name = Rules.name(draft.name), nameKey = Rules.nameKey(draft.name),
             sortFieldId = if (current.sortFieldId == ADDED_SORT) ADDED_SORT else sort.id,
             descending = if (current.sortFieldId == ADDED_SORT) current.descending else retainedSortDirection(current, stored, sort),
-            sortStrategy = current.sortStrategy.takeIf { current.sortFieldId == sort.id } ?: "DEFAULT", secondaryFieldId = secondary,
-            sortChoiceId = current.sortChoiceId?.takeIf { optionId ->
-                sort.id == current.sortFieldId && sort.type == FieldType.CHOICE.name &&
-                    resolved.single { resolvedIds[it.draftId] == sort.id }.field.choiceEdit?.options?.any { it.id == optionId } == true
-            }, sortTagKeys = current.sortTagKeys.takeIf { sort.id == current.sortFieldId && sort.type == FieldType.TAGS.name }))
+            sortStrategy = current.sortStrategy.takeIf { current.sortFieldId == sort.id } ?: "DEFAULT", secondaryFieldId = secondary))
         stored.filter { draft.removals[it.id] == FieldRemoval.DELETE }.forEach { dao.deleteField(it.id) }
         finalFields.filter { it.id in originalById }.forEach { dao.updateField(it) }
         val added = finalFields.filter { it.id !in originalById }
@@ -686,7 +642,7 @@ class CollectionRepository(private val db: RatingListDatabase,
         val emptied = rules.cardsEmptiedByDeletion(draft)
         check(dao.emptyCardIds(id).toSet() == emptied) { "Unexpected empty cards after template update" }
         emptied.forEach { dao.deleteCard(it) }
-        pruneTagFilter(id)
+        pruneSearch(id)
         val after = CollectionSnapshot(requireNotNull(dao.collection(id)), dao.fields(id), dao.cards(id), dao.values(id), dao.options(id))
         if (ProfileContent.fingerprint(listOf(original)) != ProfileContent.fingerprint(listOf(after))) contentChanged()
     } }
@@ -747,7 +703,7 @@ class CollectionRepository(private val db: RatingListDatabase,
         applyValues(card, changes, preserveDateReminders)
         val retained = dao.hasCardValues(cardId)
         if (!retained) dao.deleteCard(cardId)
-        pruneTagFilter(card.collectionId)
+        pruneSearch(card.collectionId)
         if (!retained || before != portableRows(dao.cardValues(card.id))) contentChanged()
         retained
     } }
@@ -770,20 +726,7 @@ class CollectionRepository(private val db: RatingListDatabase,
         contentChanged()
     }
 
-    /** The filter token is a choice ID for Choice or exact tag keys with ANY/ALL mode for Tags. */
-    suspend fun updateSorting(id: String, sortFieldId: String, descending: Boolean, filter: String? = null) = db.withTransaction {
-        val collection = activeCollection(id)
-        val field = requireNotNull(dao.fields(id).firstOrNull { it.id == sortFieldId && !it.archived && it.sortable }) { "Invalid sorting field" }
-        val choice = filter.takeIf { field.type == FieldType.CHOICE.name }
-        val tags = filter.takeIf { field.type == FieldType.TAGS.name }
-        require(filter == null || choice != null || tags != null) { "Invalid filter" }
-        require(choice == null || dao.option(choice)?.fieldId == sortFieldId) { "Invalid choice filter" }
-        if (tags != null) require(tagKeys(id, field.id).containsAll(TagValues.filterKeys(tags))) { "Unknown tag filter" }
-        dao.updateCollection(collection.copy(sortFieldId = sortFieldId, descending = descending,
-            sortChoiceId = choice, sortTagKeys = tags, sortStrategy = "DEFAULT", searchCriteria = null))
-    }
-
-    /** New browser settings are independent from field-scoped search criteria. */
+    /** Browser settings are independent from field-scoped search criteria. */
     suspend fun updateAdvancedSorting(id: String, target: String, descending: Boolean, strategy: String, searchToken: String? = null) = db.withTransaction {
         val c = activeCollection(id)
         val type = if (target == ADDED_SORT) FieldType.TEXT else FieldType.valueOf(
@@ -794,7 +737,7 @@ class CollectionRepository(private val db: RatingListDatabase,
         val retained = if (searchToken != null) snap.sanitizedSearch(SearchCodec.decode(searchToken)) else
             searchAfterSortChange(snap.savedSearch(), snap.primaryField().id, snap.sortTargetId(), target)
         dao.updateCollection(c.copy(sortFieldId = target, descending = descending, sortStrategy = strategy,
-            searchCriteria = SearchCodec.encode(retained), sortChoiceId = null, sortTagKeys = null))
+            searchCriteria = SearchCodec.encode(retained)))
     }
 
     /** Store only well-formed current, active field criteria. Pruning stale choices/tags
@@ -803,24 +746,8 @@ class CollectionRepository(private val db: RatingListDatabase,
         val c = activeCollection(id)
         val snap = CollectionSnapshot(c, dao.fields(id), dao.cards(id), dao.values(id), dao.options(id))
         val canonical = SearchCodec.encode(snap.sanitizedSearch(SearchCodec.decode(token)))
-        if (c.searchCriteria != canonical || c.sortChoiceId != null || c.sortTagKeys != null)
-            dao.updateCollection(c.copy(searchCriteria = canonical, sortChoiceId = null, sortTagKeys = null))
-    }
-
-    suspend fun updateCollectionSettings(id: String, sortFieldId: String?, descending: Boolean, secondaryFieldId: String?) = db.withTransaction {
-        val collection = activeCollection(id)
-        val fields = dao.fields(id).filterNot { it.archived }
-        val primary = fields.single { it.isPrimary }
-        val sort = if (sortFieldId == null) primary else fields.singleOrNull { it.id == sortFieldId && it.sortable }
-        requireNotNull(sort) { "Invalid sorting field" }
-        require(secondaryFieldId == null || fields.any { it.id == secondaryFieldId && !it.isPrimary }) { "Invalid secondary field" }
-        val secondaryChanged = collection.secondaryFieldId != secondaryFieldId
-        if (secondaryChanged) beginContentChange()
-        dao.updateCollection(collection.copy(sortFieldId = sort.id, descending = descending, secondaryFieldId = secondaryFieldId,
-            sortStrategy = collection.sortStrategy.takeIf { sort.id == collection.sortFieldId } ?: "DEFAULT",
-            sortChoiceId = collection.sortChoiceId.takeIf { sort.id == collection.sortFieldId && sort.type == FieldType.CHOICE.name },
-            sortTagKeys = collection.sortTagKeys.takeIf { sort.id == collection.sortFieldId && sort.type == FieldType.TAGS.name }))
-        if (secondaryChanged) contentChanged()
+        if (c.searchCriteria != canonical)
+            dao.updateCollection(c.copy(searchCriteria = canonical))
     }
 
     suspend fun setFieldArchived(collectionId: String, fieldId: String, archived: Boolean) = db.withTransaction {
@@ -831,7 +758,7 @@ class CollectionRepository(private val db: RatingListDatabase,
         if (field.archived == archived) return@withTransaction
         beginContentChange()
         dao.updateField(field.copy(archived = archived))
-        if (archived) { repairReferences(collection, fields, fieldId); pruneTagFilter(collectionId) }
+        if (archived) { repairReferences(collection, fields, fieldId); pruneSearch(collectionId) }
         contentChanged()
     }
 
@@ -847,7 +774,7 @@ class CollectionRepository(private val db: RatingListDatabase,
         repairReferences(collection, fields, fieldId)
         dao.deleteField(fieldId)
         emptied.forEach { dao.deleteCard(it) }
-        pruneTagFilter(collectionId)
+        pruneSearch(collectionId)
         contentChanged()
     } }
 
@@ -859,7 +786,7 @@ class CollectionRepository(private val db: RatingListDatabase,
         require(dao.cards(collectionId).map { it.id }.toSet().containsAll(ids)) { "Invalid card selection" }
         beginContentChange()
         ids.forEach { dao.deleteCard(it) }
-        pruneTagFilter(collectionId)
+        pruneSearch(collectionId)
         contentChanged()
     } }
 
@@ -871,7 +798,7 @@ class CollectionRepository(private val db: RatingListDatabase,
         activeCollection(card.collectionId)
         beginContentChange()
         dao.deleteCard(id)
-        pruneTagFilter(card.collectionId)
+        pruneSearch(card.collectionId)
         contentChanged()
     } }
 
@@ -914,36 +841,19 @@ class CollectionRepository(private val db: RatingListDatabase,
             sortFieldId = if (sortRemoved) fields.single { it.isPrimary }.id else collection.sortFieldId,
             sortStrategy = if (sortRemoved) "DEFAULT" else collection.sortStrategy,
             descending = if (sortRemoved) retainedSortDirection(collection, fields, fields.single { it.isPrimary }) else collection.descending,
-            sortChoiceId = if (sortRemoved) null else collection.sortChoiceId,
-            sortTagKeys = if (sortRemoved) null else collection.sortTagKeys,
             secondaryFieldId = if (secondaryRemoved) null else collection.secondaryFieldId,
         ))
     }
 
-    private suspend fun tagLabels(collectionId: String, fieldId: String): List<String> =
-        dao.values(collectionId).filter { it.fieldId == fieldId }.flatMap { TagValues.decode(it.textValue.orEmpty()) }
-
-    private suspend fun tagKeys(collectionId: String, fieldId: String): Set<String> =
-        tagLabels(collectionId, fieldId).map(TagValues::key).toSet()
-
-    /** Removing the last usage also removes that key from any saved filter. */
-    private suspend fun pruneTagFilter(collectionId: String) {
+    /** Removing fields, choices or the last use of a tag prunes saved criteria. */
+    private suspend fun pruneSearch(collectionId: String) {
         val collection = requireNotNull(dao.collection(collectionId))
-        if (collection.searchCriteria != null) {
+        val retained = collection.searchCriteria?.let {
             val snap = CollectionSnapshot(collection, dao.fields(collectionId), dao.cards(collectionId), dao.values(collectionId), dao.options(collectionId))
-            val retained = SearchCodec.encode(snap.savedSearch())
-            if (retained != collection.searchCriteria) dao.updateCollection(collection.copy(searchCriteria = retained))
-            return
+            SearchCodec.encode(snap.savedSearch())
         }
-        val token = collection.sortTagKeys ?: return
-        if (!TagValues.isCurrentFilterToken(token)) {
-            dao.updateCollection(collection.copy(sortTagKeys = null))
-            return
-        }
-        val field = dao.fields(collectionId).firstOrNull { it.id == collection.sortFieldId && !it.archived && it.sortable && it.type == FieldType.TAGS.name }
-        val valid = field?.let { tagKeys(collectionId, it.id) }.orEmpty()
-        val retained = TagValues.filterToken(TagValues.filterKeys(token).intersect(valid), TagValues.filterRequiresAll(token))
-        if (retained != token) dao.updateCollection(collection.copy(sortTagKeys = retained))
+        if (retained != collection.searchCriteria)
+            dao.updateCollection(collection.copy(searchCriteria = retained))
     }
 
     private suspend fun applyValues(card: CardEntity, changes: Map<String, FieldValue?>, preserveDateReminders: Boolean = false) {
@@ -957,25 +867,18 @@ class CollectionRepository(private val db: RatingListDatabase,
                 dao.clearValue(card.id, fieldId)
                 continue
             }
-            // YEARS uses the existing textValue column for a canonical list;
-            // it is a separate typed payload, never accepted for Text fields.
             if (value is FieldValue.Numbers && value.values.isEmpty()) {
                 require(field.type == FieldType.NUMBER.name)
                 dao.clearValue(card.id, fieldId)
                 continue
             }
-            if (value is FieldValue.Years && value.values.isEmpty()) {
-                require(field.type == FieldType.YEARS.name)
-                dao.clearValue(card.id, fieldId)
-                continue
-            }
             if (value is FieldValue.Dates && value.values.isEmpty()) {
-                require(field.type in listOf(FieldType.DATE.name, FieldType.DATES.name))
+                require(field.type == FieldType.DATE.name)
                 dao.clearValue(card.id, fieldId)
                 continue
             }
             if (value is FieldValue.Periods && value.values.isEmpty()) {
-                require(field.type in listOf(FieldType.PERIOD.name, FieldType.PERIODS.name))
+                require(field.type == FieldType.PERIOD.name)
                 dao.clearValue(card.id, fieldId)
                 continue
             }
@@ -1002,39 +905,18 @@ class CollectionRepository(private val db: RatingListDatabase,
                     empty.copy(textValue = value.value)
                 }
                 is FieldValue.Numbers -> { require(field.type == FieldType.NUMBER.name); empty.copy(numberValue = NumberValues.encode(value.values)) }
-                is FieldValue.Year -> { require(field.type == FieldType.YEAR.name); empty.copy(firstYear = Rules.year(value.value)) }
-                is FieldValue.MonthYear -> {
-                    require(field.type == FieldType.MONTH_YEAR.name)
-                    empty.copy(textValue = Rules.encodeMonthYear(value.year, value.month))
-                }
-                is FieldValue.Years -> {
-                    require(field.type == FieldType.YEARS.name)
-                    empty.copy(textValue = Rules.encodeYears(value.values))
-                }
-                is FieldValue.Date -> {
-                    require(field.type == FieldType.DATE.name)
-                    empty.copy(textValue = value.value.encode(), dateEntryMetadata = dateMetadata(card, fieldId, listOf(value.value), null))
-                }
                 is FieldValue.Dates -> {
-                    require(field.type in listOf(FieldType.DATE.name, FieldType.DATES.name))
+                    require(field.type == FieldType.DATE.name)
                     empty.copy(textValue = PartialDate.encodeList(value.values),
                         dateEntryMetadata = dateMetadata(card, fieldId, value.values, value.entryMetadata, value.activateEntryIds, preserveDateReminders))
                 }
-                is FieldValue.Period -> {
-                    require(field.type == FieldType.PERIOD.name)
-                    empty.copy(textValue = value.value.encode())
-                }
                 is FieldValue.Periods -> {
-                    require(field.type in listOf(FieldType.PERIOD.name, FieldType.PERIODS.name))
+                    require(field.type == FieldType.PERIOD.name)
                     empty.copy(textValue = PartialPeriod.encodeList(value.values))
                 }
                 is FieldValue.Durations -> {
                     require(field.type == FieldType.DURATION.name)
                     empty.copy(textValue = StandaloneDuration.encodeList(value.values))
-                }
-                is FieldValue.YearPeriod -> {
-                    require(field.type == FieldType.YEAR_PERIOD.name && value.latest >= value.first)
-                    empty.copy(firstYear = Rules.year(value.first), latestYear = Rules.year(value.latest))
                 }
                 is FieldValue.Images -> {
                     require(field.type == FieldType.IMAGES.name)

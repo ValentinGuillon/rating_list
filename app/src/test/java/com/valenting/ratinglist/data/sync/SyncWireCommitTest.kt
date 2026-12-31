@@ -19,7 +19,31 @@ class SyncWireCommitTest {
         assertEquals(edit, SyncWireCommit.parse(editBytes).materialize(edit.id, parents))
         assertTrue(editBytes.contentEquals(SyncWireCommit.encode(edit, mapOf(root.id to root))))
         assertEquals(1, SyncWireCommit.VERSION)
-        assertEquals(2, SyncCommit.VERSION)
+        assertEquals(1, SyncCommit.VERSION)
+    }
+
+    @Test fun publicWireRejectsDevelopmentDiscriminatorEvenWithMatchingVersion() {
+        val bytes = SyncWireCommit.encode(root, emptyMap())
+        val old = bytes.copyOf().also { ByteBuffer.wrap(it).putInt(0x524C5357) }
+        assertTrue(runCatching { SyncWireCommit.parse(old) }.isFailure)
+    }
+
+    @Test fun publicWireRejectsObsoleteRecoveryCommitKind() {
+        val bytes = SyncWireCommit.encode(edit, mapOf(root.id to root))
+        val input = java.io.DataInputStream(bytes.inputStream())
+        repeat(3) { input.readInt() }; input.readUTF(); input.readUTF()
+        val start = bytes.size - input.available()
+        assertEquals("EDIT", input.readUTF())
+        val end = bytes.size - input.available()
+        val output = java.io.ByteArrayOutputStream()
+        java.io.DataOutputStream(output).use { out ->
+            out.write(bytes, 0, start); out.writeUTF("RECOVERY"); out.writeUTF("a".repeat(64))
+            assertEquals("", input.readUTF())
+            val afterResolution = bytes.size - input.available()
+            assertTrue(afterResolution > end)
+            out.write(bytes, afterResolution, input.available())
+        }
+        assertTrue(runCatching { SyncWireCommit.parse(output.toByteArray()) }.isFailure)
     }
 
     @Test fun smallEditBesideLargeNotepadUsesDeltaOnWire() {

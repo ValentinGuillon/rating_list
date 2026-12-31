@@ -67,7 +67,9 @@ class CollectionRepositoryTest {
         val number = snapshot.fields.single { it.type == "NUMBER" }
         val option = snapshot.choiceOptions.first()
         val card = repo.createNamedCard(id, "Title", mapOf(rating.id to FieldValue.Choice(option.id), number.id to FieldValue.Numbers(BigDecimal("12.5"))))
-        repo.updateCollectionSettings(id, rating.id, true, rating.id)
+        val withCard = repo.snapshot(id)!!
+        repo.updateTemplate(withCard, withCard.templateEditRules().initial(withCard.collection.name, rating.id))
+        repo.updateAdvancedSorting(id, rating.id, true, "DEFAULT")
         repo.setFieldArchived(id, rating.id, true)
         val archived = repo.snapshot(id)!!
         assertEquals(primary.id, archived.collection.sortFieldId)
@@ -94,11 +96,11 @@ class CollectionRepositoryTest {
     @Test fun invalidChangesRollback() = runBlocking {
         val id = repo.createCollection("Series", listOf(name, FieldDraft("Period", FieldType.PERIOD)))
         val field = repo.snapshot(id)!!.fields.single { it.type == "PERIOD" }
-        try { repo.createNamedCard(id, "Bad", mapOf(field.id to FieldValue.Period(PartialPeriod(PartialDate(2025), PartialDate(2020))))); fail("Invalid year period accepted") }
+        try { repo.createNamedCard(id, "Bad", mapOf(field.id to FieldValue.Periods(listOf(PartialPeriod(PartialDate(2025), PartialDate(2020)))))); fail("Invalid year period accepted") }
         catch (_: IllegalArgumentException) { }
         assertTrue(repo.snapshot(id)!!.cards.isEmpty())
         val other = repo.createCollection("Films", listOf(name))
-        try { repo.createNamedCard(other, "Foreign", mapOf(field.id to FieldValue.Period(PartialPeriod(PartialDate(2020), PartialDate(2025))))); fail("Foreign field accepted") }
+        try { repo.createNamedCard(other, "Foreign", mapOf(field.id to FieldValue.Periods(listOf(PartialPeriod(PartialDate(2020), PartialDate(2025)))))); fail("Foreign field accepted") }
         catch (_: IllegalArgumentException) { }
         assertTrue(repo.snapshot(other)!!.cards.isEmpty())
         try { repo.setFieldArchived(id, repo.snapshot(id)!!.fields.single { it.isPrimary }.id, true); fail("Primary archived") }
@@ -163,7 +165,7 @@ class CollectionRepositoryTest {
         val rating = created.fields[2]
         val option = created.choiceOptions.first()
         val cardId = repo.createNamedCard(id, "Title", mapOf(number.id to FieldValue.Numbers(BigDecimal("12.5")), rating.id to FieldValue.Choice(option.id)))
-        repo.updateCollectionSettings(id, rating.id, true, rating.id)
+        repo.updateAdvancedSorting(id, rating.id, true, "DEFAULT")
         val before = repo.snapshot(id)!!
         val rules = before.templateEditRules()
         val initial = rules.initial(before.collection.name, before.collection.secondaryFieldId)
@@ -215,7 +217,7 @@ class CollectionRepositoryTest {
         val onlyChoice = repo.createCard(id, mapOf(field.id to FieldValue.Choice(a.id)))
         val archivedOnly = repo.createCard(id, mapOf(field.id to FieldValue.Choice(a.id), hidden.id to FieldValue.Text("keep")))
         repo.setFieldArchived(id, hidden.id, true)
-        repo.updateSorting(id, field.id, true, a.id)
+        repo.updateAdvancedSorting(id, field.id, true, "DEFAULT", SearchCodec.encode(mapOf(field.id to SearchCriterion.Choices(setOf(a.id)))))
         val before = repo.snapshot(id)!!
         val rules = before.templateEditRules(); val initial = rules.initial(before.collection.name, null)
         val oldField = initial.fields.last(); val scale = requireNotNull(oldField.choiceEdit)
@@ -226,8 +228,8 @@ class CollectionRepositoryTest {
         assertEquals(listOf(b.id, a.id, c.id, added.id), changed.choiceOptions.map { it.id })
         assertEquals(listOf("A", "B", "C", "New"), changed.choiceOptions.map { it.label })
         assertEquals(before.values, changed.values)
-        assertEquals(a.id, changed.choiceFilter())
-        assertEquals(setOf(firstCard, onlyChoice, archivedOnly), changed.browseCards("").map { it.id }.toSet())
+        assertEquals(mapOf(field.id to SearchCriterion.Choices(setOf(a.id))), changed.savedSearch())
+        assertEquals(setOf(firstCard, onlyChoice, archivedOnly), changed.browseWithInitialOptions().cards.map { it.id }.toSet())
         val editedRules = changed.templateEditRules(); val draft = editedRules.initial(changed.collection.name, null)
         val row = draft.fields.last(); val edit = requireNotNull(row.choiceEdit)
         val removal = draft.replace(row.copy(choiceEdit = edit.remove(a.id, null, edit.options.map { it.id }.toSet())))
@@ -235,7 +237,7 @@ class CollectionRepositoryTest {
         repo.updateTemplate(changed, removal)
         val saved = repo.snapshot(id)!!
         assertEquals(listOf(b.id, c.id, added.id), saved.choiceOptions.map { it.id })
-        assertNull(saved.choiceFilter())
+        assertTrue(saved.savedSearch().isEmpty())
         assertTrue(saved.collection.descending)
         assertTrue(saved.cards.none { it.id == onlyChoice })
         assertTrue(saved.cards.any { it.id == archivedOnly })
@@ -252,11 +254,14 @@ class CollectionRepositoryTest {
         val snapshot = repo.snapshot(id)!!
         val f = snapshot.fields[1]; val other = snapshot.choiceOptions.single { it.fieldId == snapshot.fields[2].id }
         assertTrue(runCatching { repo.createCard(id, mapOf(f.id to FieldValue.Choice(other.id))) }.isFailure)
-        assertTrue(runCatching { repo.updateSorting(id, f.id, false, other.id) }.isFailure)
-        val rules = snapshot.templateEditRules(); val draft = rules.initial(snapshot.collection.name, null)
+        // Current search sanitizes selections that do not belong to the requested field.
+        repo.updateSearch(id, SearchCodec.encode(mapOf(f.id to SearchCriterion.Choices(setOf(other.id)))))
+        assertTrue(repo.snapshot(id)!!.savedSearch().isEmpty())
+        val clean = repo.snapshot(id)!!
+        val rules = clean.templateEditRules(); val draft = rules.initial(clean.collection.name, null)
         val row = draft.fields[1]
-        assertTrue(runCatching { repo.updateTemplate(snapshot, draft.replace(row.copy(choiceEdit = ChoiceScaleEdit(emptyList())))) }.isFailure)
-        assertEquals(snapshot, repo.snapshot(id))
+        assertTrue(runCatching { repo.updateTemplate(clean, draft.replace(row.copy(choiceEdit = ChoiceScaleEdit(emptyList())))) }.isFailure)
+        assertEquals(clean, repo.snapshot(id))
         assertTrue(runCatching { repo.createCollection("Invalid", listOf(FieldDraft("Choice", FieldType.CHOICE, isPrimary = true, choiceLabels = listOf("-")))) }.isFailure)
     }
 
@@ -269,15 +274,15 @@ class CollectionRepositoryTest {
         repo.createNamedCard(id, "Alpha", mapOf(release.id to FieldValue.Dates(listOf(2001, 2025).map { PartialDate(it) })))
         repo.createNamedCard(id, "Été", mapOf(release.id to FieldValue.Dates(listOf(2002).map { PartialDate(it) })))
         repo.createNamedCard(id, "No date")
-        repo.updateSorting(id, release.id, true)
+        repo.updateAdvancedSorting(id, release.id, true, "DEFAULT", "")
         val sorted = repo.snapshot(id)!!
         assertEquals(release.id, sorted.collection.sortFieldId)
         assertTrue(sorted.collection.descending)
         assertEquals(rating.id, sorted.collection.secondaryFieldId)
-        assertEquals(listOf("Été", "Alpha", "Zulu", "No date"), sorted.browseCards("").map { sorted.primaryRaw(it.id) })
-        assertEquals(3, sorted.sortValueCount(release))
-        assertEquals(listOf("Été"), sorted.browseCards("ETE").map { sorted.primaryRaw(it.id) })
-        try { repo.updateSorting(id, review.id, false); fail("Non-sortable field accepted") }
+        assertEquals(listOf("Été", "Alpha", "Zulu", "No date"), sorted.browseWithInitialOptions().cards.map { sorted.primaryRaw(it.id) })
+        assertEquals(3, sorted.browseWithInitialOptions(release).filledIds.size)
+        assertEquals(listOf("Été"), sorted.browseWithInitialOptions(criteria = mapOf(primary.id to SearchCriterion.Text("ETE"))).cards.map { sorted.primaryRaw(it.id) })
+        try { repo.updateAdvancedSorting(id, review.id, false, "DEFAULT", ""); fail("Non-sortable field accepted") }
         catch (_: IllegalArgumentException) { }
         assertEquals(sorted, repo.snapshot(id))
         repo.setFieldArchived(id, release.id, true)
@@ -295,13 +300,13 @@ class CollectionRepositoryTest {
         val number = start.fields[1]
         val rating = start.fields[2]
         // Ascending Number is Reverse mode. Archive must keep Reverse on Text.
-        repo.updateSorting(id, number.id, false)
+        repo.updateAdvancedSorting(id, number.id, false, "DEFAULT", "")
         repo.setFieldArchived(id, number.id, true)
         val archived = repo.snapshot(id)!!
         assertEquals(primary.id, archived.sortField().id)
         assertTrue(archived.collection.descending)
         // Highest Rating first uses ascending indices, i.e. Default mode.
-        repo.updateSorting(id, rating.id, false)
+        repo.updateAdvancedSorting(id, rating.id, false, "DEFAULT", "")
         repo.deleteField(id, rating.id)
         val deleted = repo.snapshot(id)!!
         assertEquals(primary.id, deleted.sortField().id)
@@ -451,12 +456,12 @@ class CollectionRepositoryTest {
             val field = fields.getValue(label)
             field.id to CardValueDraft.parse(FieldType.valueOf(field.type), text)
         }.toMap()
-        assertEquals("", initial.cardDraft(null, currentYear = 2026)[fields.getValue("Period").id])
-        assertEquals("", initial.cardDraft(null, currentYear = 2026)[fields.getValue("Month Year").id])
+        assertEquals("", initial.cardDraft(null)[fields.getValue("Period").id])
+        assertEquals("", initial.cardDraft(null)[fields.getValue("Month Year").id])
         val emptyCard = repo.createNamedCard(id, "No values")
         assertEquals("", repo.snapshot(id)!!.cardDraft(emptyCard)[fields.getValue("Period").id])
         try {
-            repo.updateNamedCard(emptyCard, "No values", mapOf(fields.getValue("Month Year").id to FieldValue.Date(PartialDate(2024, 13))))
+            repo.updateNamedCard(emptyCard, "No values", mapOf(fields.getValue("Month Year").id to FieldValue.Dates(listOf(PartialDate(2024, 13)))))
             fail("Invalid month accepted")
         } catch (_: IllegalArgumentException) { }
         val cardId = repo.createNamedCard(id, "Franchise", values)
@@ -476,7 +481,7 @@ class CollectionRepositoryTest {
         assertEquals(emptyCard, repo.snapshot(id)!!.values.single().cardId)
     }
 
-    @Test fun choiceFilterPersistsAndClearsWhenFieldArchived() = runBlocking {
+    @Test fun choiceSearchPersistsAndClearsWhenFieldArchived() = runBlocking {
         val id = repo.createCollection("Shows", listOf(name, FieldDraft("Status", FieldType.CHOICE, choiceLabels = listOf("Canceled", "Completed", "Ongoing"))))
         val initial = repo.snapshot(id)!!
         val primary = initial.fields[0]; val status = initial.fields[1]
@@ -485,22 +490,23 @@ class CollectionRepositoryTest {
         repo.createNamedCard(id, "Watching", mapOf(status.id to FieldValue.Choice(ongoing)))
         repo.createNamedCard(id, "Finished", mapOf(status.id to FieldValue.Choice(completed)))
         repo.createNamedCard(id, "No status")
-        repo.updateSorting(id, status.id, false, ongoing)
+        repo.updateAdvancedSorting(id, status.id, false, "DEFAULT", SearchCodec.encode(mapOf(status.id to SearchCriterion.Choices(setOf(ongoing)))))
         val filtered = repo.snapshot(id)!!
-        assertEquals(ongoing, filtered.collection.sortChoiceId)
-        assertEquals(listOf("Watching"), filtered.browseCards("").map { filtered.primaryRaw(it.id) })
+        assertEquals(mapOf(status.id to SearchCriterion.Choices(setOf(ongoing))), filtered.savedSearch())
+        assertEquals(listOf("Watching"), filtered.browseWithInitialOptions().cards.map { filtered.primaryRaw(it.id) })
         assertEquals(3, filtered.cards.size)
-        try { repo.updateSorting(id, primary.id, false, ongoing); fail("Choice filter accepted for Text") }
-        catch (_: IllegalArgumentException) { }
-        assertEquals(filtered, repo.snapshot(id))
-        repo.updateSorting(id, status.id, true)
-        assertEquals(listOf("Watching", "Finished", "No status"), repo.snapshot(id)!!.let { s -> s.browseCards("").map { s.primaryRaw(it.id) } })
-        repo.updateSorting(id, status.id, false, ongoing)
+        assertTrue(filtered.sanitizedSearch(mapOf(primary.id to SearchCriterion.Choices(setOf(ongoing)))).isEmpty())
+        // Direction changes retain the selected Choice criterion.
+        repo.updateAdvancedSorting(id, status.id, true, "DEFAULT")
+        assertEquals(filtered.savedSearch(), repo.snapshot(id)!!.savedSearch())
+        repo.updateSearch(id, "")
+        assertEquals(listOf("Watching", "Finished", "No status"), repo.snapshot(id)!!.let { s -> s.browseWithInitialOptions().cards.map { s.primaryRaw(it.id) } })
+        repo.updateAdvancedSorting(id, status.id, false, "DEFAULT", SearchCodec.encode(mapOf(status.id to SearchCriterion.Choices(setOf(ongoing)))))
         repo.setFieldArchived(id, status.id, true)
         val restored = repo.snapshot(id)!!
         assertEquals(primary.id, restored.sortField().id)
-        assertNull(restored.collection.sortChoiceId)
-        assertEquals(3, restored.browseCards("").size)
+        assertTrue(restored.savedSearch().isEmpty())
+        assertEquals(3, restored.browseWithInitialOptions().cards.size)
     }
 
     @Test fun flexiblePeriodsRoundTripAndPreserveArchivedRanges() = runBlocking {
@@ -508,8 +514,8 @@ class CollectionRepositoryTest {
         val initial = repo.snapshot(id)!!
         val single = initial.fields.single { it.name == "Run" }
         val multiple = initial.fields.single { it.name == "Runs" }
-        assertEquals("", initial.cardDraft(null, 2026)[single.id])
-        assertEquals("", initial.cardDraft(null, 2026)[multiple.id])
+        assertEquals("", initial.cardDraft(null)[single.id])
+        assertEquals("", initial.cardDraft(null)[multiple.id])
         val ranges = "2001:2004,2024-02-29:2025-03"
         val cardId = repo.createNamedCard(id, "Show", mapOf(single.id to FieldValue.Periods(PartialPeriod.decodeList("2024-04:2024-06-30")),
             multiple.id to FieldValue.Periods(PartialPeriod.decodeList(ranges))))
@@ -556,12 +562,12 @@ class CollectionRepositoryTest {
         val z = repo.createNamedCard(id, "Zulu")
         val empty = repo.createCard(id, mapOf(fields[2].id to FieldValue.Text("Missing primary and sort value")))
         val snapshot = repo.snapshot(id)!!
-        assertEquals(listOf(a, z, empty), snapshot.browseCards("", fields[0], false).map { it.id })
-        assertEquals(listOf(z, a, empty), snapshot.browseCards("", fields[0], true).map { it.id })
-        assertEquals(listOf(a, z, empty), snapshot.browseCards("", fields[1], false).map { it.id })
-        assertEquals(listOf(a, z, empty), snapshot.browseCards("", fields[1], true).map { it.id })
-        assertEquals(1, snapshot.sortValueCount(fields[1]))
-        assertEquals(2, snapshot.sortValueCount(fields[0]))
+        assertEquals(listOf(a, z, empty), snapshot.browseWithInitialOptions(fields[0], false).cards.map { it.id })
+        assertEquals(listOf(z, a, empty), snapshot.browseWithInitialOptions(fields[0], true).cards.map { it.id })
+        assertEquals(listOf(a, z, empty), snapshot.browseWithInitialOptions(fields[1], false).cards.map { it.id })
+        assertEquals(listOf(a, z, empty), snapshot.browseWithInitialOptions(fields[1], true).cards.map { it.id })
+        assertEquals(1, snapshot.browseWithInitialOptions(fields[1]).filledIds.size)
+        assertEquals(2, snapshot.browseWithInitialOptions(fields[0]).filledIds.size)
     }
 
     @Test fun everySelectableTypeCanStoreAndClearPrimaryValuesWithoutEmptyCards() = runBlocking {
@@ -582,9 +588,10 @@ class CollectionRepositoryTest {
                 FieldType.CHOICE -> FieldValue.Choice(start.choiceOptions.first().id)
                 FieldType.TAGS -> FieldValue.Tags(listOf("Horror", "Comedy"))
                 FieldType.IMAGES -> FieldValue.Images(listOf(stageSyntheticImage(images, draft)))
-                else -> error("Unexpected selectable type")
             }
             assertEquals(type.defaultSortDescending(), start.collection.descending)
+            assertEquals(setOf(primary.id, other.id), start.cardDraft(null).keys)
+            assertTrue(start.cardDraft(null).values.all { it.isEmpty() })
             assertTrue(runCatching { repo.createCard(id) }.isFailure)
             val empty = repo.createCard(id, mapOf(other.id to FieldValue.Text("Missing primary")))
             val filled = repo.createCard(id, mapOf(primary.id to value, other.id to FieldValue.Text("retained")), draft)
@@ -597,14 +604,14 @@ class CollectionRepositoryTest {
             assertEquals(primaryEqualityKey(value), primaryEqualityKey(CardValueDraft.parse(type, snapshot.primaryRaw(filled))))
             assertEquals(1, snapshot.primaryDuplicateCount(filled, value))
             assertEquals(0, snapshot.primaryDuplicateCount(empty, null))
-            assertEquals(2, snapshot.sortValueCount(primary))
-            for (direction in listOf(false, true)) assertEquals(empty, snapshot.browseCards("", primary, direction).last().id)
+            assertEquals(2, snapshot.browseWithInitialOptions(primary).filledIds.size)
+            for (direction in listOf(false, true)) assertEquals(empty, snapshot.browseWithInitialOptions(primary, direction).cards.last().id)
             repo.updateCard(filled, mapOf(primary.id to null))
             val cleared = repo.snapshot(id)!!
             assertEquals("", cleared.primaryRaw(filled))
             assertEquals("retained", cleared.cardDraft(filled)[other.id])
-            assertEquals(duplicate, cleared.browseCards("").first().id)
-            assertEquals(1, cleared.sortValueCount(primary))
+            assertEquals(duplicate, cleared.browseWithInitialOptions().cards.first().id)
+            assertEquals(1, cleared.browseWithInitialOptions(primary).filledIds.size)
             repo.updateCard(empty, mapOf(primary.id to value))
             assertEquals(1, repo.snapshot(id)!!.primaryDuplicateCount(empty, value))
             repo.deleteCard(duplicate)
@@ -624,7 +631,7 @@ class CollectionRepositoryTest {
             rating.id to FieldValue.Choice(start.choiceOptions.first().id), notes.id to FieldValue.Text("Line 1\nLine 2")))
         repo.createCard(id, mapOf(notes.id to FieldValue.Text("Only archived content")))
         repo.setFieldArchived(id, notes.id, true)
-        repo.updateSorting(id, old.id, true) // Text Reverse must become Number Reverse.
+        repo.updateAdvancedSorting(id, old.id, true, "DEFAULT", "") // Text Reverse must become Number Reverse.
         val before = repo.snapshot(id)!!
         val rules = before.templateEditRules()
         assertEquals(1, rules.stored(old.id)!!.valueCount)
@@ -644,7 +651,7 @@ class CollectionRepositoryTest {
         assertEquals("10", switched.primaryRaw(card))
         assertTrue(runCatching { repo.updateTemplate(before, draft) }.isFailure)
         assertEquals(switched, repo.snapshot(id))
-        repo.updateSorting(id, rating.id, false)
+        repo.updateAdvancedSorting(id, rating.id, false, "DEFAULT", "")
         val withSort = repo.snapshot(id)!!
         val edit = withSort.templateEditRules()
         val archive = edit.remove(edit.initial(withSort.collection.name, null).selectPrimary(rating.id), old.id, FieldRemoval.ARCHIVE)
@@ -669,19 +676,19 @@ class CollectionRepositoryTest {
         assertEquals(before.cards, deleted.cards)
     }
 
-    @Test fun independentSortAndChoiceFilterSurvivePrimaryChange() = runBlocking {
+    @Test fun independentSortAndChoiceSearchSurvivePrimaryChange() = runBlocking {
         val id = repo.createCollection("Films", listOf(name, FieldDraft("Number", FieldType.NUMBER), FieldDraft("Status", FieldType.CHOICE, choiceLabels = listOf("Canceled", "Completed", "Ongoing"))))
         val start = repo.snapshot(id)!!
         val number = start.fields[1]; val status = start.fields[2]
         val completed = start.choiceOptions.single { it.label == "Completed" }.id
-        repo.updateSorting(id, status.id, true, completed)
+        repo.updateAdvancedSorting(id, status.id, true, "DEFAULT", SearchCodec.encode(mapOf(status.id to SearchCriterion.Choices(setOf(completed)))))
         val before = repo.snapshot(id)!!
         repo.updateTemplate(before, before.templateEditRules().initial(before.collection.name, null).selectPrimary(number.id))
         val saved = repo.snapshot(id)!!
         assertEquals(number.id, saved.primaryField().id)
         assertEquals(status.id, saved.sortField().id)
         assertTrue(saved.collection.descending)
-        assertEquals(completed, saved.choiceFilter())
+        assertEquals(mapOf(status.id to SearchCriterion.Choices(setOf(completed))), saved.savedSearch())
     }
 
 
@@ -778,44 +785,44 @@ class CollectionRepositoryTest {
         val b = repo.createCard(id, mapOf(title.id to FieldValue.Text("B"), tags.id to FieldValue.Tags(listOf("Comedy"))))
         val c = repo.createCard(id, mapOf(title.id to FieldValue.Text("C")))
         val d = repo.createCard(id, mapOf(tags.id to FieldValue.Tags(listOf("Thriller"))))
-        val filter = TagValues.filterToken(setOf("Horror", "Comedy"))
-        repo.updateSorting(id, tags.id, false, filter)
+        val filter = SearchCodec.encode(mapOf(tags.id to SearchCriterion.Tags(setOf("Horror", "Comedy"))))
+        repo.updateAdvancedSorting(id, tags.id, false, "DEFAULT", filter)
         var snapshot = repo.snapshot(id)!!
-        assertEquals(filter, snapshot.collection.sortTagKeys)
+        assertEquals(filter, snapshot.collection.searchCriteria)
         val profile = repo.exportProfile(com.valenting.ratinglist.data.preferences.AppPreferences())
         val restored = com.valenting.ratinglist.data.backup.ProfileBackupCodec.decode(
             com.valenting.ratinglist.data.backup.ProfileBackupCodec.encode(profile))
         assertEquals(profile, restored)
         repo.replaceProfileWithTestBackup(restored)
         assertEquals(snapshot, repo.snapshot(id))
-        assertEquals(setOf(a, b), snapshot.browseCards("").map { it.id }.toSet())
-        assertEquals(listOf(a), snapshot.browseCards("A").map { it.id })
-        assertTrue(runCatching { repo.updateSorting(id, tags.id, false, "unknown") }.isFailure)
+        assertEquals(setOf(a, b), snapshot.browseWithInitialOptions().cards.map { it.id }.toSet())
+        assertEquals(listOf(a), snapshot.browseWithInitialOptions(criteria = snapshot.savedSearch() + (title.id to SearchCriterion.Text("A"))).cards.map { it.id })
+        assertTrue(snapshot.sanitizedSearch(mapOf(tags.id to SearchCriterion.Tags(setOf("unknown")))).isEmpty())
         assertEquals(snapshot, repo.snapshot(id))
-        repo.updateSorting(id, tags.id, false, TagValues.filterToken(setOf("Horror", "Drama"), true))
+        repo.updateAdvancedSorting(id, tags.id, false, "DEFAULT", SearchCodec.encode(mapOf(tags.id to SearchCriterion.Tags(setOf("Horror", "Drama"), true))))
         snapshot = repo.snapshot(id)!!
-        assertTrue(snapshot.tagFilterRequiresAll())
-        assertEquals(listOf(a), snapshot.browseCards("").map { it.id })
+        assertTrue((snapshot.savedSearch().getValue(tags.id) as SearchCriterion.Tags).all)
+        assertEquals(listOf(a), snapshot.browseWithInitialOptions().cards.map { it.id })
         val allProfile = repo.exportProfile(com.valenting.ratinglist.data.preferences.AppPreferences())
         repo.replaceProfileWithTestBackup(com.valenting.ratinglist.data.backup.ProfileBackupCodec.decode(
             com.valenting.ratinglist.data.backup.ProfileBackupCodec.encode(allProfile)))
         assertEquals(snapshot, repo.snapshot(id))
-        repo.updateSorting(id, tags.id, false, TagValues.filterToken(setOf("Horror", "Comedy"), true))
-        assertTrue(repo.snapshot(id)!!.browseCards("").isEmpty())
+        repo.updateAdvancedSorting(id, tags.id, false, "DEFAULT", SearchCodec.encode(mapOf(tags.id to SearchCriterion.Tags(setOf("Horror", "Comedy"), true))))
+        assertTrue(repo.snapshot(id)!!.browseWithInitialOptions().cards.isEmpty())
         repo.updateCard(a, mapOf(tags.id to FieldValue.Tags(listOf("Drama"))))
         snapshot = repo.snapshot(id)!!
-        assertEquals(setOf("Comedy"), snapshot.tagFilter())
-        assertTrue(snapshot.tagFilterRequiresAll())
-        assertEquals(listOf(b), snapshot.browseCards("").map { it.id })
+        assertEquals(setOf("Comedy"), (snapshot.savedSearch().getValue(tags.id) as SearchCriterion.Tags).keys)
+        assertTrue((snapshot.savedSearch().getValue(tags.id) as SearchCriterion.Tags).all)
+        assertEquals(listOf(b), snapshot.browseWithInitialOptions().cards.map { it.id })
         repo.deleteCard(b)
         snapshot = repo.snapshot(id)!!
-        assertNull(snapshot.collection.sortTagKeys)
-        assertEquals(setOf(a, c, d), snapshot.browseCards("").map { it.id }.toSet())
-        assertEquals(c, snapshot.browseCards("").last().id)
-        repo.updateSorting(id, tags.id, true, TagValues.filterToken(setOf("Drama")))
+        assertTrue(snapshot.savedSearch().isEmpty())
+        assertEquals(setOf(a, c, d), snapshot.browseWithInitialOptions().cards.map { it.id }.toSet())
+        assertEquals(c, snapshot.browseWithInitialOptions().cards.last().id)
+        repo.updateAdvancedSorting(id, tags.id, true, "DEFAULT", SearchCodec.encode(mapOf(tags.id to SearchCriterion.Tags(setOf("Drama")))))
         repo.setFieldArchived(id, tags.id, true)
         snapshot = repo.snapshot(id)!!
-        assertNull(snapshot.collection.sortTagKeys)
+        assertTrue(snapshot.savedSearch().isEmpty())
         assertEquals(title.id, snapshot.sortField().id)
         assertTrue(snapshot.cards.any { it.id == d }) // archived tag-only card is retained
     }
@@ -864,8 +871,8 @@ class CollectionRepositoryTest {
         assertEquals(0, snapshot.primaryDuplicateCount(fraction, value("3/6")))
         assertEquals(1, snapshot.newPrimaryDuplicateCount(fraction, value("1/2")))
         val ascending = listOf(below, third, above, fraction, half, decimal)
-        assertEquals(ascending, snapshot.browseCards("", descending = false).map { it.id })
-        assertEquals(ascending.reversed(), snapshot.browseCards("", descending = true).map { it.id })
+        assertEquals(ascending, snapshot.browseWithInitialOptions(descending = false).cards.map { it.id })
+        assertEquals(ascending.reversed(), snapshot.browseWithInitialOptions(descending = true).cards.map { it.id })
         assertTrue(repo.updateCard(fraction, mapOf(field.id to value("1/2"))))
         val updated = repo.snapshot(id)!!
         assertEquals("1/2", updated.primaryRaw(fraction))
@@ -892,8 +899,8 @@ class CollectionRepositoryTest {
         val empty = repo.createCard(id, mapOf(note to FieldValue.Text("No primary")))
         val snapshot = repo.snapshot(id)!!
         assertEquals("@1/2/29", snapshot.primaryRaw(month))
-        assertEquals(listOf(year, month, early, later, second, empty), snapshot.browseCards("", descending = false).map { it.id })
-        assertEquals(listOf(year, month, later, early, second, empty), snapshot.browseCards("", descending = true).map { it.id })
+        assertEquals(listOf(year, month, early, later, second, empty), snapshot.browseWithInitialOptions(descending = false).cards.map { it.id })
+        assertEquals(listOf(year, month, later, early, second, empty), snapshot.browseWithInitialOptions(descending = true).cards.map { it.id })
         assertEquals(1, snapshot.primaryDuplicateCount(null, value("@5/0")))
         assertEquals(0, snapshot.primaryDuplicateCount(null, value("@4/0/0")))
         repo.setFieldArchived(id, archived, true)
@@ -912,8 +919,8 @@ class CollectionRepositoryTest {
         val values = listOf("@0/-64999999", "@0/-1", "@0/0", "1", "2017", "@0/1000000000000000000000000000000000000000")
         val ids = values.map { raw -> repo.createCard(id, mapOf(field.id to CardValueDraft.parse(FieldType.DATE, raw))) }
         val snapshot = repo.snapshot(id)!!
-        assertEquals(ids, snapshot.browseCards("", descending = false).map { it.id })
-        assertEquals(ids.reversed(), snapshot.browseCards("", descending = true).map { it.id })
+        assertEquals(ids, snapshot.browseWithInitialOptions(descending = false).cards.map { it.id })
+        assertEquals(ids.reversed(), snapshot.browseWithInitialOptions(descending = true).cards.map { it.id })
         assertEquals(values, ids.map { snapshot.primaryRaw(it) })
         assertEquals(1, snapshot.primaryDuplicateCount(null, FieldValue.Dates(listOf(PartialDate(0)))))
         val profile = repo.exportProfile(com.valenting.ratinglist.data.preferences.AppPreferences())
@@ -939,8 +946,8 @@ class CollectionRepositoryTest {
         val seconds = repo.createCard(id, mapOf(primary to value("@5/59:@5/0")))
         val empty = repo.createCard(id, mapOf(note to FieldValue.Text("No primary")))
         val snapshot = repo.snapshot(id)!!
-        assertEquals(listOf(bc, present, months, times, seconds, empty), snapshot.browseCards("", descending = false).map { it.id })
-        assertEquals(listOf(present, bc, months, times, seconds, empty), snapshot.browseCards("", descending = true).map { it.id })
+        assertEquals(listOf(bc, present, months, times, seconds, empty), snapshot.browseWithInitialOptions(descending = false).cards.map { it.id })
+        assertEquals(listOf(present, bc, months, times, seconds, empty), snapshot.browseWithInitialOptions(descending = true).cards.map { it.id })
         assertEquals(1, snapshot.primaryDuplicateCount(null, value("2000:PRESENT")))
         assertEquals(0, snapshot.newPrimaryDuplicateCount(present, value("2000:PRESENT")))
         assertEquals(0, snapshot.primaryDuplicateCount(null, value("2000:2026")))
@@ -972,10 +979,10 @@ class CollectionRepositoryTest {
         val c = repo.createCard(id, mapOf(primary to value(":::::0")))
         val missing = repo.createCard(id, mapOf(note to FieldValue.Text("No primary")))
         val snapshot = repo.snapshot(id)!!
-        assertEquals(setOf(a, b), snapshot.browseCards("").take(2).map { it.id }.toSet())
-        assertEquals(listOf(c, missing), snapshot.browseCards("").takeLast(2).map { it.id })
-        assertEquals(c, snapshot.browseCards("", descending = false).first().id)
-        assertEquals(missing, snapshot.browseCards("", descending = false).last().id)
+        assertEquals(setOf(a, b), snapshot.browseWithInitialOptions().cards.take(2).map { it.id }.toSet())
+        assertEquals(listOf(c, missing), snapshot.browseWithInitialOptions().cards.takeLast(2).map { it.id })
+        assertEquals(c, snapshot.browseWithInitialOptions(descending = false).cards.first().id)
+        assertEquals(missing, snapshot.browseWithInitialOptions(descending = false).cards.last().id)
         assertEquals(1, snapshot.primaryDuplicateCount(null, value("::::90:")))
         assertEquals(1, snapshot.primaryDuplicateCount(null, value(":::1:30:")))
         assertEquals(0, snapshot.newPrimaryDuplicateCount(a, value("::::90:")))
@@ -1040,6 +1047,61 @@ class CollectionRepositoryTest {
         assertTrue(after.values.all { it.cardId == c })
         assertEquals(mapOf(tags.id to SearchCriterion.Tags(setOf("Keep"))), after.savedSearch())
         assertEquals(listOf(foreign), repo.snapshot(other)!!.cards.map { it.id })
+    }
+
+    @Test fun hiddenCollectionsPreserveOrderDuringNormalReorderingAndArchives() = runBlocking<Unit> {
+        val first = repo.createCollection("First", listOf(name))
+        val hidden = repo.createCollection("Secret", listOf(name), hidden = true)
+        val second = repo.createCollection("Second", listOf(name))
+        val card = repo.createNamedCard(hidden, "Secret card")
+        val original = repo.snapshot(hidden)!!
+        assertTrue(repo.collections.first().single { it.id == hidden }.hidden)
+        repo.reorderCollections(listOf(first, second), listOf(second, first), includeHidden = false)
+        assertEquals(listOf(second, hidden, first), repo.collections.first().map { it.id })
+        assertEquals(original, repo.snapshot(hidden))
+        assertTrue(runCatching { repo.reorderCollections(listOf(second, hidden, first), listOf(first, hidden, second), includeHidden = false) }.isFailure)
+        repo.reorderCollections(listOf(second, hidden, first), listOf(hidden, first, second))
+        assertEquals(listOf(hidden, first, second), repo.collections.first().map { it.id })
+        repo.setCollectionArchived(hidden, true)
+        assertTrue(repo.snapshot(hidden)!!.collection.hidden)
+        repo.restoreArchivedCollection(hidden)
+        val restored = repo.snapshot(hidden)!!
+        assertTrue(restored.collection.hidden)
+        assertEquals(card, restored.cards.single().id)
+        assertEquals(listOf(first, second, hidden), repo.collections.first().map { it.id })
+    }
+
+    @Test fun visibilityChangesCommitImmediatelyWithoutChangingOtherContentOrOrder() = runBlocking<Unit> {
+        val first = repo.createCollection("First", listOf(name))
+        val second = repo.createCollection("Second", listOf(name), hidden = true)
+        val card = repo.createNamedCard(first, "Keep this card")
+        val original = repo.snapshot(first)!!
+        val originalSecond = repo.snapshot(second)!!
+        val before = repo.initializeProfileState()
+        repo.setCollectionHidden(first, true)
+        val hiddenState = repo.initializeProfileState()
+        assertEquals(before.revision + 1, hiddenState.revision)
+        assertEquals(original.copy(collection = original.collection.copy(hidden = true)), repo.snapshot(first))
+        assertEquals(originalSecond, repo.snapshot(second))
+        assertEquals(listOf(first, second), repo.collections.first().map { it.id })
+        assertTrue(repo.collections.first().all { it.hidden })
+        repo.setCollectionHidden(first, true)
+        assertEquals(hiddenState, repo.initializeProfileState())
+        repo.setCollectionHidden(second, false)
+        repo.setCollectionHidden(first, false)
+        assertEquals(hiddenState.revision + 2, repo.initializeProfileState().revision)
+        assertEquals(original, repo.snapshot(first))
+        assertEquals(originalSecond.copy(collection = originalSecond.collection.copy(hidden = false)), repo.snapshot(second))
+        assertEquals(card, repo.snapshot(first)!!.cards.single().id)
+        repo.setCollectionArchived(second, true)
+        val archivedState = repo.initializeProfileState()
+        val archived = repo.snapshot(second)!!
+        assertTrue(runCatching { repo.setCollectionHidden(second, true) }.isFailure)
+        assertTrue(runCatching { repo.setCollectionHidden("missing", true) }.isFailure)
+        assertEquals(archivedState, repo.initializeProfileState())
+        assertEquals(archived, repo.snapshot(second))
+        repo.restoreArchivedCollection(second)
+        assertFalse(repo.snapshot(second)!!.collection.hidden)
     }
 
 }

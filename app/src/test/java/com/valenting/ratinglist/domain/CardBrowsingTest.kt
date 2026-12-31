@@ -8,7 +8,12 @@ class CardBrowsingTest {
     private fun card(name: String, value: FieldValue?) = BrowsableCard(name, name, value)
     private fun order(cards: List<BrowsableCard>, reverse: Boolean = false, query: String = "",
         choices: Map<String, Int> = emptyMap(), status: String? = null) =
-        CardBrowsing.ordered(cards, query, reverse, choices, status).map { it.primary }
+        CardBrowsing.ordered(cards.filter { card ->
+            SearchCriterion.Text(query).matches(card.primaryValue, now) &&
+                SearchCriterion.Choices(status?.let(::setOf).orEmpty()).matches(card.value, now)
+        }, reverse, choices).map { it.primary }
+
+    private val now = java.time.LocalDateTime.of(2026, 1, 1, 0, 0)
 
     @Test fun searchIgnoresCaseAndAccentsAndOnlyMatchesPrimary() {
         val cards = listOf(card("Été", FieldValue.Text("winter")), card("Hiver", FieldValue.Text("été")),
@@ -36,22 +41,22 @@ class CardBrowsingTest {
         assertEquals(listOf("Ten", "Zulu", "Alpha", "Bravo", "Negative", "Missing"), order(cards, true))
     }
 
-    @Test fun yearsAndPeriodsUseOnlyFirstYearWithPrimaryTiebreaker() {
-        val years = listOf(card("Zulu", FieldValue.Years(listOf(2001, 2004))), card("Alpha", FieldValue.Years(listOf(2001, 2025))),
-            card("Later", FieldValue.Years(listOf(2002))), card("Empty", null))
+    @Test fun dateAndPeriodStartStrategiesUseEarliestEntryWithPrimaryTiebreaker() {
+        val years = listOf(card("Zulu", FieldValue.Dates(PartialDate.decodeList("2004,2001"))), card("Alpha", FieldValue.Dates(PartialDate.decodeList("2025,2001"))),
+            card("Later", FieldValue.Dates(PartialDate.decodeList("2002"))), card("Empty", null))
         assertEquals(listOf("Alpha", "Zulu", "Later", "Empty"), order(years))
         assertEquals(listOf("Later", "Alpha", "Zulu", "Empty"), order(years, true))
-        val periods = listOf(card("Zulu", FieldValue.YearPeriod(2001, 2004)), card("Alpha", FieldValue.YearPeriod(2001, 2025)),
-            card("Later", FieldValue.YearPeriod(2002, 2002)), card("Empty", null))
+        val periods = listOf(card("Zulu", FieldValue.Periods(PartialPeriod.decodeList("2001:2004"))), card("Alpha", FieldValue.Periods(PartialPeriod.decodeList("2001:2025"))),
+            card("Later", FieldValue.Periods(PartialPeriod.decodeList("2002:2002"))), card("Empty", null))
         assertEquals(order(years), order(periods))
         assertEquals(order(years, true), order(periods, true))
-        val singles = listOf(card("B", FieldValue.Year(2020)), card("A", FieldValue.Year(2020)), card("C", FieldValue.Year(2019)))
+        val singles = listOf(card("B", FieldValue.Dates(listOf(PartialDate(2020)))), card("A", FieldValue.Dates(listOf(PartialDate(2020)))), card("C", FieldValue.Dates(listOf(PartialDate(2019)))))
         assertEquals(listOf("C", "A", "B"), order(singles))
     }
 
     @Test fun monthYearUsesYearThenMonthThenPrimary() {
-        val cards = listOf(card("Early", FieldValue.MonthYear(2023, 12)), card("Zulu", FieldValue.MonthYear(2024, 1)),
-            card("Alpha", FieldValue.MonthYear(2024, 1)), card("Late", FieldValue.MonthYear(2024, 2)), card("None", null))
+        val cards = listOf(card("Early", FieldValue.Dates(listOf(PartialDate(2023, 12)))), card("Zulu", FieldValue.Dates(listOf(PartialDate(2024, 1)))),
+            card("Alpha", FieldValue.Dates(listOf(PartialDate(2024, 1)))), card("Late", FieldValue.Dates(listOf(PartialDate(2024, 2)))), card("None", null))
         assertEquals(listOf("Early", "Alpha", "Zulu", "Late", "None"), order(cards))
         assertEquals(listOf("Late", "Alpha", "Zulu", "Early", "None"), order(cards, true))
     }
@@ -96,21 +101,17 @@ class CardBrowsingTest {
         assertEquals(listOf("Zero", "Bravo", "Alpha", "Éclair", "Zulu", ""), order(cards))
         assertEquals(listOf("Bravo", "Zero", "Alpha", "Éclair", "Zulu", ""), order(cards, true))
         assertEquals(listOf("Éclair"), order(cards, query = "ECLAIR"))
-        assertEquals(2, CardBrowsing.filledCount(cards))
-        assertEquals(1, CardBrowsing.filledCount(listOf(card("A", FieldValue.Choice("a")),
-            card("B", FieldValue.Choice("missing")), card("C", null)), mapOf("a" to 0)))
-        assertEquals(0, CardBrowsing.filledCount(listOf(card("A", FieldValue.Text("  ")), card("B", null))))
     }
 
     @Test fun primarySortKeepsEmptyValuesLastInBothDirections() {
         val cards = listOf(BrowsableCard("c", "Zulu", FieldValue.Text("Zulu")),
             BrowsableCard("b", "", FieldValue.Text("")), BrowsableCard("a", "Alpha", FieldValue.Text("Alpha")),
             BrowsableCard("d", "", null), BrowsableCard("e", "Alpha", FieldValue.Text("Alpha")))
-        assertEquals(listOf("a", "e", "c", "b", "d"), CardBrowsing.ordered(cards, "", false).map { it.id })
-        assertEquals(listOf("c", "a", "e", "b", "d"), CardBrowsing.ordered(cards, "", true).map { it.id })
-        assertEquals(3, CardBrowsing.filledCount(cards))
-        assertEquals(listOf("a", "e"), CardBrowsing.ordered(cards, "alpha", false).map { it.id })
+        assertEquals(listOf("a", "e", "c", "b", "d"), CardBrowsing.ordered(cards, false).map { it.id })
+        assertEquals(listOf("c", "a", "e", "b", "d"), CardBrowsing.ordered(cards, true).map { it.id })
+
+        assertEquals(listOf("a", "e"), CardBrowsing.ordered(cards.filter { SearchCriterion.Text("alpha").matches(it.primaryValue, now) }, false).map { it.id })
         val equal = listOf(BrowsableCard("b", "", FieldValue.Text("same")), BrowsableCard("a", "", FieldValue.Text("same")))
-        assertEquals(listOf("a", "b"), CardBrowsing.ordered(equal, "", false).map { it.id })
+        assertEquals(listOf("a", "b"), CardBrowsing.ordered(equal, false).map { it.id })
     }
 }

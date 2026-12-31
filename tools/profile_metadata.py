@@ -22,9 +22,9 @@ def content_fingerprint(collections):
                 digest.update(struct.pack('>i', len(data)))
                 digest.update(data)
 
-    parts('rating-list-content-v1', len(collections))
+    parts('rating-list-public-content-v1', len(collections))
     for c in sorted(collections, key=lambda x: x['id']):
-        parts(c['id'], c['name'], c['archived'], c['creationOrder'], c['secondaryFieldId'], len(c['fields']))
+        parts(c['id'], c['name'], c['archived'], c['hidden'], c['creationOrder'], c['secondaryFieldId'], len(c['fields']))
         for f in sorted(c['fields'], key=lambda x: x['id']):
             parts(f['id'], f['name'], f['type'], f['position'], f['sortable'], f['primary'], f['archived'])
         parts(len(c['cards']))
@@ -35,7 +35,7 @@ def content_fingerprint(collections):
             parts(o['id'], o['fieldId'], o['label'], o['position'])
         parts(len(c['values']))
         for v in sorted(c['values'], key=lambda x: (x['cardId'], x['fieldId'])):
-            parts(v['cardId'], v['fieldId'], v['text'], v['number'], v['firstYear'], v['latestYear'], v['choiceOptionId'])
+            parts(v['cardId'], v['fieldId'], v['text'], v['number'], v['choiceOptionId'])
             entries = v['dateEntries']
             parts(None if entries is None else len(entries))
             for e in entries or []:
@@ -47,7 +47,7 @@ def content_fingerprint(collections):
 
 
 def new_metadata(collections, identifier=None, exported_at=None):
-    """New independent lineage for a synthetic fixture or an old-format conversion."""
+    """New independent lineage for a synthetic fixture."""
     identifier = identifier or (lambda _: str(uuid.uuid4()))
     exported_at = exported_at or datetime.now(timezone.utc).isoformat(timespec='milliseconds').replace('+00:00', 'Z')
     nonempty = bool(collections)

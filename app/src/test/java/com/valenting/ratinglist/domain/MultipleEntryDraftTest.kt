@@ -102,7 +102,7 @@ class MultipleEntryDraftTest {
     @Test fun numberSortingUsesFirstSavedNumberAndKeepsMissingLast() {
         fun row(id: String, raw: String) = BrowsableCard(id, id, CardValueDraft.parse(FieldType.NUMBER, raw))
         val rows = listOf(row("first", "1\n99"), row("second", "2\n-99"), row("missing", ""))
-        assertEquals(listOf("first", "second", "missing"), CardBrowsing.ordered(rows, "", false).map { it.id })
-        assertEquals(listOf("second", "first", "missing"), CardBrowsing.ordered(rows, "", true).map { it.id })
+        assertEquals(listOf("first", "second", "missing"), CardBrowsing.ordered(rows, false).map { it.id })
+        assertEquals(listOf("second", "first", "missing"), CardBrowsing.ordered(rows, true).map { it.id })
     }
 }

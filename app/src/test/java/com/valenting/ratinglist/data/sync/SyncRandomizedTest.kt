@@ -98,43 +98,4 @@ class SyncRandomizedTest {
                 seed, i, "replay changed merged result")
         }
     }
-
-    @Test fun repeatedOfflineRecoveryMatchesIndependentAssignmentsIn500Cases() {
-        val seed = 14003
-        val r = Random(seed)
-        repeat(500) { i ->
-            val scope = SyncScope(syncId(1), syncId(30_000L + i))
-            val base = randomValues(r)
-            val order = base.indices.shuffled(r)
-            val a = order[0]; val b = order[1]; val c = order[2]
-            fun update(v: List<String?>, index: Int, text: String?) = v.mapIndexed { n, old -> if (n == index) text else old }
-            fun different(old: String?) = samples.filter { it != old }.random(r)
-            val root = SyncCommit.create(scope, emptyList(), content(base))
-            val link = SyncEpochLink.from(root)
-            val nextRoot = SyncCommit.create(link.successor, emptyList(), root.content)
-            val oldValues = update(base, a, different(base[a]))
-            val onlineValues = update(base, b, different(base[b]))
-            val old = SyncCommit.create(scope, listOf(root.id), content(oldValues))
-            val online = SyncCommit.create(link.successor, listOf(nextRoot.id), content(onlineValues))
-            fun ledger(before: List<SyncCommit>, after: List<SyncCommit>, proofs: List<SyncRecoveryProof>) =
-                (SyncRecoveryLedger.verify(SyncEpochTransition.verify(link, before.shuffled(r), after.shuffled(r)),
-                    proofs.shuffled(r)) as SyncRecoveryStatus.Complete).ledger
-            val first = ledger(listOf(root, old), listOf(nextRoot, online), emptyList()).prepare() as SyncRecoveryPreparation.Candidate
-            val joined = update(oldValues, b, onlineValues[b])
-            checkCase(first.commit.content == content(joined), seed, i, "first recovery lost assignment")
-            val reverted = SyncCommit.create(link.successor, listOf(first.commit.id), content(update(joined, a, base[a])))
-            val newValue = different(oldValues[c])
-            val later = SyncCommit.create(scope, listOf(old.id), content(update(oldValues, c, newValue)))
-            val before = listOf(root, old, later)
-            val after = listOf(nextRoot, online, first.commit, reverted)
-            val second = ledger(before, after, listOf(first.proof)).prepare() as SyncRecoveryPreparation.Candidate
-            val expected = update(update(joined, a, base[a]), c, newValue)
-            checkCase(second.commit.content == content(expected), seed, i, "recovered previous assignment twice")
-            val final = ledger(before, after + second.commit, listOf(first.proof, second.proof, first.proof))
-            checkCase(final.uncoveredOldIds.isEmpty() && final.prepare() == SyncRecoveryPreparation.NothingToRecover,
-                seed, i, "duplicate proof or history not covered")
-            checkCase(runCatching { ledger(before, after + second.commit, listOf(first.proof)) }.isFailure,
-                seed, i, "missing latest proof accepted")
-        }
-    }
 }

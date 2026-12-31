@@ -25,7 +25,7 @@ class SyncPhysicalCleanupTest {
     private val root = SyncCommit.create(scope, emptyList(), shared(base))
     private val child = SyncCommit.create(scope, listOf(root.id), shared(base.text(base.fields.last().id, null)))
     private val history = listOf(root, child)
-    private val chain = SyncEpochChain.verify(scope, history, emptyList())
+    private val chain = SyncEpochChain.verify(scope, history)
     private fun wire(c: SyncCommit) = SyncWireCommit.encode(c, history.associateBy { it.id })
 
     private class Drive : CloudFiles {

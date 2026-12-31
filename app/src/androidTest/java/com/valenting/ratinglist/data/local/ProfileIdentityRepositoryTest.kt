@@ -48,7 +48,10 @@ class ProfileIdentityRepositoryTest {
         assertEquals(before, status())
         assertTrue(runCatching { repo.updateCard(card, mapOf("invalid" to FieldValue.Text("Bad"))) }.isFailure)
         assertEquals(before, status())
-        repo.updateCollectionSettings(id, primaryId, false, note)
+        repo.updateAdvancedSorting(id, primaryId, false, "DEFAULT")
+        assertEquals(before, status())
+        val current = repo.snapshot(id)!!
+        repo.updateTemplate(current, current.templateEditRules().initial(current.collection.name, note))
         assertEquals(3L, status().revision)
         val second = repo.createCollection("Second", listOf(primary))
         repo.reorderCollections(listOf(id, second), listOf(second, id))
@@ -151,22 +154,6 @@ class ProfileIdentityRepositoryTest {
         repo.updateDateReminder(card, f.id, date, entry(repo.snapshot(id)!!), reminder.copy(enabled = false))
         assertEquals(restored.revision + 1, status().revision)
         assertTrue(status().needsBackup)
-    }
-
-    @Test fun verifiedCloudReceiptCoversOnlyItsHeadAndKeepsConcurrentManualProtection() = runBlocking<Unit> {
-        val id = repo.createCollection("Cloud", listOf(primary))
-        val older = repo.exportProfile(prefs).metadata!!
-        repo.renameCollection(id, "Edited")
-        assertFalse(repo.recordSuccessfulBackup(older, preserveConcurrentReceipt = true).coversCurrent)
-        assertTrue(status().needsBackup)
-        val candidate = repo.exportProfile(prefs).metadata!!
-        assertTrue(repo.recordSuccessfulBackup(candidate, preserveConcurrentReceipt = true).coversCurrent)
-        assertTrue(status().covers(candidate))
-        val inFlight = repo.exportProfile(prefs).metadata!!
-        val protective = export().metadata
-        assertTrue(repo.recordSuccessfulBackup(inFlight, preserveConcurrentReceipt = true).coversCurrent)
-        assertTrue(status().covers(protective))
-        assertFalse(status().covers(inFlight))
     }
 
     @Test fun profileIdentityAndCoverageSurviveDatabaseReopen() = runBlocking<Unit> {

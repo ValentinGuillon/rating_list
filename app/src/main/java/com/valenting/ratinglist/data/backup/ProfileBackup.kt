@@ -83,12 +83,10 @@ object ProfileBackupValidation {
         val sortType = if (c.sortFieldId == ADDED_SORT) FieldType.TEXT else FieldType.valueOf((sort ?: primary).type)
         require(SortOptions.token(sortType, SortOptions.decode(sortType, c.sortStrategy)) == c.sortStrategy)
         c.searchCriteria?.let { token ->
-            require(c.sortChoiceId == null && c.sortTagKeys == null)
             val criteria = SearchCodec.decode(token)
             require(s.sanitizedSearch(criteria) == criteria) { "Invalid search references" }
         }
         c.secondaryFieldId?.let { requireNotNull(fields[it]).also { f -> require(!f.archived && !f.isPrimary) } }
-        c.sortChoiceId?.let { require(sort?.type == FieldType.CHOICE.name && options[it]?.fieldId == sort.id) }
         require(s.values.map { it.cardId }.toSet() == cards.keys) { "Every card must contain at least one value" }
         unique(s.values.map { it.cardId to it.fieldId })
         s.values.forEach { v ->
@@ -108,18 +106,7 @@ object ProfileBackupValidation {
                     require(NumberValues.decode(n).isNotEmpty())
                     empty.copy(numberValue = n)
                 }
-                FieldType.YEAR -> empty.copy(firstYear = Rules.year(requireNotNull(v.firstYear)))
-                FieldType.MONTH_YEAR -> {
-                    val m = requireNotNull(v.textValue)
-                    require(m.matches(Regex("[0-9]{4}-[0-9]{2}")))
-                    require(Rules.encodeMonthYear(m.substringBefore('-').toInt(), m.substringAfter('-').toInt()) == m)
-                    empty.copy(textValue = m)
-                }
-                FieldType.YEARS -> {
-                    val years = requireNotNull(v.textValue)
-                    require(Rules.decodeYears(years).isNotEmpty()); empty.copy(textValue = years)
-                }
-                FieldType.DATE, FieldType.DATES -> {
+                FieldType.DATE -> {
                     val raw = requireNotNull(v.textValue)
                     val dates = PartialDate.decodeList(raw)
                     require(dates.isNotEmpty())
@@ -127,17 +114,13 @@ object ProfileBackupValidation {
                     require(metadata.none { it.activation != null }) { "Device activation is not portable" }
                     empty.copy(textValue = raw, dateEntryMetadata = v.dateEntryMetadata)
                 }
-                FieldType.PERIOD, FieldType.PERIODS -> {
+                FieldType.PERIOD -> {
                     val raw = requireNotNull(v.textValue)
                     require(PartialPeriod.decodeList(raw).isNotEmpty()); empty.copy(textValue = raw)
                 }
                 FieldType.DURATION -> {
                     val raw = requireNotNull(v.textValue)
                     require(StandaloneDuration.decodeList(raw).isNotEmpty()); empty.copy(textValue = raw)
-                }
-                FieldType.YEAR_PERIOD -> {
-                    val first = Rules.year(requireNotNull(v.firstYear)); val latest = Rules.year(requireNotNull(v.latestYear))
-                    require(latest >= first); empty.copy(firstYear = first, latestYear = latest)
                 }
                 FieldType.IMAGES -> {
                     val raw = requireNotNull(v.textValue)
@@ -155,13 +138,6 @@ object ProfileBackupValidation {
                 }
             }
             require(expected == v) { "Invalid typed value" }
-        }
-        val tagsByField = s.values.filter { fields.getValue(it.fieldId).type == FieldType.TAGS.name }
-            .groupBy { it.fieldId }.mapValues { (_, rows) -> rows.flatMap { TagValues.decode(requireNotNull(it.textValue)) } }
-        if (c.sortTagKeys != null) {
-            require(c.sortFieldId != null && fields[c.sortFieldId]?.type == FieldType.TAGS.name)
-            val known = tagsByField[c.sortFieldId].orEmpty().map(TagValues::key).toSet()
-            require(known.containsAll(TagValues.filterKeys(c.sortTagKeys))) { "Unknown tag filter" }
         }
     }
 }

@@ -25,10 +25,11 @@ internal enum class SyncManualResult { CURRENT, PENDING, EDITOR_OPEN, CONFLICT, 
 /** Exact materialized local state verified by the completed exchange. Never
  * infer this from a later Room read: a new local edit could already exist. */
 internal data class SyncManualReport(val result: SyncManualResult, val verifiedStateId: String? = null,
-    val joinOffer: SyncJoinOffer? = null) {
+    val joinOffer: SyncJoinOffer? = null, val permittedMissingOriginals: Set<String> = emptySet()) {
     init {
         require((result == SyncManualResult.CURRENT) == (verifiedStateId != null))
         require(joinOffer == null || result == SyncManualResult.JOIN_MISMATCH)
+        require(permittedMissingOriginals.isEmpty() || result == SyncManualResult.CURRENT)
     }
 }
 
@@ -37,10 +38,8 @@ internal fun manualSyncOrigin(profileId: String): SyncScope = SyncScope(profileI
     UUID.nameUUIDFromBytes("rating-list-sync-origin-v1:$profileId".toByteArray(Charsets.UTF_8)).toString())
 
 /** Discover the one logical profile across the entire variant namespace.
- * Image-only uploads are not profiles. Old proposal/archive names still
- * reserve their profile rather than allowing a second origin to hide them.
- * Unknown reserved names and multiple profiles fail closed. Legacy portable
- * backups use a different namespace and are not changed by this discovery. */
+ * Image-only uploads are not profiles. Unknown reserved names and multiple
+ * profiles fail closed rather than allowing a new origin to hide them. */
 internal fun manualSharedProfileId(namespace: String, names: Collection<String>): String? {
     require(namespace in setOf("debug", "release"))
     val prefix = "rating-list-sync-$namespace-"
@@ -52,7 +51,7 @@ internal fun manualSharedProfileId(namespace: String, names: Collection<String>)
             if (!suffix.removePrefix("image-").matches(Regex("[0-9a-f]{64}"))) throw SyncManualAccountBlocked()
             continue
         }
-        val record = suffix.removePrefix("stale-proposal-").removePrefix("history-archive-")
+        val record = suffix
         val id = record.take(36)
         val canonical = runCatching { UUID.fromString(id).toString() }.getOrNull()
         if (canonical != id || record.getOrNull(36) != '-') throw SyncManualAccountBlocked()
@@ -86,6 +85,25 @@ internal class SyncManualSession(private val db: RatingListDatabase, private val
     private val authorizedAccountId: suspend () -> String) {
     private val repository = CollectionRepository(db, images = store)
     private val journal = SyncJournal(db)
+    private data class ImageBasis(val binding: SyncEnrollmentRow, val target: SyncRemoteTarget,
+        val historyHash: String, val hashes: Set<String>)
+    private var imageBasis: ImageBasis? = null
+
+    private fun currentReport(local: SyncJournalSnapshot): SyncManualReport {
+        val binding = local.enrollment
+        val evidence = local.localChain
+        val plan = local.plan as? SyncPlan.Ready
+        val appliedEvidence = evidence?.applied
+        imageBasis = if (authority != null && evidence != null && appliedEvidence != null &&
+            appliedEvidence == evidence.observed.copy(slot = "applied") &&
+            plan != null && plan.commit == local.applied && !plan.newCommit && local.pendingIds.isEmpty() && local.deferredLocal == null) {
+            ImageBasis(binding, SyncRemoteTarget(binding.accountId, binding.namespace,
+                SyncScope(binding.profileId, binding.epochId)),
+                syncBytesHash(appliedEvidence.evidence.toByteArray(Charsets.US_ASCII)), local.applied.content.imageHashes)
+        } else null
+        val omissions = imageBasis?.let { authority?.permittedMissingOriginals(it.target, it.historyHash) }.orEmpty()
+        return SyncManualReport(SyncManualResult.CURRENT, binding.appliedStateId, permittedMissingOriginals = omissions)
+    }
 
     private suspend fun discoverProfile(): String? =
         discoverManualSharedProfile(files, accountId, namespace, authorizedAccountId)
@@ -149,12 +167,11 @@ internal class SyncManualSession(private val db: RatingListDatabase, private val
         val local = journal.read() ?: return@withContext 0
         if (local.enrollment.accountId != accountId || local.enrollment.namespace != namespace ||
             local.enrollment.appliedStateId != report.verifiedStateId || local.pendingIds.isNotEmpty() ||
-            local.deferredLocal != null || local.epochReceipt != null || local.recoveryReceipt != null ||
-            local.handoffObservation != null) return@withContext 0
+            local.deferredLocal != null) return@withContext 0
         val evidence = local.localChain ?: return@withContext 0
         if (evidence.applied != evidence.observed.copy(slot = "applied")) return@withContext 0
         val chain = evidence.verifyActive(local.commits) ?: return@withContext 0
-        if (chain.readyHead() != local.applied || chain.ledgers.any { it.uncoveredOldIds.isNotEmpty() }) return@withContext 0
+        if (chain.readyHead() != local.applied) return@withContext 0
         val target = SyncRemoteTarget(accountId, namespace, chain.origin)
         val fence = local.chainReadFence ?: return@withContext 0
         fence.requireCovered(target, chain, fence.readId)
@@ -174,19 +191,18 @@ internal class SyncManualSession(private val db: RatingListDatabase, private val
      * publish an epoch, authorize a slot, detach a device, or delete files.
      * Ordinary runtime publication is deliberately unchanged until it can
      * participate in the same writer fence. */
-    suspend fun prepareCurrentRetirement(report: SyncManualReport): SyncRetirementPreparation? = withContext(Dispatchers.IO) {
+    suspend fun prepareCurrentRetirement(report: SyncManualReport, requireInactive: Boolean = false): SyncRetirementPreparation? = withContext(Dispatchers.IO) {
         val registry = deviceRegistry ?: return@withContext null
         if (report.result != SyncManualResult.CURRENT) return@withContext null
         val local = journal.read() ?: return@withContext null
         val binding = local.enrollment
         if (binding.accountId != accountId || binding.namespace != namespace ||
             binding.appliedStateId != report.verifiedStateId || local.pendingIds.isNotEmpty() ||
-            local.deferredLocal != null || local.epochReceipt != null || local.recoveryReceipt != null ||
-            local.handoffObservation != null || registry.disconnectionPending(binding)) return@withContext null
+            local.deferredLocal != null || registry.disconnectionPending(binding)) return@withContext null
         val evidence = local.localChain ?: return@withContext null
         if (evidence.applied != evidence.observed.copy(slot = "applied")) return@withContext null
         val chain = evidence.verifyActive(local.commits) ?: return@withContext null
-        if (chain.readyHead() != local.applied || chain.retainedHistories.sumOf { it.size } <= 1) return@withContext null
+        if (chain.readyHead() != local.applied) return@withContext null
         val observation = open(local).observeDurably(journal, binding)
         authority?.requireAccepted(observation)
         val latest = journal.read() ?: throw SyncJournalStale()
@@ -197,36 +213,76 @@ internal class SyncManualSession(private val db: RatingListDatabase, private val
             noted.deferredLocal != null || noted.localChain?.applied != noted.localChain?.observed?.copy(slot = "applied"))
             return@withContext null
         val inventory = registry.inventory(binding.profileId)
+        if (requireInactive && inventory.devices.values.none { it.status != SyncDeviceStatus.ACTIVE }) return@withContext null
         if (registry.disconnectionPending(binding) || authorizedAccountId() != accountId) throw SyncJournalStale()
         journal.prepareCompactRetirement(noted.enrollment, observation, requireNotNull(report.verifiedStateId), inventory)
     }
 
-    /** Retire at a modest history threshold, or as soon as acknowledged
-     * history is the only remaining reference to an original. Only an accepted
-     * successor authorizes pruning. A later maintenance window can retry
-     * interrupted physical deletions without repeating the transition. */
-    suspend fun retireCurrent(report: SyncManualReport, scratch: File): SyncManualReport? = withContext(Dispatchers.IO) {
+    /** Compact acknowledged history when its commit count or encoded size
+     * warrants it. Removing an image is no longer a reason to compact causal
+     * history. Original bytes have their own ready-head maintenance fence. */
+    suspend fun retireCurrent(report: SyncManualReport, scratch: File, minimumCommits: Int = 32,
+        minimumRegistryDevices: Int = 64): SyncManualReport? = withContext(Dispatchers.IO) {
+        require(minimumCommits >= 2 && minimumRegistryDevices >= 2)
         val owner = authority ?: return@withContext null
         if (report.result != SyncManualResult.CURRENT) return@withContext null
-        val base = owner.current() ?: return@withContext null
         val local = journal.read() ?: return@withContext null
         if (local.enrollment.appliedStateId != report.verifiedStateId || local.pendingIds.isNotEmpty()) return@withContext null
-        val historyImages = local.commits.flatMap { it.content.imageHashes }.toSet()
         val historyBytes = local.commits.distinctBy { it.content.fingerprint }.sumOf { SyncContentCodec.encodedSize(it.content).toLong() }
-        if (local.commits.size < 32 && historyBytes < 32L * 1024 * 1024 && historyImages == local.applied.content.imageHashes) {
-            owner.pruneRetired()
+        val historySmall = local.commits.size < minimumCommits && historyBytes < 32L * 1024 * 1024
+        if (historySmall && !owner.registryRetentionPressure(minimumRegistryDevices)) {
+            owner.pruneRetiredMetadata()
             return@withContext null
         }
-        val preparation = prepareCurrentRetirement(report) ?: run {
+        val base = owner.current() ?: return@withContext null
+        val preparation = prepareCurrentRetirement(report, requireInactive = historySmall) ?: run {
             // Previously accepted retirement is independent of whether the
             // next generation has enough acknowledgements to compact again.
-            owner.pruneRetired()
+            owner.pruneRetiredMetadata()
             return@withContext null
         }
         owner.compact(base.cursor, preparation, scratch)
         val result = runReported(false, scratch)
-        if (result.result == SyncManualResult.CURRENT) owner.pruneRetired()
+        if (result.result == SyncManualResult.CURRENT) owner.pruneRetiredMetadata()
         result
+    }
+
+    /** Best-effort automatic original cleanup. Use the actual completed
+     * exchange, never a local deletion as authority.
+     * Idle checks with no eligible objects do not perform another exchange. */
+    suspend fun maintainUnusedDriveImages(report: SyncManualReport, scratch: File): SyncManualReport = withContext(Dispatchers.IO) {
+        val owner = authority ?: return@withContext report
+        val basis = imageBasis ?: return@withContext report
+        if (report.result != SyncManualResult.CURRENT || report.verifiedStateId != basis.binding.appliedStateId)
+            return@withContext report
+        try {
+            if (!owner.hasImageCleanup(basis.target, basis.historyHash, basis.hashes)) return@withContext report
+            // A partially completed deletion may already have changed the remote
+            // inventory. Discard the pre-maintenance observation on error.
+            imageBasis = null
+            val local = journal.read() ?: throw SyncJournalStale()
+            val binding = local.enrollment
+            if (binding != basis.binding || binding.accountId != accountId || binding.namespace != namespace ||
+                local.pendingIds.isNotEmpty() || local.deferredLocal != null) throw SyncJournalStale()
+            val evidence = local.localChain ?: throw SyncJournalStale()
+            if (evidence.applied != evidence.observed.copy(slot = "applied")) throw SyncJournalStale()
+            val chain = evidence.verifyActive(local.commits) ?: throw SyncJournalStale()
+            if (chain.readyHead() != local.applied || syncManifestHash(chain) != basis.historyHash) throw SyncJournalStale()
+            owner.removeUnusedImages(basis.target, basis.historyHash, local.applied.id, scratch) {
+                if (journal.binding() != binding || authorizedAccountId() != accountId) throw SyncJournalStale()
+                SyncEditorGate.forDatabase(db).requireApplicationAllowed()
+            }
+            // Check the post-removal frontier and historical omission
+            // evidence. No fabricated receipt or modification of local content.
+            runReported(false, scratch)
+        } catch (e: kotlinx.coroutines.CancellationException) { throw e }
+        catch (_: Exception) {
+            // The original exchange succeeded; retry maintenance after a
+            // later verified exchange, including after process death. Exact
+            // accepted exclusion records survive an interrupted delete.
+            imageBasis = null
+            report
+        }
     }
 
     /** Metadata maintenance does not advance the profile head or acknowledge
@@ -235,6 +291,7 @@ internal class SyncManualSession(private val db: RatingListDatabase, private val
     suspend fun maintainControl(scratch: File): Int = withContext(Dispatchers.IO) {
         val owner = authority ?: return@withContext 0
         owner.checkpointCatalog(scratch)
+        if (owner.sealDue()) owner.sealCatalog(scratch)
         owner.pruneControl()
     }
 
@@ -254,7 +311,8 @@ internal class SyncManualSession(private val db: RatingListDatabase, private val
         authority?.ensure(binding.profileId, scratch) { registry.inventory(binding.profileId) }
         val status = registry.registration(binding).status
         val report = if (!resuming && !registry.disconnectionPending(binding) && status !in setOf(SyncDeviceStatus.EXPIRED, SyncDeviceStatus.DISCONNECTED)) {
-            runReported(false, scratch).also { if (it.result != SyncManualResult.CURRENT) throw SyncDetachBlocked() }
+            val checked = runReported(false, scratch)
+            maintainUnusedDriveImages(checked, scratch).also { if (it.result != SyncManualResult.CURRENT) throw SyncDetachBlocked() }
         } else null
         val expected = if (report != null) journal.detachableEnrollment() else journal.detachableInactiveEnrollment()
         if (report != null && report.verifiedStateId != expected.appliedStateId) throw SyncJournalStale()
@@ -279,8 +337,7 @@ internal class SyncManualSession(private val db: RatingListDatabase, private val
         val owner = authority ?: return null
         val evidence = local.localChain ?: return null
         val fence = local.chainReadFence ?: return null
-        if (local.pendingIds.isNotEmpty() || local.deferredLocal != null || local.epochReceipt != null ||
-            local.recoveryReceipt != null || local.handoffObservation != null ||
+        if (local.pendingIds.isNotEmpty() || local.deferredLocal != null ||
             evidence.applied != evidence.observed.copy(slot = "applied") ||
             state.cursor.target.scope != SyncScope(local.enrollment.profileId, local.enrollment.epochId)) return null
         val chain = evidence.verifyActive(local.commits) ?: return null
@@ -291,17 +348,20 @@ internal class SyncManualSession(private val db: RatingListDatabase, private val
         catch (_: SyncEpochRecoveryRequired) { return null }
         catch (_: SyncJournalStale) { return null }
         val records = owner.unchangedRegistry(state) ?: return null
-        if (!registry.alreadyAcknowledged(local.enrollment, records)) return null
+        if (!registry.alreadyAcknowledged(local.enrollment, records, state.registryProof)) return null
         SyncEditorGate.forDatabase(db).requireApplicationAllowed()
+        val listedImages = state.refs.map { it.logicalName }.toSet()
+        val absentRetired = state.retiredImageHashes.filterTo(mutableSetOf()) { state.cursor.target.imageName(it) !in listedImages }
+        val requiredImages = chain.requiredImageHashes - chain.omittedOriginals(absentRetired)
         val originalsIntact = store.exclusive {
             try {
-                chain.requiredImageHashes.forEach { store.requireOriginal(it) }
+                requiredImages.forEach { store.requireOriginal(it) }
                 true
             } catch (e: kotlinx.coroutines.CancellationException) { throw e }
             catch (_: Exception) { false }
         }
         if (!originalsIntact || journal.binding() != local.enrollment) return null
-        return SyncManualReport(SyncManualResult.CURRENT, local.enrollment.appliedStateId)
+        return currentReport(local)
     }
 
     suspend fun run(allowEnrollment: Boolean, scratch: File): SyncManualResult =
@@ -309,6 +369,7 @@ internal class SyncManualSession(private val db: RatingListDatabase, private val
 
     suspend fun runReported(allowEnrollment: Boolean, scratch: File, expectedSharedProfileId: String? = null,
         replacement: SyncJoinOffer? = null, onSharedProfileDiscovered: suspend (String) -> Unit = {}): SyncManualReport = withContext(Dispatchers.IO) {
+        imageBasis = null
         require(scratch.isDirectory && authorizedAccountId() == accountId)
         try {
             var local = journal.read()
@@ -346,8 +407,7 @@ internal class SyncManualSession(private val db: RatingListDatabase, private val
                 return@withContext SyncManualReport(SyncManualResult.WRONG_ACCOUNT)
             // The runtime supplies the registry for every ordinary exchange.
             // Low-level protocol tests without a registry cannot authorize retirement.
-            val bootstrap = local.localChain == null && local.commits.map { it.id }.toSet() == local.pendingIds &&
-                local.epochReceipt == null && local.recoveryReceipt == null && local.handoffObservation == null
+            val bootstrap = local.localChain == null && local.commits.map { it.id }.toSet() == local.pendingIds
             if (local.deferredLocal != null) {
                 if (authority == null || authority.current() != null) deviceRegistry?.contact(local.enrollment, scratch)
                 return@withContext SyncManualReport(SyncManualResult.RECOVERY_REQUIRED)
@@ -413,7 +473,7 @@ internal class SyncManualSession(private val db: RatingListDatabase, private val
                 local.pendingIds.isNotEmpty() -> SyncManualReport(SyncManualResult.PENDING)
                 else -> {
                     deviceRegistry?.acknowledge(local.enrollment, scratch)
-                    SyncManualReport(SyncManualResult.CURRENT, local.enrollment.appliedStateId)
+                    currentReport(local)
                 }
             }
         } catch (_: SyncEditorOpen) { SyncManualReport(SyncManualResult.EDITOR_OPEN) }

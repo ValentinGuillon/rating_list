@@ -5,6 +5,7 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class TagValuesTest {
+    private val now = java.time.LocalDateTime.of(2026, 1, 1, 0, 0)
     @Test fun encodingPreservesOrderPunctuationAndUnicode() {
         val labels = listOf("  Café, Paris  ", "A; B", "日本語", "Sci-fi")
         val raw = TagValues.encode(labels)
@@ -38,13 +39,7 @@ class TagValuesTest {
         assertEquals(listOf("Com", "com", "Comedy"), TagValues.vocabulary(listOf("Comedy", "Com", "com", "Com")))
     }
 
-    @Test fun filtersAreCanonicalAndPrimaryEqualityIgnoresOrderButSavedValuesDoNot() {
-        assertEquals("\nANY\nComedy\nHORROR", TagValues.filterToken(setOf("HORROR", "Comedy")))
-        assertEquals(setOf("Comedy", "HORROR"), TagValues.filterKeys("\nANY\nComedy\nHORROR"))
-        assertNull(TagValues.filterToken(emptySet()))
-        assertNull(TagValues.filterToken(emptySet(), requireAll = true))
-        assertEquals(setOf("Horror"), TagValues.filterKeys("\nANY\nHorror"))
-        assertTrue(runCatching { TagValues.filterKeys("\nANY\nhorror\ncomedy") }.isFailure)
+    @Test fun primaryEqualityIgnoresOrderButSavedValuesDoNot() {
         val a = FieldValue.Tags(listOf("Horror", "Comedy"))
         val b = FieldValue.Tags(listOf("Comedy", "Horror"))
         assertEquals(primaryEqualityKey(a), primaryEqualityKey(b))
@@ -57,12 +52,13 @@ class TagValuesTest {
         val rows = listOf(BrowsableCard("one", "Zulu", FieldValue.Tags(listOf("Horror", "Action"))),
             BrowsableCard("two", "Alpha", FieldValue.Tags(listOf("Comedy", "Drama"))),
             BrowsableCard("three", "Beta", null), BrowsableCard("four", "Other", FieldValue.Tags(listOf("Thriller"))))
-        assertEquals(listOf("one", "two", "four", "three"), CardBrowsing.ordered(rows, "", false).map { it.id })
-        assertEquals(listOf("two", "one", "four", "three"), CardBrowsing.ordered(rows, "", false, options = SortOptions(EntryOrder.FIRST)).map { it.id })
-        assertEquals(listOf("four", "two", "one", "three"), CardBrowsing.ordered(rows, "", true).map { it.id })
-        assertEquals(3, CardBrowsing.filledCount(rows))
-        assertEquals(listOf("one", "two"), CardBrowsing.ordered(rows, "", false, tagFilter = setOf("Action", "Drama")).map { it.id })
-        assertEquals(listOf("one"), CardBrowsing.ordered(rows, "zulu", false, tagFilter = setOf("Action", "Drama")).map { it.id })
+        assertEquals(listOf("one", "two", "four", "three"), CardBrowsing.ordered(rows, false).map { it.id })
+        assertEquals(listOf("two", "one", "four", "three"), CardBrowsing.ordered(rows, false, options = SortOptions(EntryOrder.FIRST)).map { it.id })
+        assertEquals(listOf("four", "two", "one", "three"), CardBrowsing.ordered(rows, true).map { it.id })
+
+        val selected = rows.filter { SearchCriterion.Tags(setOf("Action", "Drama")).matches(it.value, now) }
+        assertEquals(listOf("one", "two"), CardBrowsing.ordered(selected, false).map { it.id })
+        assertEquals(listOf("one"), CardBrowsing.ordered(selected.filter { SearchCriterion.Text("zulu").matches(it.primaryValue, now) }, false).map { it.id })
     }
 
     @Test fun anyAndAllFiltersRespectExactCaseAndPermitAdditionalTags() {
@@ -73,48 +69,39 @@ class TagValuesTest {
             BrowsableCard("other", "Other", FieldValue.Tags(listOf("Comedy"))),
             BrowsableCard("missing", "Missing", null))
         val selected = setOf("Com", "com")
-        val any = TagValues.filterToken(selected)
-        val all = TagValues.filterToken(selected, true)
-        assertEquals("\nANY\nCom\ncom", any)
-        assertEquals("\nALL\nCom\ncom", all)
-        assertFalse(TagValues.filterRequiresAll(any))
-        assertTrue(TagValues.filterRequiresAll(all))
-        assertEquals(selected, TagValues.filterKeys(all))
-        for (bad in listOf("\n", "\nANY\n", "\nALL\n\nCom", "\nALL\ncom\nCom", "\nALL\nCom\nCom", "com"))
-            assertTrue(runCatching { TagValues.filterKeys(bad) }.isFailure)
-        for (reverse in listOf(false, true)) {
-            assertEquals(setOf("both", "one", "two"), CardBrowsing.ordered(rows, "", reverse, tagFilter = selected).map { it.id }.toSet())
-            assertEquals(listOf("both"), CardBrowsing.ordered(rows, "", reverse, tagFilter = selected, requireAllTags = true).map { it.id })
-            assertEquals(setOf("both", "one"), CardBrowsing.ordered(rows, "", reverse, tagFilter = setOf("Com")).map { it.id }.toSet())
-            assertEquals(rows.size, CardBrowsing.ordered(rows, "", reverse, requireAllTags = true).size)
+        fun matching(criterion: SearchCriterion.Tags, reverse: Boolean) = CardBrowsing.ordered(
+            rows.filter { criterion.matches(it.value, now) }, reverse).map { it.id }
+        for (requireAll in listOf(false, true)) {
+            val criterion = SearchCriterion.Tags(selected, requireAll)
+            val token = SearchCodec.encode(mapOf("tags" to criterion))
+            assertEquals(mapOf("tags" to criterion), SearchCodec.decode(token))
         }
-        assertTrue(CardBrowsing.ordered(rows, "Upper", false, tagFilter = selected, requireAllTags = true).isEmpty())
+        for (reverse in listOf(false, true)) {
+            assertEquals(setOf("both", "one", "two"), matching(SearchCriterion.Tags(selected), reverse).toSet())
+            assertEquals(listOf("both"), matching(SearchCriterion.Tags(selected, true), reverse))
+            assertEquals(setOf("both", "one"), matching(SearchCriterion.Tags(setOf("Com")), reverse).toSet())
+            assertEquals(rows.size, matching(SearchCriterion.Tags(emptySet(), true), reverse).size)
+        }
     }
 
-    @Test fun snapshotVocabularyIsScopedByFieldAndSearchUsesVisiblePrimaryLabels() {
+    @Test fun snapshotVocabularyAndSearchUseExactFieldScopedLabels() {
         val p = FieldEntity("p", "c", "Tags", "tags", "TAGS", 0, true, true)
         val other = p.copy(id = "other", position = 1, isPrimary = false)
         val archived = other.copy(id = "archive", position = 2, archived = true)
-        val s = CollectionSnapshot(CollectionEntity("c", "Test", "test", sortFieldId = "p", sortTagKeys = TagValues.filterToken(setOf("Café"))), listOf(p, other, archived),
+        val s = CollectionSnapshot(CollectionEntity("c", "Test", "test", sortFieldId = "p", searchCriteria = SearchCodec.encode(mapOf("p" to SearchCriterion.Tags(setOf("Café"))))), listOf(p, other, archived),
             listOf(CardEntity("a", "c"), CardEntity("b", "c")),
             listOf(FieldValueEntity("a", "p", "c", textValue = "Café\nDrama"), FieldValueEntity("b", "p", "c", textValue = "Café"),
                 FieldValueEntity("a", "other", "c", textValue = "café\nUnique"), FieldValueEntity("b", "archive", "c", textValue = "Hidden")), emptyList())
         assertEquals(listOf("Café", "Drama"), s.tagVocabulary("p"))
         assertEquals(listOf("café", "Unique"), s.tagVocabulary("other"))
         assertEquals(listOf("Hidden"), s.tagVocabulary("archive"))
-        assertEquals(setOf("Café"), s.tagFilter())
-        assertEquals(listOf("a"), s.browseCards("drama").map { it.id })
-        assertEquals(emptyList<CardEntity>(), s.browseCards("Unique"))
+        assertEquals(mapOf("p" to SearchCriterion.Tags(setOf("Café"))), s.savedSearch())
+        fun browse(criteria: Map<String, SearchCriterion>) = s.advancedBrowse("p", false, SortOptions.initial(FieldType.TAGS), criteria, now).cards.map { it.id }
+        assertEquals(listOf("a"), browse(mapOf("p" to SearchCriterion.Tags(setOf("Café", "Drama"), true))))
+        assertEquals(listOf("a"), browse(s.savedSearch() + ("other" to SearchCriterion.Tags(setOf("Unique")))))
+        assertTrue(s.sanitizedSearch(mapOf("p" to SearchCriterion.Tags(setOf("café", "Unique")))).isEmpty())
+        assertTrue(s.sanitizedSearch(mapOf("archive" to SearchCriterion.Tags(setOf("Hidden")))).isEmpty())
         assertEquals("Café\nDrama", s.cardDraft("a")["p"])
-        val all = s.copy(collection = s.collection.copy(sortTagKeys = TagValues.filterToken(setOf("Café", "Drama"), true)))
-        assertEquals(listOf("a"), all.browseCards("").map { it.id })
-        assertEquals("\nALL\nCafé\nDrama", all.sortFilterToken())
-        assertTrue(all.tagFilterRequiresAll())
-        // Old case-folded R1 selections cannot become active if a matching spelling is later added.
-        val obsolete = s.copy(collection = s.collection.copy(sortTagKeys = "café"),
-            values = s.values.map { if (it.cardId == "b" && it.fieldId == "p") it.copy(textValue = "café") else it })
-        assertTrue(obsolete.tagFilter().isEmpty())
-        assertNull(obsolete.sortFilterToken())
-        assertEquals(2, obsolete.browseCards("").size)
+        assertEquals(2, browse(s.savedSearch()).size)
     }
 }

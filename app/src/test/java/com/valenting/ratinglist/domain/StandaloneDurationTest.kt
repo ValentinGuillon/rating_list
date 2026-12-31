@@ -132,10 +132,10 @@ class StandaloneDurationTest {
         val cards = listOf(card("year", "1:::::"), card("a", "::::90:,999:::::"), card("b", ":::1:30:"),
             card("month", ":1::::"), card("thirty", "::30:::"), card("zero", ":::::0"), card("missing", ""))
         assertTrue(FieldType.DURATION.defaultSortDescending())
-        assertEquals(6, CardBrowsing.filledCount(cards))
+
         assertEquals(listOf("year", "month", "thirty", "a", "b", "zero", "missing"),
-            CardBrowsing.ordered(cards, "", true).map { it.id })
+            CardBrowsing.ordered(cards, true).map { it.id })
         assertEquals(listOf("zero", "a", "b", "thirty", "month", "year", "missing"),
-            CardBrowsing.ordered(cards, "", false).map { it.id })
+            CardBrowsing.ordered(cards, false).map { it.id })
     }
 }

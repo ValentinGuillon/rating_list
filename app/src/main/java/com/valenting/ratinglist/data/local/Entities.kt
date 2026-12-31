@@ -16,10 +16,9 @@ data class CollectionEntity(
     val descending: Boolean = false,
     val secondaryFieldId: String? = null,
     @ColumnInfo(defaultValue = "0") val creationOrder: Long = 0,
-    val sortChoiceId: String? = null,
-    val sortTagKeys: String? = null,
     @ColumnInfo(defaultValue = "'DEFAULT'") val sortStrategy: String = "DEFAULT",
     val searchCriteria: String? = null,
+    @ColumnInfo(defaultValue = "0") val hidden: Boolean = false,
 )
 
 @Entity(
@@ -80,13 +79,11 @@ data class FieldValueEntity(
     val collectionId: String,
     val textValue: String? = null,
     val numberValue: String? = null,
-    val firstYear: Int? = null,
-    val latestYear: Int? = null,
     val choiceOptionId: String? = null,
     val dateEntryMetadata: String? = null,
 )
 
-data class CollectionSummary(val id: String, val name: String, val nameKey: String, val archived: Boolean, val cardCount: Int)
+data class CollectionSummary(val id: String, val name: String, val nameKey: String, val archived: Boolean, val cardCount: Int, val hidden: Boolean = false)
 
 data class CollectionSnapshot(
     val collection: CollectionEntity,

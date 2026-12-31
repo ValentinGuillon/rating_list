@@ -45,7 +45,7 @@ class SyncDeviceRegistryTest {
         fun registry(memory: Memory = Memory()) = SyncDeviceRegistry(this, "account-a", "debug", memory, { now }, { account })
     }
     private fun binding() = SyncEnrollmentRow(accountId = "account-a", namespace = "debug", profileId = id(),
-        epochId = id(), replicaId = id(), appliedCommitId = "a".repeat(64), appliedStateId = id(), journalRevision = 0, protocolVersion = 2)
+        epochId = id(), replicaId = id(), appliedCommitId = "a".repeat(64), appliedStateId = id(), journalRevision = 0, protocolVersion = 1)
     private suspend fun scratch(block: suspend (File) -> Unit) {
         val dir = java.nio.file.Files.createTempDirectory("registry-test-").toFile()
         try { block(dir) } finally { dir.deleteRecursively() }

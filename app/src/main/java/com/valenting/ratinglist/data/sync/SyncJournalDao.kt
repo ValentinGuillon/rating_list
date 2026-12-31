@@ -22,16 +22,6 @@ interface SyncJournalDao {
     @Query("SELECT COUNT(*) FROM sync_deferred_local") suspend fun deferredCount(): Int
     @Upsert suspend fun upsertDeferredLocal(row: SyncDeferredLocalRow)
     @Query("DELETE FROM sync_deferred_local WHERE singletonId = 1") suspend fun clearDeferredLocal(): Int
-    @Query("SELECT * FROM sync_epoch_receipt WHERE singletonId = 1") suspend fun epochReceipt(): SyncEpochReceiptRow?
-    @Query("SELECT COUNT(*) FROM sync_epoch_receipt") suspend fun epochReceiptCount(): Int
-    @Insert suspend fun insertEpochReceipt(row: SyncEpochReceiptRow)
-    @Query("SELECT * FROM sync_recovery_receipt WHERE singletonId = 1") suspend fun recoveryReceipt(): SyncRecoveryReceiptRow?
-    @Query("SELECT COUNT(*) FROM sync_recovery_receipt") suspend fun recoveryReceiptCount(): Int
-    @Upsert suspend fun upsertRecoveryReceipt(row: SyncRecoveryReceiptRow)
-    @Query("SELECT * FROM sync_handoff_observation WHERE singletonId = 1") suspend fun handoffObservation(): SyncHandoffObservationRow?
-    @Query("SELECT COUNT(*) FROM sync_handoff_observation") suspend fun handoffObservationCount(): Int
-    @Upsert suspend fun upsertHandoffObservation(row: SyncHandoffObservationRow)
-    @Query("DELETE FROM sync_handoff_observation WHERE singletonId = 1") suspend fun clearHandoffObservation(): Int
     @Query("SELECT * FROM sync_chain_evidence ORDER BY slot LIMIT 4") suspend fun chainEvidence(): List<SyncChainEvidenceRow>
     @Upsert suspend fun upsertChainEvidence(row: SyncChainEvidenceRow)
     @Query("SELECT * FROM sync_commits ORDER BY id LIMIT :limit") suspend fun commits(limit: Int): List<SyncCommitRow>

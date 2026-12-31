@@ -5,6 +5,8 @@ import com.valenting.ratinglist.data.preferences.AppLanguage
 import com.valenting.ratinglist.data.preferences.AppPreferences
 import com.valenting.ratinglist.domain.CollectionRules as Rules
 import com.valenting.ratinglist.domain.FieldType
+import com.valenting.ratinglist.domain.SearchCodec
+import com.valenting.ratinglist.domain.SearchCriterion
 import com.valenting.ratinglist.domain.DateEntryMetadata
 import com.valenting.ratinglist.domain.DateEntryMetadataCodec
 import org.junit.Assert.*
@@ -26,14 +28,8 @@ class ProfileBackupValidationTest {
             when (FieldType.valueOf(f.type)) {
                 FieldType.LONG_TEXT -> row.copy(textValue = "Line 1\nLine 2")
                 FieldType.NUMBER -> row.copy(numberValue = "12.0000000000000000001")
-                FieldType.YEAR -> row.copy(firstYear = 2024)
-                FieldType.MONTH_YEAR -> row.copy(textValue = "2024-04")
-                FieldType.YEARS -> row.copy(textValue = "1999,2005,2024")
                 FieldType.DATE -> row.copy(textValue = "2024-02-29", dateEntryMetadata = metadata("2024-02-29"))
-                FieldType.DATES -> row.copy(textValue = "1998,2020-04,2024-02-29")
-                FieldType.YEAR_PERIOD -> row.copy(firstYear = 2000, latestYear = 2024)
                 FieldType.PERIOD -> row.copy(textValue = "2024-02-29:2025-03")
-                FieldType.PERIODS -> row.copy(textValue = "2000:2024,2025-03-01:2026")
                 FieldType.DURATION -> row.copy(textValue = "2::3:::,:::::0,2::3:::")
                 FieldType.CHOICE -> row.copy(choiceOptionId = option.id)
                 FieldType.TAGS -> row.copy(textValue = "Drama\nScience fiction")
@@ -43,7 +39,7 @@ class ProfileBackupValidationTest {
         }
         val c = CollectionEntity(id, "Animé", Rules.nameKey("Animé"), archived = true,
             sortFieldId = option.fieldId, descending = true,
-            secondaryFieldId = option.fieldId, creationOrder = 7, sortChoiceId = option.id)
+            secondaryFieldId = option.fieldId, creationOrder = 7, searchCriteria = SearchCodec.encode(mapOf(option.fieldId to SearchCriterion.Choices(setOf(option.id)))))
         return ProfileBackup(AppPreferences(AppLanguage.FRENCH, true), listOf(CollectionSnapshot(c, fields, listOf(card), values, listOf(option))))
     }
 
@@ -73,7 +69,7 @@ class ProfileBackupValidationTest {
         val secondOption = s.choiceOptions.single().copy(id = Rules.newId(), fieldId = secondField.id)
         val two = s.copy(fields = s.fields + secondField, choiceOptions = s.choiceOptions + secondOption)
         ProfileBackupValidation.validate(p.copy(collections = listOf(two)))
-        rejected(p.copy(collections = listOf(two.copy(collection = two.collection.copy(sortChoiceId = secondOption.id)))))
+        rejected(p.copy(collections = listOf(two.copy(collection = two.collection.copy(searchCriteria = SearchCodec.encode(mapOf(s.collection.sortFieldId!! to SearchCriterion.Choices(setOf(secondOption.id)))))))))
         rejected(p.copy(collections = listOf(two.copy(values = two.values.map { if (it.choiceOptionId != null) it.copy(choiceOptionId = secondOption.id) else it }))))
     }
 
@@ -106,8 +102,9 @@ class ProfileBackupValidationTest {
         rejected(modified { it.copy(fields = it.fields.map { f -> f.copy(collectionId = Rules.newId()) }) })
         rejected(modified { it.copy(collection = it.collection.copy(secondaryFieldId = it.fields.single { f -> f.isPrimary }.id)) })
         rejected(modified { it.copy(collection = it.collection.copy(sortFieldId = it.fields.single { f -> f.archived }.id)) })
-        rejected(modified { it.copy(collection = it.collection.copy(sortChoiceId = "UNKNOWN")) })
-        rejected(modified { it.copy(collection = it.collection.copy(sortFieldId = it.fields.single { f -> f.isPrimary }.id)) })
+        // A field-scoped criterion is not tied to the selected sort field.
+        ProfileBackupValidation.validate(modified { it.copy(collection = it.collection.copy(sortFieldId = it.primaryField().id)) })
+        rejected(modified { it.copy(collection = it.collection.copy(sortFieldId = Rules.newId())) })
         rejected(modified { it.copy(cards = it.cards.map { k -> k.copy(collectionId = Rules.newId()) }) })
     }
 
@@ -115,7 +112,6 @@ class ProfileBackupValidationTest {
         rejected(modified { s -> s.copy(values = s.values.map { v -> if (v.numberValue != null) v.copy(textValue = "mixed") else v }) })
         rejected(modified { s -> s.copy(values = s.values.map { v -> if (v.numberValue != null) v.copy(numberValue = "NaN") else v }) })
         rejected(modified { s -> s.copy(values = s.values.map { v -> if (v.numberValue != null) v.copy(numberValue = "1E+100001") else v }) })
-        rejected(modified { s -> s.copy(values = s.values.map { v -> if (v.textValue == "2024-02-29:2025-03") v.copy(latestYear = 1999) else v }) })
         rejected(modified { s -> s.copy(values = s.values.map { v -> if (v.textValue == "2024-02-29") v.copy(textValue = "2024-13") else v }) })
         rejected(modified { s -> s.copy(values = s.values.map { v -> if (v.textValue == "2024-02-29") v.copy(textValue = "2024,,1999") else v }) })
         rejected(modified { s -> s.copy(values = s.values.map { v -> if (v.textValue == "2024-02-29") v.copy(textValue = "2023-02-29") else v }) })
@@ -138,7 +134,7 @@ class ProfileBackupValidationTest {
             values = old.values + old.values.single { it.fieldId == first.id }.copy(cardId = anotherCard.id))
         val secondId = Rules.newId()
         val second = CollectionSnapshot(old.collection.copy(id = secondId, creationOrder = old.collection.creationOrder + 1,
-            sortFieldId = null, secondaryFieldId = null, sortChoiceId = null),
+            sortFieldId = null, secondaryFieldId = null, searchCriteria = null),
             listOf(first.copy(id = Rules.newId(), collectionId = secondId)), emptyList(), emptyList(), emptyList())
         ProfileBackupValidation.validate(profile.copy(collections = listOf(withDuplicates, second)))
         rejected(profile.copy(collections = listOf(withDuplicates.copy(cards = withDuplicates.cards + anotherCard))))
@@ -161,13 +157,12 @@ class ProfileBackupValidationTest {
         val row = s.values.single { it.fieldId == field.id }
         fun withRow(raw: String) = p.copy(collections = listOf(s.copy(values = s.values.map { if (it == row) it.copy(textValue = raw) else it })))
         for (invalid in listOf("", "Drama\nDrama", " Drama", "Drama\n", "Drama\n\nScience fiction", "Drama\r")) rejected(withRow(invalid))
-        val c = s.collection.copy(sortFieldId = field.id, sortChoiceId = null, sortTagKeys = "\nANY\nDrama\nScience fiction")
-        ProfileBackupValidation.validate(p.copy(collections = listOf(s.copy(collection = c))))
-        ProfileBackupValidation.validate(p.copy(collections = listOf(s.copy(collection = c.copy(sortTagKeys = "\nALL\nDrama\nScience fiction")))))
+        fun withSearch(criteria: Map<String, SearchCriterion>) = p.copy(collections = listOf(s.copy(collection = s.collection.copy(
+            sortFieldId = field.id, searchCriteria = SearchCodec.encode(criteria)))))
+        for (all in listOf(false, true)) ProfileBackupValidation.validate(withSearch(mapOf(field.id to SearchCriterion.Tags(setOf("Drama", "Science fiction"), all))))
         ProfileBackupValidation.validate(withRow("Drama\nDRAMA"))
-        for (bad in listOf("Drama", "\nANY\nunknown", "\nANY\ndrama", "\nANY\nScience fiction\nDrama", "\nANY\nDrama\nDrama", "", "\n", "\nALL\n", "\nALL\n\nDrama"))
-            rejected(p.copy(collections = listOf(s.copy(collection = c.copy(sortTagKeys = bad)))))
-        rejected(p.copy(collections = listOf(s.copy(collection = s.collection.copy(sortTagKeys = "\nANY\nDrama")))))
+        for (bad in listOf("unknown", "drama")) rejected(withSearch(mapOf(field.id to SearchCriterion.Tags(setOf(bad)))))
+        rejected(withSearch(mapOf(s.primaryField().id to SearchCriterion.Tags(setOf("Drama")))))
         val newCard = CardEntity(Rules.newId(), s.collection.id, 2)
         ProfileBackupValidation.validate(p.copy(collections = listOf(s.copy(cards = s.cards + newCard,
             values = s.values + row.copy(cardId = newCard.id, textValue = "drama")))))
@@ -225,7 +220,7 @@ class ProfileBackupValidationTest {
         val option = s.choiceOptions.single()
         val criteria = mapOf(option.fieldId to com.valenting.ratinglist.domain.SearchCriterion.Choices(setOf(option.id)))
         val current = s.copy(collection = s.collection.copy(sortFieldId = com.valenting.ratinglist.domain.ADDED_SORT,
-            sortChoiceId = null, searchCriteria = com.valenting.ratinglist.domain.SearchCodec.encode(criteria)))
+            searchCriteria = com.valenting.ratinglist.domain.SearchCodec.encode(criteria)))
         fun profile(snapshot: CollectionSnapshot) = p.copy(collections = listOf(snapshot))
         ProfileBackupValidation.validate(profile(current))
         ProfileBackupValidation.validate(profile(current.copy(cards = current.cards.map { it.copy(addedAt = 0) })))

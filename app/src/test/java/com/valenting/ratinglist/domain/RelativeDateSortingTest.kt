@@ -83,7 +83,7 @@ class RelativeDateSortingTest {
             BrowsableCard("empty", "Y", null))
         val future = SortOptions(EntryOrder.FUTURE)
         val past = SortOptions(EntryOrder.PAST)
-        fun order(options: SortOptions, descending: Boolean) = CardBrowsing.ordered(rows, "", descending, options = options, now = now).map { it.id }
+        fun order(options: SortOptions, descending: Boolean) = CardBrowsing.ordered(rows, descending, options = options, now = now).map { it.id }
         assertEquals(listOf("near", "medium", "far", "empty", "wrong"), order(future, true))
         assertEquals(listOf("far", "medium", "near", "empty", "wrong"), order(future, false))
         assertEquals(listOf("near", "medium", "wrong", "far", "empty"), order(past, true))
