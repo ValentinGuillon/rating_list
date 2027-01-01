@@ -25,6 +25,14 @@ class AppConfigurationTest {
     }
 
     @Test
+    @Suppress("DEPRECATION")
+    fun initialPublicVersionMatchesReleaseName() {
+        val info = context.packageManager.getPackageInfo(context.packageName, 0)
+        assertEquals("1.0.0", info.versionName)
+        assertEquals(1, info.versionCode)
+    }
+
+    @Test
     fun androidBackupCannotRestoreOnlyPartOfAnEnrolledProfile() {
         assertFalse(context.applicationInfo.flags and ApplicationInfo.FLAG_ALLOW_BACKUP != 0)
         val domains = setOf("root", "file", "database", "sharedpref", "external",
