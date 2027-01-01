@@ -21,7 +21,7 @@ Minimum Android version: Android 8.0 (API 26)
 - Use English or French, Light or Dark appearance and an independent 12/24-hour clock setting.
 - Work offline, save and restore complete portable profiles as JSON or ZIP, and optionally connect Google Drive to recover a profile on a new device and synchronize multiple devices.
 
-Google Drive access is limited to the application's private data folder. Shared content uses your Google storage quota; unused original images are automatically removed when safe. Drive is optional. Local export and import remain independent of it. To transfer or recover your library, use a portable export or Rating List's Drive connection rather than Android's system app-data backup. Contact: ratinglist.app@gmail.com.
+Google Drive access is limited to the application's private data folder. Shared content uses your Google storage quota; unused original images are automatically removed when safe. Drive is optional. Local export and import remain independent of it. To transfer or recover your library, use a portable export or Rating List's Drive connection rather than Android's system app-data backup. Contact: ratinglist.app@gmail.com. [Privacy policy](https://valentinguillon.github.io/rating_list/privacy.html) (also available from the Home menu).
 
 ## Build and run
 

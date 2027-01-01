@@ -135,7 +135,7 @@
     <string name="search_result_count">%1$d / %2$d cards</string>
     <string name="search_close">Close search</string>
     <string name="backup_working">Processing profile…</string>
-    <string name="backup_unsupported_version">This backup uses an unsupported format version. Only the current development format can be imported.</string>
+    <string name="backup_unsupported_version">This backup uses an unsupported format version.</string>
     <string name="backup_import_invalid">Could not read a valid Rating List profile. Your current data has not changed.</string>
     <string name="backup_same_file">Choose a different file for the backup of your current profile.</string>
     <string name="backup_export_success">Profile exported successfully. Keep the backup file somewhere safe.</string>
@@ -423,6 +423,10 @@
     <string name="update_releases">Latest release on GitHub</string>
     <string name="update_instructions">If a newer version is available, open the Assets section of the release page and download the Rating List APK file (not the source code). Open the downloaded file and follow the Android installation instructions. If prompted, allow installation from the app that opens the APK.\n\nDo not uninstall Rating List first. Install the update over your existing app to keep your data.</string>
     <string name="update_open_failed">Unable to open the GitHub release page. Please try again.</string>
+    <string name="privacy_title">Privacy policy</string>
+    <string name="privacy_message">Read how Rating List handles your data, including optional Google Drive synchronization.</string>
+    <string name="privacy_open">Read the privacy policy</string>
+    <string name="privacy_open_failed">Unable to open the privacy policy. Please try again.</string>
     <string name="choose_theme">Choose your color theme</string>
     <string name="backup_size_limit">This backup exceeds a supported size or image-count limit. Your current data has not changed.</string>
     <string name="sync_now">Synchronize now</string>

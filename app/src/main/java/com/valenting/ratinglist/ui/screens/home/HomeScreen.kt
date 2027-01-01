@@ -117,6 +117,7 @@ fun HomeScreen(
     var backupOpen by rememberSaveable { mutableStateOf(false) }
     var contactOpen by rememberSaveable { mutableStateOf(false) }
     var updateOpen by rememberSaveable { mutableStateOf(false) }
+    var privacyOpen by rememberSaveable { mutableStateOf(false) }
     var introductionOpen by rememberSaveable { mutableStateOf(false) }
     var pendingCollection by rememberSaveable { mutableStateOf(false) }
     var collectionVisibilityOpen by rememberSaveable { mutableStateOf(false) }
@@ -187,6 +188,7 @@ fun HomeScreen(
             backupOpen = false
             contactOpen = false
             updateOpen = false
+            privacyOpen = false
             introductionOpen = false
             pendingCollection = false
             collectionVisibilityOpen = false
@@ -202,6 +204,7 @@ fun HomeScreen(
         backupOpen = false
         contactOpen = false
         updateOpen = false
+        privacyOpen = false
         pendingCollection = false
         collectionVisibilityOpen = false
         originalOrder = ArrayList(savedOrder)
@@ -281,7 +284,7 @@ fun HomeScreen(
                             MenuIcon(R.drawable.ic_hidden, stringResource(R.string.hidden_mode_disable))
                         }
                     } else if (!hiddenMode && onEnableHiddenMode != null && !homeMenuRequired &&
-                        !menuOpen && !menuSaving && !menuSaveError && !backupOpen && !contactOpen && !updateOpen &&
+                        !menuOpen && !menuSaving && !menuSaveError && !backupOpen && !contactOpen && !updateOpen && !privacyOpen &&
                         !pendingCollection && !collectionVisibilityOpen && !discardDialog && !orderError && !busy) {
                         Box(hiddenTargetPosition.testTag("homeHiddenModeTarget")
                             .hiddenModeHoldShortcut { enableHiddenMode?.invoke() })
@@ -359,6 +362,11 @@ fun HomeScreen(
                                 text = { Text(stringResource(R.string.contact_title)) },
                                 leadingIcon = { MenuIcon(R.drawable.ic_contact) },
                                 onClick = { menuOpen = false; contactOpen = true },
+                            )
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.privacy_title)) },
+                                leadingIcon = { MenuIcon(R.drawable.ic_privacy) },
+                                onClick = { menuOpen = false; privacyOpen = true },
                             )
                             DropdownMenuItem(
                                 text = { Text(stringResource(R.string.action_import_export)) },
@@ -519,6 +527,7 @@ fun HomeScreen(
             { contactOpen = false; enable() }
         })
     if (!homeMenuRequired && !reordering && updateOpen) UpdateDialog(onDismiss = { updateOpen = false })
+    if (!homeMenuRequired && !reordering && privacyOpen) PrivacyPolicyDialog(onDismiss = { privacyOpen = false })
     if (!homeMenuRequired && backupOpen) {
         AlertDialog(
             onDismissRequest = { backupOpen = false },

@@ -136,7 +136,7 @@
     <string name="search_result_count">%1$d / %2$d fiches</string>
     <string name="search_close">Fermer la recherche</string>
     <string name="backup_working">Traitement du profil…</string>
-    <string name="backup_unsupported_version">Ce profil utilise une version de format non prise en charge. Seul le format de développement actuel peut être importé.</string>
+    <string name="backup_unsupported_version">Ce profil utilise une version de format non prise en charge.</string>
     <string name="backup_import_invalid">Impossible de lire un profil Rating List valide. Vos données actuelles n’ont pas été modifiées.</string>
     <string name="backup_same_file">Choisissez un autre fichier pour sauvegarder votre profil actuel.</string>
     <string name="backup_export_success">Profil exporté avec succès. Conservez le fichier de sauvegarde en lieu sûr.</string>
@@ -430,6 +430,10 @@
     <string name="update_releases">Dernière version sur GitHub</string>
     <string name="update_instructions">Si une version plus récente est disponible, ouvrez la section Assets de la page de publication et téléchargez le fichier APK de Rating List (et non le code source). Ouvrez le fichier téléchargé et suivez les instructions d’installation d’Android. Si nécessaire, autorisez l’installation depuis l’application qui ouvre le fichier APK.\n\nNe désinstallez pas Rating List au préalable. Installez la mise à jour par-dessus l’application existante pour conserver vos données.</string>
     <string name="update_open_failed">Impossible d’ouvrir la page de publication GitHub. Veuillez réessayer.</string>
+    <string name="privacy_title">Politique de confidentialité</string>
+    <string name="privacy_message">Découvrez comment Rating List traite vos données, notamment lors de la synchronisation facultative avec Google Drive.</string>
+    <string name="privacy_open">Lire la politique de confidentialité</string>
+    <string name="privacy_open_failed">Impossible d’ouvrir la politique de confidentialité. Veuillez réessayer.</string>
     <string name="choose_theme">Choisissez votre thème</string>
     <string name="backup_size_limit">Cette sauvegarde dépasse une limite de taille ou de nombre d’images. Vos données actuelles n’ont pas été modifiées.</string>
     <string name="sync_now">Synchroniser maintenant</string>

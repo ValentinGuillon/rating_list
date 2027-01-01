@@ -1,6 +1,7 @@
 package com.valenting.ratinglist.ui.screens.home
 
 import android.content.ActivityNotFoundException
+import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -25,26 +26,57 @@ import com.valenting.ratinglist.ui.components.copyableDialogLink
 import com.valenting.ratinglist.ui.components.scrollDirectionHints
 
 private const val RELEASES_URL = "https://github.com/ValentinGuillon/rating_list/releases/latest"
+private const val PRIVACY_URL = "https://valentinguillon.github.io/rating_list/privacy.html"
 
 /** Manual updates only: the external handler opens the release page on explicit request. */
 @Composable
-internal fun UpdateDialog(onDismiss: () -> Unit) {
+internal fun UpdateDialog(onDismiss: () -> Unit) = PublicWebLinkDialog(
+    onDismiss = onDismiss,
+    url = RELEASES_URL,
+    titleRes = R.string.update_title,
+    messageRes = R.string.update_message,
+    linkRes = R.string.update_releases,
+    errorRes = R.string.update_open_failed,
+    instructionsRes = R.string.update_instructions,
+)
+
+/** The policy is public and available independently of Drive authorization. */
+@Composable
+internal fun PrivacyPolicyDialog(onDismiss: () -> Unit) = PublicWebLinkDialog(
+    onDismiss = onDismiss,
+    url = PRIVACY_URL,
+    titleRes = R.string.privacy_title,
+    messageRes = R.string.privacy_message,
+    linkRes = R.string.privacy_open,
+    errorRes = R.string.privacy_open_failed,
+)
+
+@Composable
+private fun PublicWebLinkDialog(
+    onDismiss: () -> Unit,
+    url: String,
+    @StringRes titleRes: Int,
+    @StringRes messageRes: Int,
+    @StringRes linkRes: Int,
+    @StringRes errorRes: Int,
+    @StringRes instructionsRes: Int? = null,
+) {
     val uriHandler = LocalUriHandler.current
-    var openFailed by rememberSaveable { mutableStateOf(false) }
+    var openFailed by rememberSaveable(url) { mutableStateOf(false) }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.update_title)) },
+        title = { Text(stringResource(titleRes)) },
         text = {
             val scroll = rememberScrollState()
             Column(
                 modifier = Modifier.scrollDirectionHints(scroll).verticalScroll(scroll),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Text(stringResource(R.string.update_message))
+                Text(stringResource(messageRes))
                 RatingListDialogButton(
                     onClick = {
                         openFailed = try {
-                            uriHandler.openUri(RELEASES_URL)
+                            uriHandler.openUri(url)
                             false
                         } catch (_: IllegalArgumentException) {
                             true
@@ -54,13 +86,13 @@ internal fun UpdateDialog(onDismiss: () -> Unit) {
                             true
                         }
                     },
-                    modifier = Modifier.fillMaxWidth().copyableDialogLink(RELEASES_URL),
+                    modifier = Modifier.fillMaxWidth().copyableDialogLink(url),
                 ) {
-                    Text(stringResource(R.string.update_releases),
+                    Text(stringResource(linkRes),
                         textDecoration = TextDecoration.Underline, textAlign = TextAlign.Center)
                 }
-                if (openFailed) Text(stringResource(R.string.update_open_failed))
-                Text(stringResource(R.string.update_instructions))
+                if (openFailed) Text(stringResource(errorRes))
+                if (instructionsRes != null) Text(stringResource(instructionsRes))
             }
         },
         confirmButton = {
